@@ -2271,6 +2271,14 @@ export interface GraceStatus {
   daysLeft: number | null;
   companiesWithoutLicence: number;
 }
+export interface CompanyLicenceStatus {
+  organizationName: string;
+  hasLicence: boolean;
+  licenceNumber: string | null;
+  state: "licensed" | "grace_active" | "grace_ended";
+  until: string | null;
+  daysLeft: number | null;
+}
 export type GraceStatusResult = { state: "ok"; status: GraceStatus } | { state: "forbidden" } | { state: "error" };
 
 const INVITE_ERRORS: Record<string, string> = {
@@ -3179,6 +3187,28 @@ export const api = {
   /** Company workforce administration (migration 0026). Every call is authorized by the
    *  database (mg_can_manage_company); nothing here trusts a client-side role. */
   workforce: {
+    /** The signed-in company administrator's own licence status (0067). null = not a company administrator (or the database
+     *  does not have 0067 yet): nothing is shown. Read-only: companies never set or change the grace period. */
+    companyLicenceStatus: () =>
+      live<CompanyLicenceStatus | null>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_company_licence_status");
+          if (error) return null; // FORBIDDEN (not a company administrator), function missing before 0067, or offline: show nothing
+          const d = (data ?? {}) as { organization_name?: string; has_licence?: boolean; licence_number?: string | null; state?: string; until?: string | null; days_left?: number | null };
+          if (d.state !== "licensed" && d.state !== "grace_active" && d.state !== "grace_ended") return null;
+          return {
+            organizationName: d.organization_name ?? "",
+            hasLicence: d.has_licence === true,
+            licenceNumber: d.licence_number ?? null,
+            state: d.state,
+            until: d.until ?? null,
+            daysLeft: typeof d.days_left === "number" ? d.days_left : null,
+          };
+        },
+        ["organizations", "organization_members"],
+      ),
+
     myMembership: () =>
       live<MyMembership | null>(
         async () => {

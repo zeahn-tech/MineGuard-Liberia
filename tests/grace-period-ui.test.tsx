@@ -15,6 +15,7 @@ import type { GraceStatusResult } from "../src/lib/backend";
 let createRoot: typeof import("react-dom/client").createRoot;
 let View: typeof import("../src/components/LicenceGraceCardView").LicenceGraceCardView;
 let lib: typeof import("../src/lib/licence-grace");
+let Notice: typeof import("../src/components/CompanyLicenceNoticeView").CompanyLicenceNoticeView;
 let root: Root | null = null;
 let host: HTMLElement;
 
@@ -24,6 +25,7 @@ beforeAll(async () => {
   createRoot = (await import("react-dom/client")).createRoot;
   View = (await import("../src/components/LicenceGraceCardView")).LicenceGraceCardView;
   lib = await import("../src/lib/licence-grace");
+  Notice = (await import("../src/components/CompanyLicenceNoticeView")).CompanyLicenceNoticeView;
 });
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
@@ -207,5 +209,78 @@ describe("where the card is mounted", () => {
   test("friendly messages exist for FORBIDDEN, REASON_REQUIRED, PAST_DATE and MAX_GRACE_EXCEEDED", () => {
     const s = read("src/lib/backend.ts");
     for (const code of ["FORBIDDEN", "REASON_REQUIRED", "PAST_DATE", "MAX_GRACE_EXCEEDED"]) expect(s).toMatch(new RegExp(`${code}: "`));
+  });
+});
+
+describe("company administrator's licence notice (read-only)", () => {
+  type S = import("../src/lib/backend").CompanyLicenceStatus;
+  const grace = (daysLeft: number): S => ({ organizationName: "Grace Co", hasLicence: false, licenceNumber: null, state: "grace_active", until: "2027-01-15", daysLeft });
+  const ended: S = { organizationName: "Grace Co", hasLicence: false, licenceNumber: null, state: "grace_ended", until: null, daysLeft: null };
+  const licensed: S = { organizationName: "Grace Co", hasLicence: true, licenceNumber: "MEL 2111/16", state: "licensed", until: null, daysLeft: null };
+  const mountNotice = async (status: S | null | undefined, variant: "banner" | "card") => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => root!.render(createElement(Notice, { status, variant })));
+  };
+
+  test("loading or not a company administrator: nothing is shown", async () => {
+    await mountNotice(undefined, "banner");
+    expect(document.body.textContent).toBe("");
+    await act(async () => root!.unmount());
+    root = null;
+    await mountNotice(null, "card");
+    expect(document.body.textContent).toBe("");
+  });
+
+  test("grace active: the last day, the days left and what to do; turns into a warning at 14 days or fewer", async () => {
+    await mountNotice(grace(30), "banner");
+    expect(text()).toContain("no licence number on record");
+    expect(text()).toContain("until 15 January 2027 (30 days left)");
+    expect(text()).toContain("Ask the Ministry registrar to record your licence number");
+    expect(document.querySelector("[role='status']")).toBeTruthy();
+    await act(async () => root!.unmount());
+    root = null;
+    await mountNotice(grace(5), "banner");
+    expect(document.querySelector("[role='alert']")!.textContent).toContain("5 days left");
+    expect(lib.companyLicenceNotice(grace(14)).tone).toBe("warning");
+    expect(lib.companyLicenceNotice(grace(15)).tone).toBe("info");
+    expect(lib.companyLicenceNotice(grace(1)).message).toContain("1 day left");
+    expect(lib.companyLicenceNotice(grace(0)).message).toContain("today is the last day");
+  });
+
+  test("grace ended or off: says plainly that new site requests are blocked until the registrar records the number", async () => {
+    await mountNotice(ended, "banner");
+    expect(document.querySelector("[role='alert']")!.textContent).toContain("cannot request new sites until the Ministry registrar records your licence number");
+    expect(text()).toContain("existing sites are not affected");
+  });
+
+  test("licensed: no banner on other pages; the company page card shows the recorded number", async () => {
+    await mountNotice(licensed, "banner");
+    expect(document.body.textContent).toBe("");
+    await act(async () => root!.unmount());
+    root = null;
+    await mountNotice(licensed, "card");
+    expect(text()).toContain("MEL 2111/16");
+  });
+
+  test("read-only: no buttons, inputs or links to change anything", async () => {
+    for (const st of [grace(30), ended, licensed]) {
+      await mountNotice(st, "card");
+      expect(document.body.querySelectorAll("button, input, textarea, select, a").length).toBe(0);
+      await act(async () => root!.unmount());
+      root = null;
+    }
+  });
+
+  test("where it is mounted and how it reads", () => {
+    const read = (p: string) => readFileSync(join(import.meta.dir, "..", p), "utf8");
+    expect(read("src/pages/operate/OperatorLayout.tsx")).toContain('<CompanyLicenceNotice variant="banner" />');
+    expect(read("src/pages/operate/OperatorCompany.tsx")).toContain('<CompanyLicenceNotice variant="card" />');
+    expect(read("src/lib/backend.ts")).toContain('supabase.rpc("mg_company_licence_status")');
+    // the company side has no way to change anything: no call to the setter from any operator screen
+    for (const f of ["src/pages/operate/OperatorLayout.tsx", "src/pages/operate/OperatorCompany.tsx", "src/components/CompanyLicenceNotice.tsx", "src/components/CompanyLicenceNoticeView.tsx"]) {
+      expect(read(f)).not.toContain("setGraceUntil");
+    }
   });
 });

@@ -1,12 +1,12 @@
 -- ===========================================================================
 -- ROLLBACK of migration 0067 (Ministry-controlled licence grace period). Not in supabase/migrations.
 -- Restores the pre-0067 state and leaves 0065 and 0066 intact:
---   * drops mg_set_licence_grace_until(date, text) and mg_licence_grace_status()
+--   * drops mg_set_licence_grace_until(date, text), mg_licence_grace_status() and mg_company_licence_status()
 --   * deletes the 'platform_settings.write' rows from public.permissions
 --   * restores mg_platform_settings_changelog() to its 0065 definition (copied verbatim from 0065 section E2), so the audit
 --     trigger no longer reads a reason.
 -- NOT touched: the grace setting itself (its value is kept), platform_settings, audit_log history (rows written by 0067 stay),
--- notifications already sent, mg_licence_grace_until(), mg_request_site(). Data-safe and idempotent.
+-- notifications already sent (including the company administrators' licence notices), mg_licence_grace_until(), mg_request_site(). Data-safe and idempotent.
 -- After this, change the date with SQL again (docs/27). Then remove the history row:
 --   delete from supabase_migrations.schema_migrations where version = '0067';
 -- Order when rolling back several: 0067 first, then 0066, then 0065.
@@ -15,6 +15,7 @@ begin;
 
 drop function if exists public.mg_set_licence_grace_until(date, text);
 drop function if exists public.mg_licence_grace_status();
+drop function if exists public.mg_company_licence_status();
 delete from public.permissions where permission = 'platform_settings.write';
 
 create or replace function public.mg_platform_settings_changelog()

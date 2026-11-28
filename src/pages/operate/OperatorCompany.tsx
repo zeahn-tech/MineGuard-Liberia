@@ -17,6 +17,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { errorSentence } from "@/lib/error-messages";
 import { PageLoading } from "@/components/PageLoading";
+import CompanyLicenceNotice from "@/components/CompanyLicenceNotice";
 
 type Draft = { contactEmail: string; contactPhone: string; address: string; website: string; description: string };
 
@@ -66,6 +67,8 @@ export default function OperatorCompany() {
           <span>The registered name and status are managed by the Ministry.</span>
         </div>
       </header>
+
+      <CompanyLicenceNotice variant="card" />
 
       {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
 

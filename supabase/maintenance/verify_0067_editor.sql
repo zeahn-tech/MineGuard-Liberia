@@ -10,16 +10,16 @@ c1 as (select case when coalesce(string_agg(role::text, ',' order by role::text)
                    then 'PASS (admin, registrar)'
                    else 'FAIL: platform_settings.write is held by [' || coalesce(string_agg(role::text, ',' order by role::text), 'nobody') || ']' end r
          from public.permissions where permission = 'platform_settings.write'),
-c2 as (select case when count(*) = 2 then 'PASS' else 'FAIL: ' || count(*) || ' of 2 functions exist' end r
+c2 as (select case when count(*) = 3 then 'PASS' else 'FAIL: ' || count(*) || ' of 3 functions exist' end r
          from pg_proc where pronamespace = 'public'::regnamespace
-          and oid::regprocedure::text in ('mg_set_licence_grace_until(date,text)', 'mg_licence_grace_status()')),
+          and oid::regprocedure::text in ('mg_set_licence_grace_until(date,text)', 'mg_licence_grace_status()', 'mg_company_licence_status()')),
 c3 as (select coalesce(string_agg(p.proname || '=' ||
           case when has_function_privilege('anon', p.oid, 'EXECUTE') or exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) then 'FAIL(anon/PUBLIC)'
                when not has_function_privilege('authenticated', p.oid, 'EXECUTE') then 'FAIL(no authenticated)'
                when not p.prosecdef then 'FAIL(not security definer)'
                when not (coalesce(p.proconfig, '{}'::text[]) @> array['search_path=public']) then 'FAIL(search_path)'
                else 'PASS' end, '; ' order by p.proname), 'FAIL: functions missing') r
-         from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('mg_set_licence_grace_until', 'mg_licence_grace_status')),
+         from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('mg_set_licence_grace_until', 'mg_licence_grace_status', 'mg_company_licence_status')),
 c4 as (select case when c.relrowsecurity and not has_table_privilege('anon', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
                     and not has_table_privilege('authenticated', c.oid, 'SELECT,INSERT,UPDATE,DELETE')
                    then 'PASS (closed to client roles)' else 'FAIL: platform_settings is open' end r
@@ -35,7 +35,7 @@ c8 as (select case when count(*) = 5 then 'PASS' else 'FAIL: ' || count(*) || ' 
            and tgenabled <> 'D' and not tgisinternal)
 select n, check_name, result from (
   select 1 n, 'permission platform_settings.write held by exactly admin and registrar' check_name, r result from c1 union all
-  select 2, 'both functions exist', r from c2 union all
+  select 2, 'all three functions exist', r from c2 union all
   select 3, 'grants: authenticated only, security definer, search_path = public', r from c3 union all
   select 4, 'platform_settings still closed (RLS on, no client grants)', r from c4 union all
   select 5, 'audit trigger records the reason', r from c5 union all
