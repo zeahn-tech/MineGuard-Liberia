@@ -33,6 +33,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import NotificationBell from "@/components/NotificationBell";
+import CompanyLicenceNotice from "@/components/CompanyLicenceNotice";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { LightPathProvider } from "@/components/PageLoading";
 import { SessionGuard } from "@/components/SessionGuard";
@@ -402,6 +403,7 @@ export default function OperatorLayout() {
                   hint: "Reports are saved on this device first and sent when your connection allows.",
                 }}
               >
+                <div className="px-4 pt-4 empty:hidden md:px-6"><CompanyLicenceNotice variant="banner" /></div>
                 <RouteBoundary>
                   <Outlet />
                 </RouteBoundary>

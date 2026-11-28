@@ -791,6 +791,8 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_company_activity(uuid, uuid, integer, timestamp with time zone, uuid)",
     // 0031 (registrar): the company directory (self-authorizes on organizations.write)
     "mg_company_directory()",
+    // 0067: a company administrator reads their own company's licence status (self-authorizes: active company administrator only)
+    "mg_company_licence_status()",
     "mg_company_oversight()",
     // 0065: registrar preview (hard errors, format warning, near-match duplicates) — self-authorizes on organizations.write
     "mg_company_registration_check(text, text)",

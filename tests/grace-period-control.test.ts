@@ -260,8 +260,8 @@ describe("effect, audit and notification", () => {
       await asAuth(run, f.admin);
       await setG(run, day(45), "Ministry extended the deadline");
       await run("reset role");
-      const n = await run("select user_id, kind, title, body, link_to from public.notifications order by user_id");
-      expect(n.map((r) => r.user_id)).toEqual([ADMIN2]);
+      const n = await run("select user_id, kind, title, body, link_to from public.notifications where source_key like 'grace:%' order by user_id");
+      expect(n.filter((r) => String(r.title).startsWith("Licence grace period")).map((r) => r.user_id)).toEqual([ADMIN2]);
       expect(String(n[0].body)).toContain("alice@mineguard.test");
       expect(String(n[0].body)).toContain(" to ");
       expect(String(n[0].body)).toContain("Ministry extended the deadline");
@@ -276,7 +276,7 @@ describe("effect, audit and notification", () => {
       await asAuth(run, ADMIN2);
       await setG(run, day(12), "second administrator adjusts");
       await run("reset role");
-      expect((await run("select user_id from public.notifications")).map((r) => r.user_id)).toEqual([f.admin]);
+      expect((await run("select user_id from public.notifications where source_key like 'grace:%'")).map((r) => r.user_id)).toEqual([f.admin]);
     });
   });
 });
@@ -338,6 +338,165 @@ describe("re-apply and grants", () => {
         expect(r).toEqual({ a: false, u: true });
       }
       expect((await run(`select has_table_privilege('authenticated', 'public.platform_settings', 'select,insert,update,delete') as t`))[0].t).toBe(false);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Company administrators: they SEE their company's licence status and are NOTIFIED when the grace date changes.
+// ---------------------------------------------------------------------------------------------------------------------------
+describe("company administrator: licence status and notices", () => {
+  const LICENSED_ADMIN = "aaaaaaaa-0000-4000-8000-000000000297";
+  const PENDING_ADMIN = "aaaaaaaa-0000-4000-8000-000000000298";
+  const OTHER_UNLICENSED = "aaaaaaaa-0000-4000-8000-000000000299";
+
+  async function seedCompanies(run: Runner) {
+    const org = await seedUsers(run); // "Grace Co": no licence number; CADMIN (company_admin), CSUP (supervisor), CREG (company_admin, role changed later)
+    await run(`insert into auth.users (id, email) values ('${LICENSED_ADMIN}','lic67@co.test'), ('${PENDING_ADMIN}','pend67@co.test'), ('${OTHER_UNLICENSED}','other67@co.test') on conflict do nothing`);
+    for (const u of [LICENSED_ADMIN, PENDING_ADMIN, OTHER_UNLICENSED]) {
+      await run(`update public.profiles set role = 'operator', scope = 'operator', profile_complete = true where id = '${u}'`);
+    }
+    const licensed = (await run(`insert into public.organizations (name, status, licence_number) values ('Licensed Two Co', 'approved', 'MEL 2111/16') returning id`))[0].id as string;
+    const pending = (await run(`insert into public.organizations (name, status) values ('Pending Co', 'pending_review') returning id`))[0].id as string;
+    const other = (await run(`insert into public.organizations (name, status) values ('Other Unlicensed Co', 'approved') returning id`))[0].id as string;
+    await run(`insert into public.organization_members (organization_id, user_id, org_role, status) values
+      ('${licensed}', '${LICENSED_ADMIN}', 'company_admin', 'active'), ('${pending}', '${PENDING_ADMIN}', 'company_admin', 'active'),
+      ('${other}', '${OTHER_UNLICENSED}', 'company_admin', 'active')`);
+    return { org, licensed, pending, other };
+  }
+  const status = async (run: Runner, uid: string) => {
+    await asAuth(run, uid);
+    const r = (await run("select public.mg_company_licence_status() as s"))[0].s as Record<string, unknown>;
+    await run("reset role");
+    return r;
+  };
+  const clearNotes = async (run: Runner) => {
+    await run(`select set_config('request.jwt.claims', '', true)`); // the owner's session: no signed-in user (the guard only blocks clients)
+    await run("delete from public.notifications");
+  };
+  const adminSet = async (run: Runner, date: string | null, reason = "Ministry decision on the deadline") => {
+    await asAuth(run, f.admin);
+    await setG(run, date, reason);
+    await run("reset role");
+  };
+
+  test("an active company administrator sees: grace active with the date and days left; grace ended; licensed", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      await adminSet(run, day(10));
+      let s = await status(run, CADMIN);
+      expect(s).toMatchObject({ state: "grace_active", has_licence: false, licence_number: null, days_left: 10, organization_name: "Grace Co" });
+      expect(typeof s.until).toBe("string");
+      await run(`update public.platform_settings set value = to_char(current_date - 1, 'YYYY-MM-DD') where key = '${GRACE}'`); // the day after
+      s = await status(run, CADMIN);
+      expect(s).toMatchObject({ state: "grace_ended", has_licence: false, until: null, days_left: null });
+      await adminSet(run, null);
+      expect((await status(run, CADMIN)).state).toBe("grace_ended");
+      s = await status(run, LICENSED_ADMIN);
+      expect(s).toMatchObject({ state: "licensed", has_licence: true, licence_number: "MEL 2111/16", until: null, days_left: null });
+      await adminSet(run, day(30));
+      expect((await status(run, LICENSED_ADMIN)).state).toBe("licensed"); // a licensed company is unaffected in every state
+    });
+  });
+
+  test("only an ACTIVE COMPANY ADMINISTRATOR of an APPROVED company can read it: everyone else gets FORBIDDEN", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      for (const who of [CSUP, f.opA, f.admin, REG, f.national, f.county, f.guest, PENDING_ADMIN]) {
+        await asAuth(run, who);
+        expect(await fails(run("select public.mg_company_licence_status()"))).toContain("FORBIDDEN");
+        await run("reset role");
+      }
+      await run(`update public.organization_members set status = 'revoked' where user_id = '${CADMIN}'`);
+      await asAuth(run, CADMIN);
+      expect(await fails(run("select public.mg_company_licence_status()"))).toContain("FORBIDDEN");
+    });
+  });
+
+  test("the company's view is read-only: it cannot set the date, and the anon role cannot call it", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      await asAuth(run, CADMIN);
+      expect(await fails(setG(run, day(30), "company admin attempt"))).toContain("FORBIDDEN");
+      await run("reset role");
+      await run("set local role anon");
+      expect(await fails(run("select public.mg_company_licence_status()"))).not.toBe("");
+    });
+  });
+
+  test("when the date is set or extended, company administrators of unlicensed approved companies are notified; the others are not", async () => {
+    await withRole("postgres", null, async (run) => {
+      const c = await seedCompanies(run);
+      await run("delete from public.notifications");
+      await adminSet(run, day(20));
+      const rows = await run("select user_id, kind, severity, title, body, link_to from public.notifications where source_key like 'grace-co:%' order by user_id");
+      const who = rows.map((r) => r.user_id).sort();
+      expect(who).toEqual([CADMIN, CREG, OTHER_UNLICENSED].sort()); // unlicensed + approved + company_admin + active
+      expect(who).not.toContain(LICENSED_ADMIN); // licensed company: nothing to do
+      expect(who).not.toContain(PENDING_ADMIN); // not an approved company
+      expect(who).not.toContain(CSUP); // not a company administrator
+      expect(who).not.toContain(f.admin);
+      const mine = rows.find((r) => r.user_id === CADMIN)!;
+      expect(mine.link_to).toBe("/operate/company");
+      expect(mine.severity).toBe("warning");
+      expect(String(mine.body)).toContain("Grace Co");
+      expect(String(mine.body)).toContain("registrar");
+      expect(String(mine.body)).toContain((await run(`select to_char(current_date + 20, 'YYYY-MM-DD') as d`))[0].d as string);
+      expect(c.org).toBeTruthy();
+    });
+  });
+
+  test("switching the grace period off tells them they cannot request sites until the licence number is recorded", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      await adminSet(run, day(20));
+      await clearNotes(run);
+      await adminSet(run, null, "all companies had their chance");
+      const b = (await run("select body from public.notifications where user_id = '" + CADMIN + "' and source_key like 'grace-co:%'"))[0].body as string;
+      expect(b).toContain("ended the licence grace period");
+      expect(b).toContain("cannot request new sites until");
+    });
+  });
+
+  test("a no-op change notifies nobody; a licence number recorded later removes the company from future notices", async () => {
+    await withRole("postgres", null, async (run) => {
+      const c = await seedCompanies(run);
+      await adminSet(run, day(20));
+      await clearNotes(run);
+      await adminSet(run, day(20), "same date again");
+      expect((await run("select count(*)::int as n from public.notifications"))[0].n).toBe(0);
+      await run(`update public.organizations set licence_number = 'MEL 9999/20' where id = '${c.org}'`);
+      await adminSet(run, day(25));
+      const who = (await run("select user_id from public.notifications where source_key like 'grace-co:%'")).map((r) => r.user_id);
+      expect(who).not.toContain(CADMIN);
+    });
+  });
+
+  test("applying 0067 while the grace period is active gives each unlicensed company administrator one notice; re-applying adds nothing", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      await run(`update public.platform_settings set value = to_char(current_date + 12, 'YYYY-MM-DD') where key = '${GRACE}'`);
+      await run("delete from public.notifications where source_key like 'grace-initial:%'");
+      const sql = readFileSync(join(ROOT, "supabase", "migrations", "0067_grace_period_control.sql"), "utf8");
+      // the migration manages its own transaction; run the notice block on its own inside this rolled-back test
+      const block = sql.slice(sql.indexOf("-- D3."), sql.indexOf("-- E. grants:"));
+      await run(block);
+      const first = (await run("select user_id, body, link_to from public.notifications where source_key like 'grace-initial:%' order by user_id"));
+      expect(first.map((r) => r.user_id).sort()).toEqual([CADMIN, CREG, OTHER_UNLICENSED].sort());
+      expect(String(first[0].body)).toContain("Ask the Ministry registrar to record your licence number");
+      await run(block);
+      expect((await run("select count(*)::int as n from public.notifications where source_key like 'grace-initial:%'"))[0].n).toBe(first.length);
+    });
+  });
+
+  test("applying 0067 while the grace period is OFF sends no notice", async () => {
+    await withRole("postgres", null, async (run) => {
+      await seedCompanies(run);
+      await run(`update public.platform_settings set value = null where key = '${GRACE}'`);
+      await run("delete from public.notifications where source_key like 'grace-initial:%'");
+      const sql = readFileSync(join(ROOT, "supabase", "migrations", "0067_grace_period_control.sql"), "utf8");
+      await run(sql.slice(sql.indexOf("-- D3."), sql.indexOf("-- E. grants:")));
+      expect((await run("select count(*)::int as n from public.notifications where source_key like 'grace-initial:%'"))[0].n).toBe(0);
     });
   });
 });
