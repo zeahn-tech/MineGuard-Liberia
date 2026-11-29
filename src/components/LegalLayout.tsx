@@ -32,6 +32,14 @@ export function LegalLinks({ className = "" }: { className?: string }) {
         </span>
       ))}
       <span aria-hidden="true" className="text-border">|</span>
+      <Link to="/public/help" className={item}>
+        Help
+      </Link>
+      <span aria-hidden="true" className="text-border">|</span>
+      <Link to="/public/about" className={item}>
+        About
+      </Link>
+      <span aria-hidden="true" className="text-border">|</span>
       <button type="button" onClick={reopenConsent} className={item}>
         Cookie settings
       </button>

@@ -15,6 +15,8 @@ const ROUTES: { path: string; role: StubRole | null; name: string }[] = [
   // Public information area (Public User programme, Phase D) — open to everyone
   { path: "/public", role: null, name: "public-hub" },
   { path: "/public/glossary", role: null, name: "public-glossary" },
+  { path: "/public/help", role: null, name: "public-help" },
+  { path: "/public/about", role: null, name: "public-about" },
   { path: "/public/safety", role: null, name: "public-safety" },
   { path: "/public/notices", role: null, name: "public-notices" },
   { path: "/portal", role: "admin", name: "command-center" },
