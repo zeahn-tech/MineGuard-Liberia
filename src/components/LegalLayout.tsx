@@ -1,4 +1,5 @@
 import { PublicHeader } from "@/components/PublicHeader";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import {
   LEGAL_DOCS,
   LEGAL_PRODUCT,
@@ -200,6 +201,7 @@ export function LegalLayout({
               Home
             </Link>
           </p>
+          <CopyrightLine className="mt-6" />
         </footer>
       </main>
     </div>

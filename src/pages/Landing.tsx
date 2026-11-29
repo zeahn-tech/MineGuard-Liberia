@@ -1,4 +1,5 @@
 import { LegalLinks } from "@/components/LegalLayout";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import { Link } from "react-router";
 import { ApprovedStatistics } from "@/components/ApprovedStatistics";
 import { useAuth } from "@/hooks/use-auth";
@@ -197,6 +198,7 @@ export default function Landing() {
           </span>
           <LegalLinks className="md:justify-end" />
         </div>
+        <CopyrightLine className="px-4 pb-8 md:px-8" />
       </footer>
     </div>
   );
