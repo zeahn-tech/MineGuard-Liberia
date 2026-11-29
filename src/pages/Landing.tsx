@@ -48,6 +48,7 @@ export default function Landing() {
             <Link to="/public" className="hover:text-foreground">Safety information</Link>
             <Link to="/report" className="hover:text-foreground">Report a concern</Link>
             <Link to="/voice" className="hover:text-foreground">Worker Voice</Link>
+            <Link to="/public/help" className="hover:text-foreground">Help</Link>
           </nav>
           <div className="flex items-center gap-2">
             <ShareAppButton variant="ghost" iconOnlyOnMobile />

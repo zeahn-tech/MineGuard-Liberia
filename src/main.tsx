@@ -29,6 +29,8 @@ const PublicHub = lazy(() => import("./pages/public/PublicHub.tsx"));
 const PublicGlossary = lazy(() => import("./pages/public/PublicGlossary.tsx"));
 const PublicSafety = lazy(() => import("./pages/public/PublicSafety.tsx"));
 const PublicNotices = lazy(() => import("./pages/public/PublicNotices.tsx"));
+const PublicHelp = lazy(() => import("./pages/public/PublicHelp.tsx"));
+const PublicAbout = lazy(() => import("./pages/public/PublicAbout.tsx"));
 const AccountHome = lazy(() => import("./pages/account/AccountHome.tsx"));
 const ContentAdmin = lazy(() => import("./pages/ContentAdmin.tsx"));
 const Companies = lazy(() => import("./pages/Companies.tsx"));
@@ -160,6 +162,8 @@ createRoot(document.getElementById("root")!).render(
             <Route path="/public/glossary" element={<PublicGlossary />} />
             <Route path="/public/safety" element={<PublicSafety />} />
             <Route path="/public/notices" element={<PublicNotices />} />
+            <Route path="/public/help" element={<PublicHelp />} />
+            <Route path="/public/about" element={<PublicAbout />} />
             <Route path="/account" element={<RequirePublicAccount><AccountHome /></RequirePublicAccount>} />
             <Route
               path="/account/profile"

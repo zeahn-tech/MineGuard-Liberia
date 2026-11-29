@@ -9,6 +9,8 @@ const LINKS = [
   { to: "/public/glossary", label: "Glossary" },
   { to: "/public/notices", label: "Notices" },
   { to: "/report", label: "Report a concern" },
+  { to: "/public/help", label: "Help" },
+  { to: "/public/about", label: "About" },
 ];
 
 /** Page frame for the public information area (/public/*). Open to everyone — no sign-in needed;
