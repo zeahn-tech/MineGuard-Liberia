@@ -23,6 +23,7 @@ import { Siren,
   Landmark,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import { Button } from "@/components/ui/button";
 import { ShareAppButton } from "@/components/ShareAppDialog";
 import {
@@ -414,6 +415,7 @@ export default function OperatorLayout() {
               Operator access is tenant-isolated: your company's records only,
               enforced server-side. Not an official Government of Liberia
               system.
+              <CopyrightLine className="mt-3" />
             </footer>
           </div>
         </div>

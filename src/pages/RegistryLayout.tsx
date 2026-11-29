@@ -18,6 +18,7 @@ import { Building2, LogOut, Menu, RefreshCw, ShieldEllipsis, UserRound } from "l
 import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLayout";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import NotificationBell from "@/components/NotificationBell";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { SessionGuard } from "@/components/SessionGuard";
@@ -192,6 +193,7 @@ export default function RegistryLayout() {
               </span>
               <LegalLinks />
             </div>
+            <CopyrightLine className="mt-3" />
           </footer>
         </div>
       </div>

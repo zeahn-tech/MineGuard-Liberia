@@ -4,6 +4,7 @@ import { Siren,
   ClipboardCheck,
 } from "lucide-react";
 import { LegalLinks } from "@/components/LegalLayout";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useMutation } from "@/lib/backend-react";
@@ -463,6 +464,7 @@ export default function PortalLayout() {
               </span>
               <LegalLinks />
             </div>
+            <CopyrightLine className="mt-3" />
           </footer>
         </div>
       </div>
