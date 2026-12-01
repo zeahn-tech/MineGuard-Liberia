@@ -14,6 +14,7 @@ import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { Button } from "@/components/ui/button";
 import { downloadFile } from "@/lib/export-csv";
+import { CountyReportChart, RiskSitesChart } from "@/components/ReportCharts";
 import {
   ACTIVITY_LABELS,
   POSITION_LABELS,
@@ -117,6 +118,7 @@ export default function Reports() {
 
           <section aria-labelledby="rep-county">
             <h3 id="rep-county" className="kicker mb-2">By county</h3>
+            <CountyReportChart byCounty={report.byCounty} />
             {/* Phones: one card per county — five numeric columns cannot sit
                 side by side on a ~300px card without colliding. */}
             <ul className="divide-y divide-border/60 border-y border-border/60 sm:hidden">
@@ -183,6 +185,7 @@ export default function Reports() {
 
           <section aria-labelledby="rep-risk">
             <h3 id="rep-risk" className="kicker mb-2">Highest risk indicators</h3>
+            <RiskSitesChart topRiskSites={report.topRiskSites} />
             <ol className="space-y-1 text-sm">
               {report.topRiskSites.map((s) => (
                 <li key={s.siteId} className="flex justify-between gap-3 border-t border-border/60 py-1">

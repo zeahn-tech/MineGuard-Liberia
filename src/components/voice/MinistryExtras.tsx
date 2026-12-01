@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatSiteCode } from "@/lib/voice";
+import { MinistryMonthlyChart } from "@/components/voice/MinistryMonthlyChart";
 import {
   createRequest, explainRequestError, followUpRequest, listRequests, ministryCodeInfo, ministryCodeSites, ministryRotateCode, ministrySetAnonymous,
   ministryTrends, REQUEST_TOPICS, type CompanyRequest, type MinistryCodeInfo, type MinistryCodeSite, type MinistryTrends,
@@ -16,20 +17,11 @@ export function TrendsPanel() {
   useEffect(() => { let live = true; void ministryTrends(6).then((x) => { if (live) setT(x); }, () => { if (live) setFailed(true); }); return () => { live = false; }; }, []);
   if (failed) return <p role="alert" className="text-xs">Trends could not be loaded.</p>;
   if (!t) return null;
-  const max = Math.max(1, ...t.months.map((m) => m.total));
   return (
     <section className="space-y-3 border border-border p-3" aria-label="Trends and companies for attention">
       <h2 className="text-sm font-medium">Trends and companies for attention</h2>
       <p className="text-xs text-muted-foreground">{t.notice}</p>
-      <ul className="space-y-1" aria-label="Reports per month">
-        {t.months.map((m) => (
-          <li key={m.month} className="flex items-center gap-2 text-xs">
-            <span className="w-16 text-muted-foreground">{m.month}</span>
-            <span className="h-3 bg-primary/70" style={{ width: `${Math.max(2, (m.total / max) * 100)}%` }} role="img" aria-label={`${m.total} reports`} />
-            <span>{m.total} <span className="text-muted-foreground">(safety {m.safety}, labour {m.labour}, conduct {m.conduct}, other {m.other})</span></span>
-          </li>
-        ))}
-      </ul>
+      <MinistryMonthlyChart months={t.months} />
       <p className="text-xs">Waiting too long: {t.ageing.unacknowledged3d} unacknowledged for over 3 days · {t.ageing.open14d} open over 14 days · {t.ageing.open30d} open over 30 days.</p>
       {t.attention.length === 0 ? <p className="text-xs text-muted-foreground">No company has three or more reports, or two serious ones, in the last 90 days.</p> : (
         <ul className="space-y-1">
