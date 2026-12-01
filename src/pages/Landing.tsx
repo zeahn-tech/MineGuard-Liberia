@@ -196,7 +196,7 @@ export default function Landing() {
             MineGuard Liberia — v1.0 · Government-ready architecture, designed for
             potential government adoption.
           </span>
-          <LegalLinks />
+          <LegalLinks className="md:justify-end" />
         </div>
         <CopyrightLine className="px-4 pb-8 md:px-8" />
       </footer>
