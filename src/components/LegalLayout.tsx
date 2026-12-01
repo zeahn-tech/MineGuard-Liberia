@@ -15,35 +15,49 @@ import { Link, useLocation, useNavigate } from "react-router";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 
-/** One consistent legal navigation: the three documents plus the cookie
- *  settings action, separated and wrapping cleanly on small screens. */
+/** One consistent legal navigation, laid out the same everywhere: two centred rows of
+ *  three (Terms of Use | Privacy Policy | Cookie Policy / Help | About | Cookie settings),
+ *  each item followed by a thin divider except the last. */
 export function LegalLinks({ className = "" }: { className?: string }) {
-  const item = "underline-offset-4 hover:text-foreground hover:underline";
+  const item =
+    "px-3 text-sm underline-offset-4 hover:text-foreground hover:underline";
+  const divider = (
+    <span aria-hidden="true" className="h-4 w-px bg-border" />
+  );
+  const rowClass = "flex flex-wrap items-center justify-center gap-y-1";
+  const [terms, privacy, cookies] = LEGAL_DOCS;
   return (
     <nav
       aria-label="Legal"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${className}`}
+      className={`flex flex-col items-center justify-center gap-y-2 text-center ${className}`}
     >
-      {LEGAL_DOCS.map((d, i) => (
-        <span key={d.to} className="inline-flex items-center gap-3">
-          {i > 0 && <span aria-hidden="true" className="text-border">|</span>}
-          <Link to={d.to} className={item}>
-            {d.label}
+      <div className={rowClass}>
+        {[terms, privacy, cookies].map((d) => (
+          <span key={d.to} className="inline-flex items-center">
+            <Link to={d.to} className={item}>
+              {d.label}
+            </Link>
+            {divider}
+          </span>
+        ))}
+      </div>
+      <div className={rowClass}>
+        <span className="inline-flex items-center">
+          <Link to="/public/help" className={item}>
+            Help
           </Link>
+          {divider}
         </span>
-      ))}
-      <span aria-hidden="true" className="text-border">|</span>
-      <Link to="/public/help" className={item}>
-        Help
-      </Link>
-      <span aria-hidden="true" className="text-border">|</span>
-      <Link to="/public/about" className={item}>
-        About
-      </Link>
-      <span aria-hidden="true" className="text-border">|</span>
-      <button type="button" onClick={reopenConsent} className={item}>
-        Cookie settings
-      </button>
+        <span className="inline-flex items-center">
+          <Link to="/public/about" className={item}>
+            About
+          </Link>
+          {divider}
+        </span>
+        <button type="button" onClick={reopenConsent} className={item}>
+          Cookie settings
+        </button>
+      </div>
     </nav>
   );
 }
