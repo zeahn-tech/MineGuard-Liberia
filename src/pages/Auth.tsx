@@ -660,11 +660,11 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </Tabs>
             )}
 
-            <div className="rounded-b-lg border-t border-border bg-muted px-6 py-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+            <div className="rounded-b-lg border-t border-border bg-muted px-6 py-4 text-center text-sm leading-relaxed text-muted-foreground">
               Access is for authorized oversight operations. By continuing you agree to
               our Terms of Use and Privacy Policy.
               {notice ? ` ${notice}` : ""}
-              <LegalLinks className="mt-2 justify-center" />
+              <LegalLinks className="mt-3" />
             </div>
           </Card>
 
