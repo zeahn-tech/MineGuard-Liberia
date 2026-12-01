@@ -29,7 +29,7 @@ export function MinistrySummaryCharts({ summary }: { summary: MinistrySummary })
   if (slices.length === 0 && companies.length === 0) return null;
   const total = slices.reduce((n, s) => n + s.value, 0);
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
       {slices.length > 0 && (
         <figure className="min-w-0 space-y-1">
           <figcaption className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Reports by group</figcaption>
@@ -40,7 +40,7 @@ export function MinistrySummaryCharts({ summary }: { summary: MinistrySummary })
                 <Pie data={slices} dataKey="value" nameKey="key" innerRadius={44} outerRadius={72} paddingAngle={2} isAnimationActive={false}>
                   {slices.map((s) => <Cell key={s.key} fill={`var(--color-${s.key})`} />)}
                 </Pie>
-                <ChartLegend content={<ChartLegendContent nameKey="key" />} />
+                <ChartLegend content={<ChartLegendContent nameKey="key" className="flex-wrap gap-x-4 gap-y-1" />} />
                 <text x="50%" y="46%" textAnchor="middle" className="fill-foreground text-xl font-semibold">{total}</text>
               </PieChart>
             </ChartContainer>
@@ -60,7 +60,7 @@ export function MinistrySummaryCharts({ summary }: { summary: MinistrySummary })
                 <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
                 <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={(v: string) => (v.length > 20 ? `${v.slice(0, 19)}…` : v)} />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
+                <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
                 {(["seriousOpen", "otherOpen", "closed"] as const).map((k, i) => (
                   <Bar key={k} dataKey={k} stackId="c" fill={`var(--color-${k})`} radius={i === 2 ? [0, 2, 2, 0] : 0} isAnimationActive={false}>
                     <LabelList dataKey={k} position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />

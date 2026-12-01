@@ -33,7 +33,7 @@ export function MinistryMonthlyChart({ months }: { months: MinistryTrends["month
               <XAxis dataKey="month" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <ChartLegend content={<ChartLegendContent />} />
+              <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
               {KEYS.map((k, i) => (
                 <Bar
                   key={k}

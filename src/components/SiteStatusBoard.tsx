@@ -535,14 +535,14 @@ function BoardCharts({
   const none = <p className="text-xs text-muted-foreground">Nothing to show for the sites in view.</p>;
 
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2" aria-label="Site status charts">
+    <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2" aria-label="Site status charts">
       <ChartCard title="Sites by status" note="One primary status per site, most urgent first. Not a safety verdict.">
         {summary.sites === 0 ? (
           none
         ) : (
           <HBars
             ariaLabel="Sites by status"
-            labelWidth={170}
+            labelWidth={156}
             rows={statuses.map((s) => ({
               key: s.status,
               label: `${STATUS_META[s.status].glyph} ${STATUS_META[s.status].label}`,

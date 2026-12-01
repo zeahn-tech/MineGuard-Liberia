@@ -48,7 +48,7 @@ export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCou
               <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <ChartLegend content={<ChartLegendContent />} />
+              <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
               {(["incidents", "criticalFindings", "overdueActions"] as const).map((k) => (
                 <Bar key={k} dataKey={k} fill={`var(--color-${k})`} radius={[2, 2, 0, 0]} isAnimationActive={false}>
                   <LabelList dataKey={k} position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
@@ -120,7 +120,7 @@ export function PositionReportChart({ position }: { position: Record<string, num
           <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <YAxis type="category" dataKey="label" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <ChartTooltip content={<ChartTooltipContent />} />
-          <ChartLegend content={<ChartLegendContent />} />
+          <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
           <Bar dataKey="a" stackId="p" fill="var(--color-a)" isAnimationActive={false}>
             <LabelList dataKey="a" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
           </Bar>

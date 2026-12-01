@@ -88,7 +88,7 @@ export default function CommandCenterCharts({
   const envAlerts = observations ? envAlertBars(observations) : undefined;
 
   return (
-    <section aria-label="Command center charts" className="grid min-w-0 gap-3 md:grid-cols-2">
+    <section aria-label="Command center charts" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
       <ChartCard title="Corrective actions" note="Outstanding actions: overdue versus still within their deadline.">
         {stats.correctiveActionsOpen === 0 ? (
           none
