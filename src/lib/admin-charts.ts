@@ -93,3 +93,32 @@ export function coverageSplit(pct: number) {
   const covered = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
   return { covered, notCovered: 100 - covered };
 }
+
+/** Environmental ALERTS by category: unresolved observations that are measured or verified. This is
+ *  the same definition as the "Environmental alerts" figure on the dashboard, so the chart adds up
+ *  to that number (the stats record counts every observation, which is a different figure). */
+export function envAlertBars(obs: { category: string; status: string; verification: string }[], limit = 8) {
+  const m: Record<string, number> = {};
+  for (const o of obs) {
+    if (o.status === "resolved") continue;
+    if (o.verification !== "measured" && o.verification !== "verified") continue;
+    m[o.category] = (m[o.category] ?? 0) + 1;
+  }
+  return recordBars(m, limit);
+}
+
+export const REPORT_STATUS_ORDER = ["submitted", "under_review", "verified", "referred", "dismissed"] as const;
+
+/** Community reports per status in workflow order. Zeros are kept so the stages stay comparable. */
+export function communityStatusRows(reports: { status: string }[]) {
+  const counts = new Map<string, number>();
+  for (const r of reports) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+  const known = REPORT_STATUS_ORDER.map((key) => ({ key: key as string, label: prettify(key), value: counts.get(key) ?? 0 }));
+  const extra = [...counts.entries()]
+    .filter(([k]) => !(REPORT_STATUS_ORDER as readonly string[]).includes(k))
+    .map(([key, value]) => ({ key, label: prettify(key), value }));
+  return [...known, ...extra];
+}
+
+/** Whole-number share of `value` in `total`, 0 when there is no total. */
+export const sharePct = (value: number, total: number) => (total > 0 ? Math.round((value / total) * 100) : 0);

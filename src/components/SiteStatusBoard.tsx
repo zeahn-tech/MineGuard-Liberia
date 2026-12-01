@@ -25,9 +25,12 @@ import {
 } from "@/lib/site-status";
 import { TriangleAlert, WifiOff } from "lucide-react";
 import { PageLoading } from "@/components/PageLoading";
-import { alternate } from "@/lib/chart-orientation";
-import { BarList, ChartCard, type BarTone } from "@/components/BarList";
-import { countyLoad, incidentSeverityInPeriod, statusCounts, topIncidentSites, prettify } from "@/lib/admin-charts";
+import { ChartCard } from "@/components/BarList";
+import { Donut } from "@/components/Donut";
+import { HBars, type ThemeKey } from "@/components/HBars";
+import { CountyLoadChart } from "@/components/CountyLoadChart";
+import { SeverityChart } from "@/components/OperatorCharts";
+import { countyLoad, incidentSeverityInPeriod, statusCounts, topIncidentSites } from "@/lib/admin-charts";
 
 const PAGE = 25;
 
@@ -502,12 +505,12 @@ function Row({ r, now }: { r: SiteStatusRow; now: number }) {
   );
 }
 
-const STATUS_BAR_TONE: Record<SiteStatusKey, BarTone> = {
-  review_now: "critical",
-  action_overdue: "warn",
-  insufficient: "muted",
-  stale: "muted",
-  recent_information: "primary",
+const STATUS_BAR_COLOR: Record<SiteStatusKey, ThemeKey> = {
+  review_now: "red",
+  action_overdue: "amber",
+  insufficient: "gray",
+  stale: "gray",
+  recent_information: "navy",
 };
 
 function BoardCharts({
@@ -529,66 +532,58 @@ function BoardCharts({
   const counties = countyLoad(rows);
   const topSites = topIncidentSites(rows);
   const sev = incidentSeverityInPeriod(incidents, new Set(rows.map((r) => r.site.id)), now, periodMs);
-  const SEV_TONE: Record<string, BarTone> = { critical: "critical", high: "warn", medium: "primary", low: "ok" };
   const none = <p className="text-xs text-muted-foreground">Nothing to show for the sites in view.</p>;
 
   return (
     <div className="grid min-w-0 gap-3 md:grid-cols-2" aria-label="Site status charts">
       <ChartCard title="Sites by status" note="One primary status per site, most urgent first. Not a safety verdict.">
-        <BarList
-          orientation={alternate(0)}
-          items={statuses.map((s) => ({
-            label: `${STATUS_META[s.status].glyph} ${STATUS_META[s.status].label}`,
-            value: s.count,
-            tone: STATUS_BAR_TONE[s.status],
-          }))}
-          max={Math.max(1, summary.sites)}
-        />
+        {summary.sites === 0 ? (
+          none
+        ) : (
+          <HBars
+            ariaLabel="Sites by status"
+            labelWidth={170}
+            rows={statuses.map((s) => ({
+              key: s.status,
+              label: `${STATUS_META[s.status].glyph} ${STATUS_META[s.status].label}`,
+              value: s.count,
+              color: STATUS_BAR_COLOR[s.status],
+            }))}
+          />
+        )}
       </ChartCard>
 
       <ChartCard title="Age of verified information" note={`Latest approved inspection; policy window ${STALE_AFTER_DAYS} days.`}>
-        <BarList
-          orientation={alternate(1)}
-          items={[
-            { label: `Within ${STALE_AFTER_DAYS} days`, value: summary.recentApproved, tone: "primary" },
-            { label: `Older than ${STALE_AFTER_DAYS} days`, value: summary.stale, tone: "muted" },
-            { label: "No approved inspection", value: summary.noApprovedInspection, tone: "warn" },
-          ]}
-          max={Math.max(1, summary.sites)}
-        />
+        {summary.sites === 0 ? (
+          none
+        ) : (
+          <Donut
+            ariaLabel="Age of verified information"
+            centerSub="sites"
+            slices={[
+              { key: "recent", label: `Within ${STALE_AFTER_DAYS} days`, value: summary.recentApproved, color: "navy" },
+              { key: "stale", label: `Older than ${STALE_AFTER_DAYS} days`, value: summary.stale, color: "gray" },
+              { key: "none", label: "No approved inspection", value: summary.noApprovedInspection, color: "amber" },
+            ]}
+          />
+        )}
       </ChartCard>
 
       <ChartCard title={`Incidents by severity (${periodLabel})`} note="Reported by companies; not independently verified.">
-        <BarList
-          orientation={alternate(2)}
-          items={sev.map((s) => ({ label: prettify(s.severity), value: s.count, tone: SEV_TONE[s.severity] }))}
-        />
+        <SeverityChart data={sev} />
       </ChartCard>
 
       <ChartCard title={`Sites with most incidents (${periodLabel})`}>
-        {topSites.length === 0 ? none : <BarList items={topSites} tone="primary" orientation={alternate(3)} />}
+        {topSites.length === 0 ? (
+          none
+        ) : (
+          <HBars ariaLabel={`Sites with most incidents, ${periodLabel}`} rows={topSites.map((t, i) => ({ key: `s${i}`, ...t }))} showShare={false} labelWidth={140} />
+        )}
       </ChartCard>
 
       <div className="md:col-span-2">
-        <ChartCard title="Open critical findings, overdue actions and incidents by county" note="Counties with at least one of these; top six.">
-          {counties.length === 0 ? (
-            none
-          ) : (
-            <div className="grid min-w-0 gap-6 sm:grid-cols-3">
-              <div>
-                <p className="mb-2 text-xs font-medium">Open critical findings</p>
-                <BarList items={counties.map((c) => ({ label: c.county, value: c.openCritical }))} tone="critical" orientation={alternate(4)} />
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-medium">Overdue corrective actions</p>
-                <BarList items={counties.map((c) => ({ label: c.county, value: c.overdue }))} tone="warn" orientation={alternate(5)} />
-              </div>
-              <div>
-                <p className="mb-2 text-xs font-medium">Incidents ({periodLabel})</p>
-                <BarList items={counties.map((c) => ({ label: c.county, value: c.incidents }))} tone="primary" orientation={alternate(6)} />
-              </div>
-            </div>
-          )}
+        <ChartCard title="Open critical findings, overdue actions and incidents by county" note="Counties with at least one of these; top six by the three counts combined.">
+          {counties.length === 0 ? none : <CountyLoadChart rows={counties} periodLabel={periodLabel} />}
         </ChartCard>
       </div>
     </div>
