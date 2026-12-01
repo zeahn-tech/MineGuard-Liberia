@@ -15,45 +15,42 @@ import { Link, useLocation, useNavigate } from "react-router";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
 
-/** One consistent legal navigation, laid out the same everywhere: two centred rows of
- *  three (Terms of Use | Privacy Policy | Cookie Policy / Help | About | Cookie settings),
- *  each item followed by a thin divider except the last. */
+/** One consistent legal navigation, identical everywhere: two centred rows.
+ *  Row 1: Terms of Use | Privacy Policy | Cookie Policy |
+ *  Row 2: Help | About | Cookie settings
+ *  Font size is inherited from the surrounding footer text (unchanged). */
 export function LegalLinks({ className = "" }: { className?: string }) {
-  const item =
-    "px-3 text-sm underline-offset-4 hover:text-foreground hover:underline";
-  const divider = (
-    <span aria-hidden="true" className="h-4 w-px bg-border" />
+  const item = "underline-offset-4 hover:text-foreground hover:underline";
+  const sep = (
+    <span aria-hidden="true" className="text-border">
+      |
+    </span>
   );
-  const rowClass = "flex flex-wrap items-center justify-center gap-y-1";
-  const [terms, privacy, cookies] = LEGAL_DOCS;
+  const row = "flex flex-wrap items-center justify-center gap-x-3";
   return (
     <nav
       aria-label="Legal"
-      className={`flex flex-col items-center justify-center gap-y-2 text-center ${className}`}
+      className={`flex flex-col items-center justify-center gap-y-1 text-center ${className}`}
     >
-      <div className={rowClass}>
-        {[terms, privacy, cookies].map((d) => (
-          <span key={d.to} className="inline-flex items-center">
+      <div className={row}>
+        {LEGAL_DOCS.map((d) => (
+          <span key={d.to} className="inline-flex items-center gap-3">
             <Link to={d.to} className={item}>
               {d.label}
             </Link>
-            {divider}
+            {sep}
           </span>
         ))}
       </div>
-      <div className={rowClass}>
-        <span className="inline-flex items-center">
-          <Link to="/public/help" className={item}>
-            Help
-          </Link>
-          {divider}
-        </span>
-        <span className="inline-flex items-center">
-          <Link to="/public/about" className={item}>
-            About
-          </Link>
-          {divider}
-        </span>
+      <div className={row}>
+        <Link to="/public/help" className={item}>
+          Help
+        </Link>
+        {sep}
+        <Link to="/public/about" className={item}>
+          About
+        </Link>
+        {sep}
         <button type="button" onClick={reopenConsent} className={item}>
           Cookie settings
         </button>
