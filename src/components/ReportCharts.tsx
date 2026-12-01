@@ -1,0 +1,98 @@
+// ---------------------------------------------------------------------------
+// SUMMARY-REPORT CHARTS — a visual companion to the report's county table and
+// risk list. Both reuse figures the report already holds; the table and list
+// stay on the page (and in print) as the exact, accessible numbers, so each
+// chart is a role="img" summary rather than the only source of a figure.
+// Colours are fixed hex pairs (light / dark) so they print the same everywhere.
+// ---------------------------------------------------------------------------
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import type { SummaryReport } from "@/lib/reporting";
+import { countyChartRows, riskBarRows } from "@/lib/report-charts";
+
+const COUNTY_CONFIG = {
+  incidents: { label: "Incidents", theme: { light: "#013f72", dark: "#5b9bd5" } },
+  criticalFindings: { label: "Critical findings", theme: { light: "#b91c1c", dark: "#f87171" } },
+  overdueActions: { label: "Overdue actions", theme: { light: "#b45309", dark: "#f59e0b" } },
+} satisfies ChartConfig;
+
+const RISK_CONFIG = {
+  value: { label: "Risk indicator", theme: { light: "#b45309", dark: "#f59e0b" } },
+} satisfies ChartConfig;
+
+/** Grouped columns per county: incidents, critical findings, overdue actions. */
+export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCounty"] }) {
+  const rows = countyChartRows(byCounty);
+  if (rows.length === 0) return null;
+  const summary = rows
+    .map((r) => `${r.county}: ${r.incidents} incidents, ${r.criticalFindings} critical findings, ${r.overdueActions} overdue actions`)
+    .join("; ");
+  return (
+    <figure className="mb-3 min-w-0 print:break-inside-avoid">
+      <figcaption className="mb-1 text-xs text-muted-foreground">
+        Counties with the most activity (top {rows.length}). Fatalities and site counts are in the table below.
+      </figcaption>
+      <div className="max-w-full overflow-x-auto">
+        <div role="img" aria-label={`Counties compared. ${summary}`} className="min-w-[28rem]">
+          <ChartContainer config={COUNTY_CONFIG} className="aspect-auto h-60 w-full">
+            <BarChart data={rows} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              {(["incidents", "criticalFindings", "overdueActions"] as const).map((k) => (
+                <Bar key={k} dataKey={k} fill={`var(--color-${k})`} radius={[2, 2, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey={k} position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
+                </Bar>
+              ))}
+            </BarChart>
+          </ChartContainer>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+/** Horizontal bars of the highest risk indicators; every bar carries its score. */
+export function RiskSitesChart({ topRiskSites }: { topRiskSites: SummaryReport["topRiskSites"] }) {
+  const rows = riskBarRows(topRiskSites);
+  if (rows.length === 0) return null;
+  const summary = rows.map((r) => `${r.label}, ${r.county}: ${r.value}`).join("; ");
+  return (
+    <div
+      role="img"
+      aria-label={`Highest risk indicators. ${summary}`}
+      className="mb-3 min-w-0 print:break-inside-avoid"
+    >
+      <ChartContainer config={RISK_CONFIG} className="aspect-auto w-full" style={{ height: 36 + rows.length * 28 }}>
+        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
+          <CartesianGrid horizontal={false} />
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <YAxis
+            type="category"
+            dataKey="label"
+            width={120}
+            tickLine={false}
+            axisLine={false}
+            interval={0}
+            tick={{ fontSize: 10 }}
+            tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v)}
+          />
+          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+          <Bar dataKey="value" fill="var(--color-value)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
+            <LabelList dataKey="value" position="right" fontSize={10} />
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+      <p className="text-xs text-muted-foreground">Decision-support indicator, not a verdict on any site.</p>
+    </div>
+  );
+}
