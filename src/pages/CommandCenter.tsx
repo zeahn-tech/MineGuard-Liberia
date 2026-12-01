@@ -35,6 +35,7 @@ export default function CommandCenter() {
   const risk = useQuery(api.sites.riskScores);
   const sites = useQuery(api.sites.list);
   const communityReports = useQuery(api.records.listCommunityReports);
+  const observations = useQuery(api.records.listObservations);
   const [queueCount, setQueueCount] = useState(0);
 
   useEffect(() => {
@@ -138,7 +139,8 @@ export default function CommandCenter() {
       <CommandCenterCharts
         stats={stats}
         reports={communityReports}
-        priority={priority.map((r) => ({ label: siteById.get(r.siteId)?.name ?? "Site", value: r.score }))}
+        observations={observations}
+        priority={priority.map((r) => ({ siteId: r.siteId, label: siteById.get(r.siteId)?.name ?? "Site", value: r.score }))}
       />
 
       <SiteStatusBoard />
