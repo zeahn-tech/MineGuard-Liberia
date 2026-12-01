@@ -27,7 +27,7 @@ export function OversightCharts({
   const aSummary = withActions.map((d) => `${d.name}: ${d.overdue} overdue, ${d.withinDeadline} within deadline`).join("; ");
   const iSummary = withIncidents.map((d) => `${d.name}: ${d.incidents30d}`).join("; ");
   return (
-    <section aria-label="Company oversight charts" className="grid min-w-0 gap-3 md:grid-cols-2">
+    <section aria-label="Company oversight charts" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
       {withActions.length > 0 && (
         <figure className="min-w-0 border border-border bg-card p-4">
           <figcaption className="kicker">Open corrective actions by company</figcaption>
@@ -38,7 +38,7 @@ export function OversightCharts({
                 <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
                 <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={clip} />
                 <ChartTooltip content={<ChartTooltipContent />} />
-                <ChartLegend content={<ChartLegendContent />} />
+                <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
                 <Bar dataKey="overdue" stackId="a" fill="var(--color-overdue)" isAnimationActive={false}>
                   <LabelList dataKey="overdue" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
                 </Bar>

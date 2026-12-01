@@ -45,7 +45,7 @@ export function Donut({ slices, ariaLabel, centerLabel, centerSub }: {
           <Pie data={data} dataKey="value" nameKey="key" innerRadius={50} outerRadius={78} paddingAngle={data.length > 1 ? 2 : 0} isAnimationActive={false}>
             {data.map((s) => <Cell key={s.key} fill={`var(--color-${s.key})`} />)}
           </Pie>
-          <ChartLegend content={<ChartLegendContent nameKey="key" />} />
+          <ChartLegend content={<ChartLegendContent nameKey="key" className="flex-wrap gap-x-4 gap-y-1" />} />
           <text x="50%" y="43%" textAnchor="middle" className="fill-foreground text-2xl font-semibold">{centerLabel ?? total.toLocaleString()}</text>
           {centerSub && <text x="50%" y="43%" dy={18} textAnchor="middle" className="fill-muted-foreground text-[10px]">{centerSub}</text>}
         </PieChart>

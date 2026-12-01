@@ -25,7 +25,7 @@ export function CountyLoadChart({ rows, periodLabel }: { rows: CountyRow[]; peri
             <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
             <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
             <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent />} />
-            <ChartLegend content={<ChartLegendContent />} />
+            <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
             {(["openCritical", "overdue", "incidents"] as const).map((k) => (
               <Bar key={k} dataKey={k} fill={`var(--color-${k})`} radius={[2, 2, 0, 0]} isAnimationActive={false}>
                 <LabelList dataKey={k} position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
