@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { Link } from "react-router";
+import { OversightCharts } from "@/components/OversightCharts";
 import { PageLoading } from "@/components/PageLoading";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -54,6 +55,7 @@ export default function Oversight() {
             <Stat label="Overdue actions" value={sum("overdueActions")} tone="bad" />
             <Stat label="Incidents (30 days)" value={sum("incidents30d")} />
           </div>
+          <OversightCharts rows={rows} />
           {isAdmin && pending > 0 && (
             <p className="text-sm">
               <Link to="/portal/site-requests" className="underline underline-offset-2">{pending} site request{pending === 1 ? "" : "s"} waiting for review</Link>

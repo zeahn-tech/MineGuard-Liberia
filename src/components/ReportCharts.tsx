@@ -15,7 +15,8 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import type { SummaryReport } from "@/lib/reporting";
-import { countyChartRows, riskBarRows } from "@/lib/report-charts";
+import { BAR_SIZE, COLORS, rowsHeight } from "@/lib/chart-theme";
+import { countyChartRows, positionSplitRows, riskBarRows } from "@/lib/report-charts";
 
 const COUNTY_CONFIG = {
   incidents: { label: "Incidents", theme: { light: "#013f72", dark: "#5b9bd5" } },
@@ -40,9 +41,9 @@ export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCou
         Counties with the most activity (top {rows.length}). Fatalities and site counts are in the table below.
       </figcaption>
       <div className="max-w-full overflow-x-auto">
-        <div role="img" aria-label={`Counties compared. ${summary}`} className="min-w-[28rem]">
+        <div role="img" aria-label={`Counties compared. ${summary}`} style={{ minWidth: Math.max(448, rows.length * (3 * BAR_SIZE + 20) + 40) }}>
           <ChartContainer config={COUNTY_CONFIG} className="aspect-auto h-60 w-full">
-            <BarChart data={rows} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
+            <BarChart data={rows} barSize={BAR_SIZE} barGap={2} barCategoryGap={16} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
@@ -72,8 +73,8 @@ export function RiskSitesChart({ topRiskSites }: { topRiskSites: SummaryReport["
       aria-label={`Highest risk indicators. ${summary}`}
       className="mb-3 min-w-0 print:break-inside-avoid"
     >
-      <ChartContainer config={RISK_CONFIG} className="aspect-auto w-full" style={{ height: 36 + rows.length * 28 }}>
-        <BarChart data={rows} layout="vertical" margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
+      <ChartContainer config={RISK_CONFIG} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) }}>
+        <BarChart data={rows} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
           <CartesianGrid horizontal={false} />
           <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <YAxis
@@ -93,6 +94,41 @@ export function RiskSitesChart({ topRiskSites }: { topRiskSites: SummaryReport["
         </BarChart>
       </ChartContainer>
       <p className="text-xs text-muted-foreground">Decision-support indicator, not a verdict on any site.</p>
+    </div>
+  );
+}
+
+
+/** Stacked horizontal bars for the report's position figures: sites (active vs not) and
+ *  corrective actions (overdue vs open within deadline). The tiles above keep every number. */
+export function PositionReportChart({ position }: { position: Record<string, number> }) {
+  const rows = positionSplitRows(position);
+  if (rows.every((r) => r.a + r.b === 0)) return null;
+  const summary = [
+    `Sites: ${rows[0].a} active, ${rows[0].b} not active`,
+    `Corrective actions: ${rows[1].a} overdue, ${rows[1].b} open within deadline`,
+  ].join("; ");
+  const config = {
+    a: { label: "Active sites / overdue actions", theme: COLORS.navy },
+    b: { label: "Other sites / actions within deadline", theme: COLORS.gray },
+  } satisfies ChartConfig;
+  return (
+    <div role="img" aria-label={`Position. ${summary}`} className="mb-3 min-w-0 print:break-inside-avoid">
+      <ChartContainer config={config} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) + 24 }}>
+        <BarChart data={rows} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
+          <CartesianGrid horizontal={false} />
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <YAxis type="category" dataKey="label" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar dataKey="a" stackId="p" fill="var(--color-a)" isAnimationActive={false}>
+            <LabelList dataKey="a" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
+          </Bar>
+          <Bar dataKey="b" stackId="p" fill="var(--color-b)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
+            <LabelList dataKey="b" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
+          </Bar>
+        </BarChart>
+      </ChartContainer>
     </div>
   );
 }

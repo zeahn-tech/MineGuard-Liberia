@@ -13,35 +13,13 @@ import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { listJsas, type Jsa } from "@/lib/jsa";
 import { useNow } from "@/hooks/use-now";
+import { DayChart, LocationChart, SeverityChart } from "@/components/OperatorCharts";
 import {
   byLocation,
   bySeverity,
   byWeekdayThisMonth,
   topReporters,
 } from "@/lib/operator-analytics";
-
-const SEV_COLOR: Record<string, string> = {
-  critical: "bg-red-600",
-  high: "bg-orange-600",
-  medium: "bg-amber-500",
-  low: "bg-teal-600",
-};
-
-function BarRow({ label, count, max, color }: { label: string; count: number; max: number; color: string }) {
-  return (
-    <li className="grid grid-cols-[6.5rem_1fr] items-center gap-3 text-sm sm:grid-cols-[9rem_1fr]">
-      <span className="truncate text-muted-foreground">{label}</span>
-      <span className="flex min-w-0 items-center gap-2">
-        <span
-          className={`h-5 rounded-sm ${color}`}
-          style={{ width: count === 0 ? "4px" : `${Math.max(4, (count / max) * 100)}%` }}
-          aria-hidden="true"
-        />
-        <span className="tabular-nums">{count}</span>
-      </span>
-    </li>
-  );
-}
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -118,17 +96,7 @@ export default function OperatorAnalytics() {
       ) : (
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <Panel title="Incidents by severity">
-            <ul className="space-y-2">
-              {sev.map((s) => (
-                <BarRow
-                  key={s.severity}
-                  label={s.severity[0].toUpperCase() + s.severity.slice(1)}
-                  count={s.count}
-                  max={Math.max(1, ...sev.map((x) => x.count))}
-                  color={SEV_COLOR[s.severity]}
-                />
-              ))}
-            </ul>
+            <SeverityChart data={sev} />
           </Panel>
 
           <Panel title="Incidents by location">
@@ -139,26 +107,12 @@ export default function OperatorAnalytics() {
                 why="Locations appear here once an incident is reported at one of your sites."
               />
             ) : (
-              <ul className="space-y-2">
-                {loc.map((l) => (
-                  <BarRow key={l.location} label={l.location} count={l.count} max={loc[0].count} color="bg-indigo-600" />
-                ))}
-              </ul>
+              <LocationChart data={loc} />
             )}
           </Panel>
 
           <Panel title={`Incidents this month (by day) — ${month}`}>
-            <ul className="space-y-2">
-              {days.map((d) => (
-                <BarRow
-                  key={d.day}
-                  label={d.day}
-                  count={d.count}
-                  max={Math.max(1, ...days.map((x) => x.count))}
-                  color="bg-purple-700"
-                />
-              ))}
-            </ul>
+            <DayChart data={days} />
           </Panel>
 
           <Panel title="Top reporters (most active workers)">

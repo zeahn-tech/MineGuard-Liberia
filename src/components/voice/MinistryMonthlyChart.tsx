@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/chart";
 import type { MinistryTrends } from "@/lib/ministry-voice-review";
 import { monthStackRows } from "@/lib/report-charts";
+import { BAR_SIZE } from "@/lib/chart-theme";
 
 const CONFIG = {
   safety: { label: "Safety", theme: { light: "#013f72", dark: "#5b9bd5" } },
@@ -27,7 +28,7 @@ export function MinistryMonthlyChart({ months }: { months: MinistryTrends["month
       <div className="max-w-full overflow-x-auto">
         <div role="img" aria-label={`Reports per month. ${summary}`} className="min-w-[18rem]">
           <ChartContainer config={CONFIG} className="aspect-auto h-52 w-full">
-            <BarChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+            <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="month" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10 }} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
