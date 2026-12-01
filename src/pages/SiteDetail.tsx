@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useState } from "react";
+import { RiskBreakdownChart } from "@/components/RiskBreakdownChart";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ArrowLeft, MapPin, MapPinOff } from "lucide-react";
@@ -206,6 +207,7 @@ export default function SiteDetail() {
       {r && r.factors.length > 0 && (
         <section>
           <h2 className="display border-b border-border pb-2 text-lg">Risk indicator breakdown</h2>
+          <RiskBreakdownChart factors={r.factors} />
           <ul className="mt-3 space-y-1.5">
             {r.factors.map((f) => (
               <li key={f.label} className="flex items-baseline justify-between text-sm">

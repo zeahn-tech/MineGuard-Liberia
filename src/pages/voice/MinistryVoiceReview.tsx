@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/EmptyState";
+import { MinistrySummaryCharts } from "@/components/voice/MinistrySummaryCharts";
 import { PageLoading } from "@/components/PageLoading";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { CodesPanel, RequestsPanel, TrendsPanel } from "@/components/voice/MinistryExtras";
@@ -40,6 +41,7 @@ function Summary({ s }: { s: MinistrySummary }) {
         <div><dt className="text-xs text-muted-foreground">Open</dt><dd className="text-lg font-semibold">{s.open}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Open, high or critical</dt><dd className="text-lg font-semibold">{s.critical_open}</dd></div>
       </dl>
+      <MinistrySummaryCharts summary={s} />
       <div className="flex flex-wrap gap-2 text-xs">
         {Object.entries(s.by_group).map(([g, n]) => <span key={g} className="rounded border border-border px-2 py-0.5">{MINISTRY_GROUP_LABEL[g] ?? g}: {n}</span>)}
       </div>

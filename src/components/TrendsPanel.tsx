@@ -8,7 +8,9 @@
 // ---------------------------------------------------------------------------
 
 import { useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { BAR_SIZE, COLORS, rowsHeight } from "@/lib/chart-theme";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -93,15 +95,25 @@ export default function TrendsPanel() {
             visible to your account are counted.
           </p>
           <div className="h-48 w-full" role="img" aria-label={`${label} per ${bucket}, ${series.from} to ${series.to}`}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Bar dataKey="value" name={label} fill="currentColor" className="text-primary" />
-              </BarChart>
-            </ResponsiveContainer>
+            <ChartContainer config={{ value: { label, theme: COLORS.navy } } satisfies ChartConfig} className="aspect-auto h-full w-full">
+              {bucket === "month" ? (
+                <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Bar dataKey="value" fill="var(--color-value)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
+                </BarChart>
+              ) : (
+                <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Line type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
+                </LineChart>
+              )}
+            </ChartContainer>
           </div>
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
@@ -133,6 +145,8 @@ export default function TrendsPanel() {
         ) : geo.rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing recorded in either window.</p>
         ) : (
+          <>
+          <CountyChangeChart rows={geo.rows} label={label} />
           <div className="overflow-x-auto"><table className="w-full text-sm">
             <caption className="sr-only">
               {label} by county, {geo.from} to {geo.to}, compared with {geo.previousFrom} to {geo.previousTo}
@@ -165,8 +179,36 @@ export default function TrendsPanel() {
               })}
             </tbody>
           </table></div>
+          </>
         )}
       </div>
     </section>
+  );
+}
+
+/** Change per county versus the previous window: up bars (navy) and down bars (teal) around zero.
+ *  Direction is also written in the table below, so colour is never the only cue. */
+function CountyChangeChart({ rows, label }: { rows: { county: string; delta: number }[]; label: string }) {
+  const data = rows.filter((r) => r.delta !== 0).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta) || a.county.localeCompare(b.county)).slice(0, 10);
+  if (data.length === 0) return null;
+  const summary = data.map((r) => `${r.county}: ${r.delta > 0 ? "+" : ""}${r.delta}`).join("; ");
+  return (
+    <div role="img" aria-label={`Change in ${label} by county. ${summary}`} className="mb-3 min-w-0">
+      <ChartContainer
+        config={{ delta: { label: "Change", theme: COLORS.navy }, up: { label: "Up", theme: COLORS.navy }, down: { label: "Down", theme: COLORS.teal } } satisfies ChartConfig}
+        className="aspect-auto w-full"
+        style={{ height: rowsHeight(data.length) }}
+      >
+        <BarChart data={data} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
+          <CartesianGrid horizontal={false} />
+          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <YAxis type="category" dataKey="county" width={90} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
+          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+          <Bar dataKey="delta" radius={2} isAnimationActive={false}>
+            {data.map((r) => <Cell key={r.county} fill={r.delta > 0 ? "var(--color-up)" : "var(--color-down)"} />)}
+          </Bar>
+        </BarChart>
+      </ChartContainer>
+    </div>
   );
 }

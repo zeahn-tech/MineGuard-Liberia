@@ -14,7 +14,7 @@ import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { Button } from "@/components/ui/button";
 import { downloadFile } from "@/lib/export-csv";
-import { CountyReportChart, RiskSitesChart } from "@/components/ReportCharts";
+import { CountyReportChart, PositionReportChart, RiskSitesChart } from "@/components/ReportCharts";
 import {
   ACTIVITY_LABELS,
   POSITION_LABELS,
@@ -106,6 +106,7 @@ export default function Reports() {
 
           <section aria-labelledby="rep-position">
             <h3 id="rep-position" className="kicker mb-2">Position as of generation time</h3>
+            <PositionReportChart position={report.position} />
             <dl className="grid grid-cols-2 gap-px border border-border bg-border md:grid-cols-4">
               {Object.entries(report.position).map(([k, v]) => (
                 <div key={k} className="bg-card p-3">

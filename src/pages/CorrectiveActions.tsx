@@ -6,6 +6,7 @@
 // (they open actions from the inspection itself).
 // ---------------------------------------------------------------------------
 import { useMemo, useState } from "react";
+import { CorrectiveActionsChart } from "@/components/CorrectiveActionsChart";
 import { Link } from "react-router";
 import { CheckCircle2, ClipboardCheck, Loader2, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,8 @@ export default function CorrectiveActions() {
         {stat(counts.escalated, "escalated")}
         {stat(counts.closed, "verified or closed")}
       </div>
+
+      <CorrectiveActionsChart counts={counts} />
 
       <div className="flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
