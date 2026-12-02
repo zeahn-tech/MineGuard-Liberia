@@ -103,6 +103,7 @@ import {
   type CompanyProfile,
   type CompanySearchResult,
   type SiteRequest,
+  type SiteRequestApprovalEdits,
   type ImportOutcome,
   type ImportStatus,
   type MyMembership,
@@ -498,6 +499,57 @@ async function insertReturningId(
     .single();
   if (error) throw backendError(error);
   return data.id as string;
+}
+
+/** Site-write errors the Ministry can act on (migrations 0033, 0065, 0066, 0068). The database writes a readable sentence after
+ *  a stable token ("DUPLICATE_SITE: this company already has ..."), but the generic error describer hides any message that starts
+ *  with a token, so the person would only see "We couldn't register the site". Unwrap those here; anything else keeps its
+ *  normal handling. */
+const SITE_ERROR_TEXT: Record<string, string | null> = {
+  // null = use the database's own sentence
+  DUPLICATE_SITE: null,
+  COMPANY_NOT_APPROVED: null,
+  INVALID_POSITION: null,
+  INVALID_NAME: null,
+  INVALID_TEXT: null,
+  INVALID_NOTE: null,
+  INVALID_SOURCE: null,
+  INVALID_COUNTY: null,
+  REQUEST_NOT_PENDING: "This request has already been decided. Reload the page to see its current state.",
+  UNKNOWN_COMPANY: "That company is not registered. Register it in Companies first.",
+  NOT_FOUND: "That request could not be found. Reload the page.",
+};
+function rawErrorMessage(err: unknown): string {
+  const m =
+    err instanceof Error
+      ? err.message
+      : typeof err === "object" && err !== null && "message" in err
+        ? String((err as { message: unknown }).message ?? "")
+        : "";
+  // backendError() turns a plain PostgREST error object into an Error whose message is the JSON text of that object
+  if (m.startsWith("{")) {
+    try {
+      const inner = (JSON.parse(m) as { message?: unknown }).message;
+      if (typeof inner === "string") return inner;
+    } catch {
+      /* not JSON: use as is */
+    }
+  }
+  return m;
+}
+function siteWriteError(err: unknown): Error {
+  const raw = rawErrorMessage(err).trim();
+  const m = /^([A-Z][A-Z_]+):\s*([\s\S]+)$/.exec(raw);
+  if (m && m[1] in SITE_ERROR_TEXT) {
+    const own = SITE_ERROR_TEXT[m[1]];
+    if (own) return new Error(own);
+    const text = m[2].trim();
+    return new Error(/[.!?]$/.test(text) ? text[0].toUpperCase() + text.slice(1) : `${text[0].toUpperCase()}${text.slice(1)}.`);
+  }
+  if (/could not find the function|PGRST202/i.test(raw) || (typeof err === "object" && err !== null && (err as { code?: string }).code === "PGRST202")) {
+    return new Error("This action needs a database update that has not been applied yet. Ask the platform owner to apply migration 0068.");
+  }
+  return backendError(err);
 }
 
 /** Like insertReturningId, plus the columns the database fills in itself (e.g. sites.code, allocated by 0065). */
@@ -2651,47 +2703,55 @@ export const api = {
         p_lng: args.longitude ?? null,
         p_notes: args.notes ?? null,
       });
-      if (error) throw new Error(error.message.replace(/^[A-Z_]+:\s*/, "") || "Could not send the request.");
+      if (error) {
+        const raw = rawErrorMessage(error);
+        if (/^(DUPLICATE_SITE|INVALID_POSITION|INVALID_COUNTY|INVALID_NAME):/.test(raw)) throw siteWriteError(error);
+        // the generic describer hides messages that start lower-case: give the database's sentence a capital letter
+        const text = raw.replace(/^[A-Z_]+:\s*/, "").trim();
+        throw new Error(text ? text[0].toUpperCase() + text.slice(1) : "Could not send the request.");
+      }
     },
     cancel: async (args: { requestId: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_cancel_site_request", { p_id: args.requestId });
       if (error) throw new Error("This request can no longer be cancelled.");
     },
-    /** Ministry: approving registers the site through the normal validated flow, then links it. */
-    approve: async (request: SiteRequest) => {
+    /** Ministry: approve a request in ONE database transaction (migration 0068). The site is created for the request's company
+     *  id, the request is linked and decided, and the company is told, or nothing at all changes. The Ministry may correct
+     *  details first; only the fields that differ are sent. */
+    approve: async (request: SiteRequest, edits?: SiteRequestApprovalEdits) => {
       await requireAdminUser();
-      const siteId = await api.sites.create({
-        name: request.name,
-        operatorName: request.companyName,
-        county: request.county,
-        district: request.district,
-        community: request.community,
-        mineralType: request.mineralType,
-        latitude: request.latitude,
-        longitude: request.longitude,
-        geoSource: "manual_entry",
-        notes: request.notes,
+      const payload: Record<string, string | number | null> = {};
+      if (edits) {
+        const same = (a: unknown, b: unknown) => (a ?? "") === (b ?? "");
+        if (edits.name !== undefined && !same(edits.name.trim(), request.name)) payload.name = edits.name.trim();
+        if (edits.county !== undefined && !same(edits.county, request.county)) payload.county = edits.county;
+        if (edits.district !== undefined && !same(edits.district.trim(), request.district)) payload.district = edits.district.trim();
+        if (edits.community !== undefined && !same(edits.community.trim(), request.community)) payload.community = edits.community.trim();
+        if (edits.mineralType !== undefined && !same(edits.mineralType.trim(), request.mineralType)) payload.mineral_type = edits.mineralType.trim();
+        if (edits.notes !== undefined && !same(edits.notes.trim(), request.notes)) payload.notes = edits.notes.trim();
+        if (
+          edits.latitude !== undefined &&
+          edits.longitude !== undefined &&
+          (!same(edits.latitude, request.latitude) || !same(edits.longitude, request.longitude))
+        ) {
+          payload.latitude = edits.latitude === null ? "" : edits.latitude;
+          payload.longitude = edits.longitude === null ? "" : edits.longitude;
+          if (edits.latitude !== null) {
+            assertSitePosition(edits.latitude, edits.longitude);
+            payload.geo_source = "manual_entry";
+          }
+        }
+      }
+      const { data, error } = await supabase.rpc("mg_approve_site_request", {
+        p_id: request.id,
+        p_edits: payload,
+        p_note: edits?.decisionNote?.trim() || null,
       });
-      // The site now exists. Linking it to the request is retried once; if it still fails the
-      // person is told NOT to register the site again (it is already in Mining sites).
-      let linkError: unknown = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const { error } = await supabase.rpc("mg_decide_site_request", {
-          p_id: request.id,
-          p_decision: "approved",
-          p_note: null,
-          p_site: siteId,
-        });
-        linkError = error;
-        if (!error) break;
-      }
-      if (linkError) {
-        throw new Error(
-          `"${request.name}" was registered (find it in Mining sites) but the request could not be marked approved. Do not register it again — reload this page and try Approve once more, or tell an administrator.`,
-        );
-      }
-      return siteId;
+      if (error) throw siteWriteError(error);
+      notifyLocalWrite("sites", "site_registration_requests");
+      await refreshPublicStats();
+      return data as string;
     },
     reject: async (args: { requestId: string; note: string }) => {
       await requireAdminUser();
@@ -3581,7 +3641,9 @@ export const api = {
       assertSitePosition(args.latitude, args.longitude);
       assertPositionProvenance(args);
       // the code is allocated by the database (0065) — never computed here
-      const created = await insertReturningRow<{ id: string; code: string }>("sites", {
+      let created: { id: string; code: string };
+      try {
+        created = await insertReturningRow<{ id: string; code: string }>("sites", {
         name: args.name,
         operator_name: args.operatorName,
         county: args.county,
@@ -3595,7 +3657,10 @@ export const api = {
         notes: args.notes ?? null,
         status: "pending_verification",
         created_by: user.uid,
-      }, "id, code");
+        }, "id, code");
+      } catch (e) {
+        throw siteWriteError(e);
+      }
       const { id, code } = created;
       notifyLocalWrite("sites");
       await logAudit({
@@ -3761,7 +3826,7 @@ export const api = {
         .from("sites")
         .update(patch)
         .eq("id", args.siteId);
-      if (error) throw backendError(error);
+      if (error) throw siteWriteError(error);
       notifyLocalWrite("sites");
       await logAudit({
         actorId: user.uid,

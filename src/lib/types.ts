@@ -165,6 +165,22 @@ export interface SiteRequest {
   decidedAt?: number;
 }
 
+/** What the Ministry may change while approving a site request (migration 0068). A field that is
+ *  left out keeps the requested value; an optional field set to "" is cleared. */
+export interface SiteRequestApprovalEdits {
+  name?: string;
+  county?: string;
+  district?: string;
+  community?: string;
+  mineralType?: string;
+  /** Latitude and longitude are sent together or not at all. null clears the position. */
+  latitude?: number | null;
+  longitude?: number | null;
+  notes?: string;
+  /** Optional note the company sees with the decision (the database adds a "changed: ..." line when none is given). */
+  decisionNote?: string;
+}
+
 /** One row of a company's workforce (migration 0026). */
 export interface WorkforceMember {
   memberId: string;

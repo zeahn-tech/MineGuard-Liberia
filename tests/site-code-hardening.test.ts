@@ -150,8 +150,9 @@ describe("county validation", () => {
   test("spelling variants of an official county resolve; anything else is refused", async () => {
     await withRole("postgres", null, async (run) => {
       await signedIn(run, f.admin);
+      let n = 0; // distinct names: one company cannot register the same site name twice in a county (0068)
       for (const [typed, prefix] of [["river cess", "RIVERC"], ["Rivercess", "RIVERC"], [" GRAND-GEDEH ", "GRANDG"]] as const) {
-        expect((await run(SITE("V", typed)))[0].code).toMatch(new RegExp(`^MGL-${prefix}-`));
+        expect((await run(SITE(`V${++n}`, typed)))[0].code).toMatch(new RegExp(`^MGL-${prefix}-`));
       }
     });
     for (const bad of ["Narnia", "", "Nimb", "Montserrado Highlands"]) {
@@ -405,7 +406,8 @@ describe("old app (client-computed codes, free-text county) against the new data
   test("free-text county: case/spacing variants pass; a real mistake fails with SQLSTATE 22023 and the INVALID_COUNTY token", async () => {
     await withRole("postgres", null, async (run) => {
       await signedIn(run, f.admin);
-      for (const ok of ["nimba", "NIMBA ", "grand cape mount", "Grand  Gedeh"]) await run(SITE("Free text", ok));
+      let n = 0; // distinct names: duplicates of one company's site in a county are refused (0068)
+      for (const ok of ["nimba", "NIMBA ", "grand cape mount", "Grand  Gedeh"]) await run(SITE(`Free text ${++n}`, ok));
     });
     for (const bad of ["Grand Cape Mt", "Bomi County", "Monrovia", ""]) {
       await withRole("postgres", null, async (run) => {

@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { COUNTIES } from "@/lib/counties";
+import { parsePositionInput } from "@/lib/site-position";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -46,11 +47,11 @@ export default function OperatorSiteRequests() {
 
   async function submit() {
     setError(null);
-    const lat = form.latitude.trim() === "" ? undefined : Number(form.latitude);
-    const lng = form.longitude.trim() === "" ? undefined : Number(form.longitude);
-    if ((lat === undefined) !== (lng === undefined) || (lat !== undefined && (Number.isNaN(lat) || Number.isNaN(lng!)))) {
-      return setError("Give both latitude and longitude as numbers, or leave both empty.");
-    }
+    // the same rule the Ministry's site form uses: both or neither, and inside Liberia (west is negative)
+    const pos = parsePositionInput(form.latitude, form.longitude);
+    if (pos.kind === "error") return setError(pos.error);
+    const lat = pos.kind === "ok" ? pos.latitude : undefined;
+    const lng = pos.kind === "ok" ? pos.longitude : undefined;
     setBusy(true);
     try {
       await api.siteRequests.request({

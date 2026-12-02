@@ -182,3 +182,27 @@ select created_at, actor_label, summary from public.audit_log where action like 
 2. A company registration number (e.g. `MGC-000123`): database-generated at approval, unique, immutable, shown on company and site records; a separate branch, separate from the site code.
 3. A screen for registrars to correct a licence with a reason (the function and API support it; the screen only enters a first number today).
 4. Tighten the soft licence-format rule once the Ministry confirms the official formats; consider a strict site-code `CHECK` once an audit shows every existing code conforms.
+
+## Site requests and duplicate sites (migration 0068)
+
+**One way in.** A site is created in exactly one place, the `sites` table. A Ministry administrator can register it directly
+(Sites, Register site) or approve a company's request (Site requests, Review and approve). Both end in the same row, with the code
+allocated by the database (0065) and the status `pending_verification`. A request by itself creates nothing.
+
+**Approval is one database call.** `mg_approve_site_request(request, edits, note)` locks the request, requires it to be pending and
+the company still approved, applies the Ministry's optional corrections (name, county, district, community, mineral type,
+position, notes), validates them (official county, position inside Liberia, lengths), creates the site for the request's company
+id (never by name), links the request, records the decision and tells the company administrators what changed. Any failure rolls
+back everything. A second approval (another administrator, a double click) fails with `REQUEST_NOT_PENDING` and creates nothing.
+It needs the same permission as registering a site (`sites.insert`, administrators only). `mg_decide_site_request` is unchanged
+and still serves declining (and the previous app version during a deploy).
+
+**No duplicate sites.** One company cannot have two sites with the same name (case, spaces and punctuation ignored) in the same
+county. Direct registration, approval, renaming and moving a site are all covered (`DUPLICATE_SITE`, naming the existing site
+code). A unique index (`sites_company_name_county_uq`) is the race-safe arbiter. If existing data already collides when 0068 is
+applied, the index is skipped with a WARNING (resolve the clashes and re-run; the trigger still blocks new duplicates).
+
+**Requests are checked when they are made.** A requested position must be inside Liberia (the same box as the site form), and a
+company cannot request a site it already has, so every request that reaches the Ministry can be approved.
+
+Rollback: `supabase/maintenance/rollback_0068_atomic_site_approval.sql` (roll the app back first).
