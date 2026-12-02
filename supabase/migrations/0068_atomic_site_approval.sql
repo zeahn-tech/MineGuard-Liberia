@@ -22,8 +22,9 @@
 --      unique index as the race-safe arbiter. Applies to direct registration AND to approval. Only checked on insert and when
 --      name, county or company change, so legacy rows are never blocked from unrelated edits. If legacy data already collides the
 --      index is skipped with a WARNING (the trigger still blocks new duplicates).
---   C. mg_request_site: a requested position must be inside Liberia, and a request for a site the company already has is refused
---      (body of 0065 plus the two checks marked NEW).
+--   C. mg_request_site: a requested position must be inside Liberia, a request for a site the company already has is refused, and
+--      "the same pending request" is judged by name AND county with the same normalisation as the duplicate guard (body of 0065
+--      plus the three changes marked NEW).
 --
 -- NOT CHANGED: mg_decide_site_request stays exactly as in 0037 (it still serves declining, and the previous app version during the
 -- deploy window). Site codes, licence rules, grace period, notifications kinds and every table are untouched; no data is rewritten.
@@ -153,9 +154,14 @@ begin
       using errcode = '23505';
   end if;
 
-  -- retry-safe: the same pending request is returned, never duplicated
+  -- retry-safe: the same pending request is returned, never duplicated. NEW: "same" now means the same name (case, spaces and
+  -- punctuation ignored) in the same county, exactly the rule the duplicate-site guard applies; before, only the lower-cased name
+  -- was compared, so "Bomi  North Pit" created a second pending request and the same name in another county was merged.
   select id into v_id from public.site_registration_requests
-   where organization_id = p_org and status = 'pending' and lower(name) = lower(v_name);
+   where organization_id = p_org and status = 'pending'
+     and lower(regexp_replace(coalesce(name, ''), '[^[:alnum:]]', '', 'g')) = lower(regexp_replace(v_name, '[^[:alnum:]]', '', 'g'))
+     and lower(regexp_replace(coalesce(county, ''), '[^A-Za-z]', '', 'g')) = lower(regexp_replace(v_county, '[^A-Za-z]', '', 'g'))
+   limit 1;
   if found then return v_id; end if;
   if (select count(*) from public.site_registration_requests
        where organization_id = p_org and status = 'pending') >= 20 then

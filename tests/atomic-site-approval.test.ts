@@ -256,6 +256,12 @@ describe("company requests are validated up front", () => {
       await run(REQ(orgA, "Existing Pit", "Bong")); // another county is another site
       const a = idOf(await run(REQ(orgA, "Pending Pit")));
       expect(idOf(await run(REQ(orgA, "pending pit")))).toBe(a);
+      // same rule as the duplicate guard: spacing and punctuation are ignored ...
+      expect(idOf(await run(REQ(orgA, "  PENDING   pit! ")))).toBe(a);
+      // ... but the same name in another county is a different request
+      const other = idOf(await run(REQ(orgA, "Pending Pit", "Bong")));
+      expect(other).not.toBe(a);
+      expect(idOf(await run(REQ(orgA, "pending-pit", "bong")))).toBe(other);
     });
   });
 });
