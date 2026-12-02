@@ -194,7 +194,9 @@ describe("screens (UI contracts; the database is the boundary)", () => {
     expect(read("src/pages/operate/OperatorSiteRequests.tsx")).toContain('me.orgRole !== "company_admin"');
     expect(read("src/pages/SiteRequests.tsx")).toContain('user.role !== "admin"');
     const b = read("src/lib/backend.ts");
-    expect(b).toMatch(/approve: async \(request: SiteRequest\)[\s\S]{0,400}api\.sites\.create/);
+    // 0068: approval is ONE database call (mg_approve_site_request), never a client-side create followed by a link
+    expect(b).toMatch(/approve: async \(request: SiteRequest[\s\S]{0,2500}mg_approve_site_request/);
+    expect(b).not.toMatch(/approve: async \(request: SiteRequest[\s\S]{0,2500}api\.sites\.create/);
     expect(read("src/pages/PortalLayout.tsx")).toContain('"/portal/site-requests"');
     expect(read("src/pages/operate/OperatorLayout.tsx")).toContain('"/operate/site-requests"');
   });

@@ -1007,9 +1007,10 @@ describe("live queries refresh after this client's own writes", () => {
     return { done, stop: () => unsub() };
   }
 
+  let probeSeq = 0; // distinct names: one company cannot register the same site name twice in a county (0068)
   async function newSite() {
     setIdentity(f.admin);
-    const id = await api.sites.create({ name: "Refresh Probe", operatorName: "Probe Op", county: "Bomi" });
+    const id = await api.sites.create({ name: `Refresh Probe ${++probeSeq}`, operatorName: "Probe Op", county: "Bomi" });
     created.push(id);
     return id;
   }

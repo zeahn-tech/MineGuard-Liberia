@@ -37,7 +37,8 @@ async function failure(p: Promise<unknown>): Promise<{ message: string; code: st
 }
 const as = (run: Runner, uid: string) =>
   run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
-const insertSite = (run: Runner, county: string, name = "S", code?: string, operator = "AgriLib Mining") =>
+let siteSeq = 0; // default names are unique: one company cannot register the same site name twice in a county (0068)
+const insertSite = (run: Runner, county: string, name = `S${++siteSeq}`, code?: string, operator = "AgriLib Mining") =>
   run(`insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by)
        values (${code ? `'${code}', ` : ""}'${name}', '${operator}', '${county}', '${f.admin}') returning code, county`);
 const canonical = async (run: Runner, county: string) =>
