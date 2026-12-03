@@ -2729,7 +2729,8 @@ export const api = {
         if (edits.district !== undefined && !same(edits.district.trim(), request.district)) payload.district = edits.district.trim();
         if (edits.community !== undefined && !same(edits.community.trim(), request.community)) payload.community = edits.community.trim();
         if (edits.mineralType !== undefined && !same(edits.mineralType.trim(), request.mineralType)) payload.mineral_type = edits.mineralType.trim();
-        if (edits.notes !== undefined && !same(edits.notes.trim(), request.notes)) payload.notes = edits.notes.trim();
+        // the site's notes are the Ministry's own (migration 0069): the company's request note is never copied to the site
+        if (edits.notes !== undefined && edits.notes.trim() !== "") payload.notes = edits.notes.trim();
         if (
           edits.latitude !== undefined &&
           edits.longitude !== undefined &&
