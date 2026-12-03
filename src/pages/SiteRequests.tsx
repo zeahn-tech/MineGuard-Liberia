@@ -71,7 +71,8 @@ function ApproveForm({
     mineralType: r.mineralType ?? "",
     latitude: r.latitude === undefined ? "" : String(r.latitude),
     longitude: r.longitude === undefined ? "" : String(r.longitude),
-    notes: r.notes ?? "",
+    // the site's own notes start EMPTY: the company's message (r.notes) stays on the request and is not copied to the site
+    notes: "",
     decisionNote: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -149,9 +150,16 @@ function ApproveForm({
           <Label htmlFor={`ap-lng-${r.id}`}>Longitude (west is negative)</Label>
           <Input id={`ap-lng-${r.id}`} inputMode="decimal" value={form.longitude} onChange={set("longitude")} />
         </div>
+        {r.notes && (
+          <div className="rounded-md border bg-muted/40 p-3 text-sm sm:col-span-2">
+            <p className="text-xs font-medium text-muted-foreground">Company's message to the Ministry (stays on this request)</p>
+            <p className="mt-1 whitespace-pre-wrap break-words">{r.notes}</p>
+          </div>
+        )}
         <div className="space-y-1 sm:col-span-2">
-          <Label htmlFor={`ap-notes-${r.id}`}>Notes</Label>
+          <Label htmlFor={`ap-notes-${r.id}`}>Site notes (optional)</Label>
           <Input id={`ap-notes-${r.id}`} value={form.notes} maxLength={1000} onChange={set("notes")} />
+          <p className="text-xs text-muted-foreground">Shown on the site record. The company's message above is not copied there.</p>
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor={`ap-note-${r.id}`}>Note for the company (optional)</Label>

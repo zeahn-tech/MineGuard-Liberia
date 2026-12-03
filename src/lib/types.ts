@@ -176,6 +176,7 @@ export interface SiteRequestApprovalEdits {
   /** Latitude and longitude are sent together or not at all. null clears the position. */
   latitude?: number | null;
   longitude?: number | null;
+  /** The SITE's own notes (shown on the site record). The company's request note is NOT copied to the site (migration 0069). */
   notes?: string;
   /** Optional note the company sees with the decision (the database adds a "changed: ..." line when none is given). */
   decisionNote?: string;

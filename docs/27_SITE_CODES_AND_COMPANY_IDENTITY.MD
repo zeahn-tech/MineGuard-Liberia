@@ -206,3 +206,12 @@ applied, the index is skipped with a WARNING (resolve the clashes and re-run; th
 company cannot request a site it already has, so every request that reaches the Ministry can be approved.
 
 Rollback: `supabase/maintenance/rollback_0068_atomic_site_approval.sql` (roll the app back first).
+
+## The request note stays on the request (migration 0069)
+
+A company's "Notes for the Ministry" on a site request is a one-time message to the Ministry. It is shown on the request card
+(Site requests) and is **never copied to the site**. The site's Notes are the Ministry's own: the approval review starts them empty
+and stores only what the Ministry types there. The Ministry's reply to the company is the decision note on the request. The same
+migration cleared, once, the site notes that were exact copies of their request's note (each cleared site has the normal audit entry;
+the requests keep their notes). Rollback: `supabase/maintenance/rollback_0069_request_note_not_on_site.sql`.
+

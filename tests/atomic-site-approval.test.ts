@@ -18,7 +18,10 @@ beforeAll(async () => {
   f = await getFixture();
   // other test files re-apply older migrations on the shared database (idempotency checks) and can leave pre-0068 definitions
   // behind: restore the final state of 0068 first, exactly as grace-period-control.test.ts does for 0067.
-  await (await getDb()).exec(readFileSync(join(ROOT, "supabase", "migrations", "0068_atomic_site_approval.sql"), "utf8"));
+  const db = await getDb();
+  for (const m of ["0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]) {
+    await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
+  }
 });
 
 const as = (run: Runner, uid: string) =>
@@ -279,16 +282,21 @@ describe("rollout safety", () => {
       )).rows[0].h;
     const decide = async () =>
       (await db.query<{ h: string }>(`select md5(pg_get_functiondef('public.mg_decide_site_request(uuid,text,text,uuid)'::regprocedure)) as h`)).rows[0].h;
-    const before = await snapshot();
     const decideBefore = await decide();
-    await db.exec(sql);
-    await db.exec(sql);
-    expect(await snapshot()).toBe(before);
-    expect(await decide()).toBe(decideBefore);
-    const idx = await db.query(`select 1 from pg_indexes where indexname = 'sites_company_name_county_uq'`);
-    expect(idx.rows.length).toBe(1);
-    const trg = await db.query(`select 1 from pg_trigger where tgname = 'sites_org_duplicate_guard' and tgrelid = 'public.sites'::regclass`);
-    expect(trg.rows.length).toBe(1);
+    try {
+      await db.exec(sql);
+      const once = await snapshot();
+      await db.exec(sql);
+      expect(await snapshot()).toBe(once);
+      expect(await decide()).toBe(decideBefore);
+      const idx = await db.query(`select 1 from pg_indexes where indexname = 'sites_company_name_county_uq'`);
+      expect(idx.rows.length).toBe(1);
+      const trg = await db.query(`select 1 from pg_trigger where tgname = 'sites_org_duplicate_guard' and tgrelid = 'public.sites'::regclass`);
+      expect(trg.rows.length).toBe(1);
+    } finally {
+      // 0069 replaces mg_approve_site_request again: leave the database in its final state for the files that run after this one
+      await db.exec(read("supabase/migrations/0069_request_note_not_on_site.sql"));
+    }
   });
 
   test("the trigger fires AFTER the company is bound and the county is canonical (trigger name order)", async () => {
@@ -306,6 +314,29 @@ describe("rollout safety", () => {
     expect(r).not.toContain("outside Liberia"); // the 0065 body, without the 0068 checks
   });
 
+  test("0069 is idempotent, has a rollback, and only changes the approve function and the copied notes", async () => {
+    const db = await getDb();
+    const sql = read("supabase/migrations/0069_request_note_not_on_site.sql");
+    const fn = async () =>
+      (await db.query<{ h: string }>(`select md5(pg_get_functiondef('public.mg_approve_site_request(uuid,jsonb,text)'::regprocedure)) as h`)).rows[0].h;
+    const other = async () =>
+      (await db.query<{ h: string }>(
+        `select md5(string_agg(pg_get_functiondef(p.oid), '|' order by p.proname)) as h from pg_proc p
+          where p.pronamespace = 'public'::regnamespace and p.proname in ('mg_sites_duplicate_guard','mg_request_site','mg_decide_site_request')`,
+      )).rows[0].h;
+    const before = await fn();
+    const otherBefore = await other();
+    await db.exec(sql);
+    await db.exec(sql);
+    expect(await fn()).toBe(before);
+    expect(await other()).toBe(otherBefore);
+    const r = read("supabase/maintenance/rollback_0069_request_note_not_on_site.sql");
+    expect(r).toContain("create or replace function public.mg_approve_site_request(");
+    expect(r).toContain("else q.notes end"); // the 0068 behaviour it restores
+    expect(sql).not.toContain("else q.notes end");
+    expect(sql).not.toMatch(/\bdrop\b|\btruncate\b|\bdelete from\b/i);
+  });
+
   test("the app approves through the one database call and shows the database's own sentences", () => {
     const b = read("src/lib/backend.ts");
     expect(b).toContain('supabase.rpc("mg_approve_site_request"');
@@ -315,5 +346,59 @@ describe("rollout safety", () => {
     expect(page).toContain("Review and approve");
     expect(page).not.toContain("api.sites.create");
     expect(read("src/pages/operate/OperatorSiteRequests.tsx")).toContain("parsePositionInput");
+  });
+});
+
+describe("the company's request note stays on the request (migration 0069)", () => {
+  test("approval does not copy the request note to the site; the Ministry's own site note is stored only when typed", async () => {
+    await world(async (run, { orgA }) => {
+      const a = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit A', 'Bomi', null, null, null, 6.9, -10.9, 'Please register this site') as id`));
+      const b = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit B', 'Bomi', null, null, null, null, null, 'Please register this too') as id`));
+      await as(run, f.admin);
+      const siteA = String((await run(`select public.mg_approve_site_request('${a}') as s`))[0].s);
+      const siteB = String((await run(`select public.mg_approve_site_request('${b}', '{"notes":"Licence NL-2291 verified on 3 Dec"}'::jsonb) as s`))[0].s);
+      const notes = async (id: string) => (await run(`select notes from public.sites where id = '${id}'`))[0].notes;
+      expect(await notes(siteA)).toBeNull();
+      expect(await notes(siteB)).toBe("Licence NL-2291 verified on 3 Dec");
+      // the request keeps the company's message (its card still shows it) and is not reported as "changed"
+      const qa = (await run(`select notes, decision_note from public.site_registration_requests where id = '${a}'`))[0];
+      expect(qa).toEqual({ notes: "Please register this site", decision_note: null });
+      const qb = (await run(`select notes, decision_note from public.site_registration_requests where id = '${b}'`))[0];
+      expect(qb).toEqual({ notes: "Please register this too", decision_note: null });
+      // an over-long site note is still refused and nothing is created
+      const c = idOf(await (async () => { await as(run, XA); return run(REQ(orgA, "Note Pit C")); })());
+      await as(run, f.admin);
+      expect(await fails(run(`select public.mg_approve_site_request('${c}', '{"notes":"${"n".repeat(1001)}"}'::jsonb)`))).toMatch(/INVALID_TEXT/);
+      expect((await run(`select status from public.site_registration_requests where id = '${c}'`))[0].status).toBe("pending");
+    });
+  });
+
+  test("the one-time cleanup clears only site notes that are exact copies of their request's note", async () => {
+    await world(async (run, { orgA }) => {
+      const ids: string[] = [];
+      for (const [name, note] of [["Copy Pit", "Please register this site"], ["Edited Pit", "Please register this too"], ["Own Pit", "Dry season access only"]] as const) {
+        ids.push(idOf(await run(`select public.mg_request_site('${orgA}', '${name}', 'Bomi', null, null, null, null, null, '${note}') as id`)));
+      }
+      await as(run, f.admin);
+      const sites: string[] = [];
+      for (const id of ids) sites.push(String((await run(`select public.mg_approve_site_request('${id}') as s`))[0].s));
+      const direct = String((await run(`insert into public.sites (name, operator_name, county, notes, created_by) values ('Direct Pit', 'AgriLib Mining', 'Bomi', 'Registered directly', '${f.admin}') returning id`))[0].id);
+      // reproduce what 0068 and the earlier app did: the request note copied to the site, and one copy edited afterwards by the Ministry
+      await run("reset role");
+      await run(`update public.sites s set notes = r.notes from public.site_registration_requests r where r.site_id = s.id and s.id = any(array['${sites.join("','")}']::uuid[])`);
+      await run(`update public.sites set notes = 'Please register this too - checked on site' where id = '${sites[1]}'`);
+      await run(`update public.sites set notes = 'Dry season access only' where id = '${sites[2]}'`); // same wording as its request: indistinguishable from a copy
+      const cleanup = readFileSync(join(ROOT, "supabase/migrations/0069_request_note_not_on_site.sql"), "utf8").split("-- B ----")[1].replace(/-+\n/, "").replace(/\ncommit;\s*$/, "");
+      expect(cleanup).toContain("update public.sites s");
+      await run(cleanup);
+      await run(cleanup); // a second run finds nothing to clear
+      const notes = async (id: string) => (await run(`select notes from public.sites where id = '${id}'`))[0].notes;
+      expect(await notes(sites[0])).toBeNull(); // exact copy: cleared
+      expect(await notes(sites[1])).toBe("Please register this too - checked on site"); // edited by the Ministry: kept
+      expect(await notes(sites[2])).toBeNull(); // a note with exactly the request's wording cannot be told from a copy, so it is cleared too
+      expect(await notes(direct)).toBe("Registered directly"); // no request: never touched
+      const reqNotes = await run(`select notes from public.site_registration_requests where id = any(array['${ids.join("','")}']::uuid[]) order by notes`);
+      expect(reqNotes.map((r) => r.notes)).toEqual(["Dry season access only", "Please register this site", "Please register this too"]); // requests keep their notes
+    });
   });
 });
