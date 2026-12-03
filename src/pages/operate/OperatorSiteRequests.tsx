@@ -14,6 +14,8 @@ import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { COUNTIES } from "@/lib/counties";
 import { parsePositionInput } from "@/lib/site-position";
+import { CountyPositionNotice } from "@/components/CountyPositionNotice";
+import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { Loader2, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,6 +32,8 @@ export default function OperatorSiteRequests() {
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mismatchOk, setMismatchOk] = useState(false);
+  const countyState = useCountyCheck(form.county, form.latitude, form.longitude);
 
   if (me === undefined) return <div className="p-4 md:p-6"><PageLoading shape="list" label="site requests" /></div>;
   if (!me || me.orgRole !== "company_admin" || me.memberStatus !== "active") {
@@ -42,7 +46,7 @@ export default function OperatorSiteRequests() {
       </div>
     );
   }
-  const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof EMPTY) => (e: { target: { value: string } }) => { setMismatchOk(false); setForm({ ...form, [k]: e.target.value }); };
   const mine = (requests ?? []).filter((r) => r.organizationId === me.organizationId);
 
   async function submit() {
@@ -50,6 +54,9 @@ export default function OperatorSiteRequests() {
     // the same rule the Ministry's site form uses: both or neither, and inside Liberia (west is negative)
     const pos = parsePositionInput(form.latitude, form.longitude);
     if (pos.kind === "error") return setError(pos.error);
+    if (needsCountyConfirmation(countyState) && !mismatchOk) {
+      return setError("The position is outside the chosen county. Correct the county or the position, or confirm that it is right.");
+    }
     const lat = pos.kind === "ok" ? pos.latitude : undefined;
     const lng = pos.kind === "ok" ? pos.longitude : undefined;
     setBusy(true);
@@ -93,7 +100,7 @@ export default function OperatorSiteRequests() {
             <div className="space-y-1"><Label htmlFor="sr-name">Site name *</Label><Input id="sr-name" value={form.name} maxLength={120} onChange={set("name")} /></div>
             <div className="space-y-1">
               <Label htmlFor="sr-county">County *</Label>
-              <Select value={form.county} onValueChange={(v) => setForm({ ...form, county: v })}>
+              <Select value={form.county} onValueChange={(v) => { setMismatchOk(false); setForm({ ...form, county: v }); }}>
                 <SelectTrigger id="sr-county" aria-label="County"><SelectValue placeholder="Choose the county" /></SelectTrigger>
                 <SelectContent>{COUNTIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
               </Select>
@@ -106,6 +113,14 @@ export default function OperatorSiteRequests() {
               <div className="space-y-1"><Label htmlFor="sr-lng">Longitude</Label><Input id="sr-lng" inputMode="decimal" value={form.longitude} onChange={set("longitude")} /></div>
             </div>
           </div>
+          <CountyPositionNotice
+            county={form.county}
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onUseCounty={(c) => { setMismatchOk(false); setForm({ ...form, county: c }); }}
+            confirmed={mismatchOk}
+            onConfirmChange={setMismatchOk}
+          />
           <div className="space-y-1">
             <Label htmlFor="sr-notes">Notes for the Ministry</Label>
             <textarea id="sr-notes" rows={3} maxLength={1000} value={form.notes} onChange={set("notes")} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />

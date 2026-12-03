@@ -20,6 +20,7 @@ import { ArrowLeft, MapPin, MapPinOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SiteLocationPicker } from "@/components/SiteLocationPicker";
+import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { sourceLabel } from "@/lib/gis";
 import { draftFromSite, parsePositionInput, type PositionDraft, EMPTY_POSITION_DRAFT } from "@/lib/site-position";
 import type { Id } from "@/lib/entity-types";
@@ -54,6 +55,8 @@ export default function SiteDetail() {
   const verifyPosition = useMutation(api.gis.setSiteGeoVerification);
   const [locOpen, setLocOpen] = useState(false);
   const [locDraft, setLocDraft] = useState<PositionDraft>(EMPTY_POSITION_DRAFT);
+  const [locMismatchOk, setLocMismatchOk] = useState(false);
+  const countyState = useCountyCheck(site?.county ?? "", locDraft.latitude, locDraft.longitude);
   const [verifyOn, setVerifyOn] = useState(false);
   const [verifySource, setVerifySource] = useState("");
   const [locError, setLocError] = useState<string | undefined>();
@@ -93,7 +96,9 @@ export default function SiteDetail() {
     const pos = parsePositionInput(locDraft.latitude, locDraft.longitude);
     const posIssue =
       pos.kind === "ok"
-        ? undefined
+        ? needsCountyConfirmation(countyState) && !locMismatchOk
+          ? "The position is outside this site's county. Move the pin, or confirm that the position is right."
+          : undefined
         : pos.kind === "error"
           ? pos.error
           : "Set a position first: use your location, pick it on the map, or type it.";
@@ -321,7 +326,14 @@ export default function SiteDetail() {
               {site.geoVerified && " Moving a verified position removes its verification."}
             </DialogDescription>
           </DialogHeader>
-          <SiteLocationPicker value={locDraft} onChange={(d) => { setLocDraft(d); setLocError(undefined); }} disabled={savingLoc} />
+          <SiteLocationPicker
+            value={locDraft}
+            onChange={(d) => { setLocDraft(d); setLocError(undefined); setLocMismatchOk(false); }}
+            disabled={savingLoc}
+            county={site?.county ?? ""}
+            countyMismatchConfirmed={locMismatchOk}
+            onCountyMismatchConfirmChange={(v) => { setLocMismatchOk(v); setLocError(undefined); }}
+          />
           {locError && <FieldError>{locError}</FieldError>}
           <div className="space-y-2 border-t border-border pt-3">
             <div className="flex items-start gap-2">

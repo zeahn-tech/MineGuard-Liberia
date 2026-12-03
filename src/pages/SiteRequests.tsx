@@ -21,6 +21,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COUNTIES } from "@/lib/counties";
 import { parsePositionInput } from "@/lib/site-position";
+import { CountyPositionNotice } from "@/components/CountyPositionNotice";
+import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
@@ -63,6 +65,7 @@ function ApproveForm({
   setBusy: (busy: boolean) => void;
   onClose: () => void;
 }) {
+  const [mismatchOk, setMismatchOk] = useState(false);
   const [form, setForm] = useState({
     name: r.name,
     county: r.county,
@@ -76,8 +79,11 @@ function ApproveForm({
     decisionNote: "",
   });
   const [error, setError] = useState<string | null>(null);
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
+  const countyState = useCountyCheck(form.county, form.latitude, form.longitude);
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
+    setMismatchOk(false);
     setForm((f) => ({ ...f, [k]: e.target.value }));
+  };
 
   async function submit() {
     if (busy) return;
@@ -85,6 +91,9 @@ function ApproveForm({
     if (form.name.trim().length < 2) return setError("The site name must be at least 2 characters.");
     const pos = parsePositionInput(form.latitude, form.longitude);
     if (pos.kind === "error") return setError(pos.error);
+    if (needsCountyConfirmation(countyState) && !mismatchOk) {
+      return setError("The position is outside the chosen county. Correct the county or the position, or confirm that it is right.");
+    }
     const edits: SiteRequestApprovalEdits = {
       name: form.name,
       county: form.county,
@@ -95,6 +104,7 @@ function ApproveForm({
       latitude: pos.kind === "ok" ? pos.latitude : null,
       longitude: pos.kind === "ok" ? pos.longitude : null,
       decisionNote: form.decisionNote,
+      acceptCountyMismatch: mismatchOk || undefined,
     };
     setBusy(true);
     try {
@@ -149,6 +159,16 @@ function ApproveForm({
         <div className="space-y-1">
           <Label htmlFor={`ap-lng-${r.id}`}>Longitude (west is negative)</Label>
           <Input id={`ap-lng-${r.id}`} inputMode="decimal" value={form.longitude} onChange={set("longitude")} />
+        </div>
+        <div className="sm:col-span-2">
+          <CountyPositionNotice
+            county={form.county}
+            latitude={form.latitude}
+            longitude={form.longitude}
+            onUseCounty={(c) => { setMismatchOk(false); setForm((f) => ({ ...f, county: c })); }}
+            confirmed={mismatchOk}
+            onConfirmChange={setMismatchOk}
+          />
         </div>
         {r.notes && (
           <div className="rounded-md border bg-muted/40 p-3 text-sm sm:col-span-2">

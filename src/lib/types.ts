@@ -163,6 +163,9 @@ export interface SiteRequest {
   siteId?: string;
   createdAt: number;
   decidedAt?: number;
+  /** County/position agreement of the requested position (migration 0070). */
+  positionCheck?: "match" | "near" | "mismatch" | "unknown";
+  positionCounty?: string;
 }
 
 /** What the Ministry may change while approving a site request (migration 0068). A field that is
@@ -180,6 +183,8 @@ export interface SiteRequestApprovalEdits {
   notes?: string;
   /** Optional note the company sees with the decision (the database adds a "changed: ..." line when none is given). */
   decisionNote?: string;
+  /** The Ministry confirms that the position is right although it lies outside the county (migration 0070). */
+  acceptCountyMismatch?: boolean;
 }
 
 /** One row of a company's workforce (migration 0026). */
@@ -286,6 +291,10 @@ export interface Site {
   geoSource?: string;
   geoAccuracyM?: number;
   geoVerified?: boolean;
+  /** Does the position lie in the registered county? (migration 0070; absent before it is applied or without a position) */
+  positionCheck?: "match" | "near" | "mismatch" | "unknown";
+  /** The county that actually holds the position (null/absent: none). */
+  positionCounty?: string;
 }
 
 export type GeoLayer =
@@ -341,6 +350,9 @@ export interface MapFeature {
   geoSource?: string;
   geoAccuracyM?: number;
   geoVerified?: boolean;
+  /** County/position agreement of the site this feature sits on (migration 0070). */
+  positionCheck?: "match" | "near" | "mismatch" | "unknown";
+  positionCounty?: string;
 }
 
 export interface AdminBoundary {

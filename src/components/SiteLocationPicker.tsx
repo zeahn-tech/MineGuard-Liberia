@@ -15,6 +15,7 @@ import { useLatest } from "@/lib/use-latest";
 import { Skeleton } from "@/components/ui/skeleton";
 
 // Leaflet is heavy and only needed once someone opens the map.
+import { CountyPositionNotice } from "./CountyPositionNotice";
 const LocationPickerMap = lazy(() => import("./LocationPickerMap"));
 
 type GpsState =
@@ -35,10 +36,20 @@ export function SiteLocationPicker({
   onChange,
   disabled,
   autoLocate,
+  county,
+  onUseCounty,
+  countyMismatchConfirmed,
+  onCountyMismatchConfirmChange,
 }: {
   value: PositionDraft;
   onChange: (next: PositionDraft) => void;
   disabled?: boolean;
+  /** The county chosen in the form ("" = none yet). When given, the picker says whether the position lies in it.
+   *  Leave undefined where no county is chosen next to the picker. */
+  county?: string;
+  onUseCounty?: (county: string) => void;
+  countyMismatchConfirmed?: boolean;
+  onCountyMismatchConfirmChange?: (v: boolean) => void;
   /** Try the device GPS on mount — only when the browser has ALREADY granted
    *  location permission (never triggers a surprise permission prompt). */
   autoLocate?: boolean;
@@ -194,6 +205,18 @@ export function SiteLocationPicker({
           </p>
         )}
       </div>
+
+      {county !== undefined && (
+        <CountyPositionNotice
+          county={county}
+          latitude={value.latitude}
+          longitude={value.longitude}
+          source={value.source}
+          onUseCounty={onUseCounty}
+          confirmed={countyMismatchConfirmed}
+          onConfirmChange={onCountyMismatchConfirmChange}
+        />
+      )}
 
       {showMap && (
         <Suspense

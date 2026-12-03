@@ -117,6 +117,10 @@ export default function NationalMap() {
     return m;
   }, [statusFeed]);
   const [statusFilter, setStatusFilter] = useState<SiteStatusKey[]>([]);
+  // Registry status of the SITE itself (not freshness): closed sites are off by default; pending ones can be hidden.
+  const [registryShown, setRegistryShown] = useState<string[]>(["active", "pending_verification", "suspended"]);
+  const toggleRegistry = (k: string) =>
+    setRegistryShown((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
   const toggleStatus = (k: SiteStatusKey) =>
     setStatusFilter((cur) => (cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k]));
 
@@ -128,7 +132,12 @@ export default function NationalMap() {
 
   const visibleFeatures = useMemo(
     () =>
-      applyFilters(features.filter((f) => visibleLayers[f.layer]), filters).filter(
+      applyFilters(
+        features.filter(
+          (f) => visibleLayers[f.layer] && (f.layer !== "sites" || !f.status || registryShown.includes(f.status)),
+        ),
+        filters,
+      ).filter(
         (f) => {
           if (statusFilter.length === 0) return true;
           // An active status filter shows site-linked records only.
@@ -136,7 +145,7 @@ export default function NationalMap() {
           return st !== undefined && statusFilter.includes(st);
         },
       ),
-    [features, visibleLayers, filters, statusFilter, statusBySite],
+    [features, visibleLayers, filters, statusFilter, statusBySite, registryShown],
   );
 
   const items = useMemo(() => {
@@ -221,6 +230,7 @@ export default function NationalMap() {
   }, [features, adminBoundaries, siteBoundaries]);
   const excludedTotal = Object.values(excluded).reduce((a, b) => a + (b ?? 0), 0);
 
+  const mismatchCount = visibleFeatures.filter((f) => f.layer === "sites" && f.positionCheck === "mismatch").length;
   const unverifiedCount = visibleFeatures.filter((f) => f.verification !== "verified").length;
   const hasBoundaryData = adminBoundaries.length > 0 || siteBoundaries.length > 0;
 
@@ -364,6 +374,32 @@ export default function NationalMap() {
             </button>
           )}
         </div>
+        {features.some((f) => f.layer === "sites") && (
+          <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Site registration filter">
+            <span className="text-muted-foreground">Sites shown:</span>
+            {REGISTRY_STATUSES.map(([k, label]) => {
+              const n = features.filter((f) => f.layer === "sites" && f.status === k).length;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={registryShown.includes(k)}
+                  onClick={() => toggleRegistry(k)}
+                  className={`rounded-full border px-2.5 py-0.5 ${
+                    registryShown.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  {label} ({n})
+                </button>
+              );
+            })}
+            {mismatchCount > 0 && (
+              <span className="text-destructive" role="status">
+                {mismatchCount} shown site{mismatchCount === 1 ? "" : "s"} where the position is outside the registered county.
+              </span>
+            )}
+          </div>
+        )}
         {statusBySite.size > 0 && (
           <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Site status filter">
             <span className="text-muted-foreground">Site status:</span>
@@ -456,6 +492,14 @@ export default function NationalMap() {
                         </span>
                       ) : (
                         <span className="text-[11px]">{provenanceLine(it.feature)}</span>
+                      )}
+                      {!it.cluster && it.feature.layer === "sites" && it.feature.positionCheck === "mismatch" && (
+                        <>
+                          <br />
+                          <span className="text-[11px] font-medium text-destructive">
+                            Check position: it lies {it.feature.positionCounty ? `in ${it.feature.positionCounty}` : "outside every county"}, not in the registered {it.feature.county} county.
+                          </span>
+                        </>
                       )}
                       {!it.cluster && it.feature.layer === "sites" && it.feature.siteId && (
                         <SiteStatusPopup row={statusBySite.get(it.feature.siteId)} siteId={it.feature.siteId} now={statusFeed?.loadedAt ?? 0} />
@@ -579,6 +623,13 @@ export default function NationalMap() {
 
 /** Popup summary for a site marker. Status is decision support with the
  *  documented rules (src/lib/site-status.ts) — never a safety verdict. */
+const REGISTRY_STATUSES: [string, string][] = [
+  ["active", "Active"],
+  ["pending_verification", "Pending verification"],
+  ["suspended", "Suspended"],
+  ["closed", "Closed"],
+];
+
 function SiteStatusPopup({
   row,
   siteId,
