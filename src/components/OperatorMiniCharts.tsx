@@ -102,3 +102,57 @@ export function SiteComparisonCharts({
     </section>
   );
 }
+
+// ---------------------------------------------------------------------------
+// BENCHMARK — your company next to the national median. Medians only: the database returns
+// nothing unless at least 5 companies are in the comparison, and never a company or a ranking.
+// ---------------------------------------------------------------------------
+import type { Benchmark } from "@/lib/benchmark";
+
+const METRICS = [
+  { key: "incidentsPerSite", label: "Incidents per site", unit: "" },
+  { key: "injuredPerSite", label: "People injured per site", unit: "" },
+  { key: "nearMissShare", label: "Near misses as a share of incidents", unit: "%" },
+] as const;
+
+export function BenchmarkChart({ benchmark }: { benchmark: Benchmark }) {
+  if (!benchmark.available) {
+    if (benchmark.reason === "cohort_too_small") {
+      return (
+        <p className="text-sm text-muted-foreground">
+          The comparison appears once at least {benchmark.minCompanies ?? 5} approved companies have registered sites, so no single company can be picked out of the figures.
+        </p>
+      );
+    }
+    if (benchmark.reason === "no_sites") return <p className="text-sm text-muted-foreground">Register a site to see how your company compares.</p>;
+    return null;
+  }
+  const rows = METRICS.map((m) => ({ ...m, you: benchmark.you[m.key], national: benchmark.national[m.key] })).filter((r) => r.you !== null || r.national !== null);
+  const summary = rows
+    .map((r) => `${r.label}: your company ${r.you ?? "no data"}${r.unit}, national median ${r.national ?? "not shown"}${r.unit}`)
+    .join("; ");
+  return (
+    <div role="img" aria-label={`Your company compared with the national median. ${summary}`} className="space-y-4">
+      {rows.map((r) => {
+        const max = Math.max(r.you ?? 0, r.national ?? 0, 0.1);
+        const bar = (v: number | null, tone: string) => (
+          <div className="flex items-center gap-2">
+            <div className="h-3 min-w-0 flex-1 bg-muted/40">
+              <div className={`h-full ${tone}`} style={{ width: `${v === null ? 0 : Math.max(2, (v / max) * 100)}%` }} />
+            </div>
+            <span className="w-14 shrink-0 text-right text-xs tabular-nums">{v === null ? "—" : `${v}${r.unit}`}</span>
+          </div>
+        );
+        return (
+          <div key={r.key} className="min-w-0">
+            <p className="text-xs text-muted-foreground">{r.label}</p>
+            <div className="mt-1 space-y-1">
+              <div className="flex items-center gap-2"><span className="w-24 shrink-0 text-xs">Your company</span><div className="min-w-0 flex-1">{bar(r.you, "bg-[#013f72] dark:bg-[#5b9bd5]")}</div></div>
+              <div className="flex items-center gap-2"><span className="w-24 shrink-0 text-xs">National median</span><div className="min-w-0 flex-1">{bar(r.national, "bg-muted-foreground/60")}</div></div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

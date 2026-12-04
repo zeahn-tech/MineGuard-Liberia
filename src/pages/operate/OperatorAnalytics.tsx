@@ -17,6 +17,8 @@ import { HBars, type HBarRow } from "@/components/HBars";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { listAllJsas, type Jsa } from "@/lib/jsa";
+import { getCompanyBenchmark, type Benchmark } from "@/lib/benchmark";
+import { BenchmarkChart } from "@/components/OperatorMiniCharts";
 import { useNow } from "@/hooks/use-now";
 import { useCaAccess } from "@/hooks/use-ca-access";
 import { CA_COMPANY_ROLES } from "@/lib/corrective-actions";
@@ -120,6 +122,20 @@ export default function OperatorAnalytics() {
     };
   }, [isMember]);
 
+  const [benchmarkFor, setBenchmarkFor] = useState<{ period: PeriodKey; value: Benchmark } | undefined>();
+  useEffect(() => {
+    if (!isMember) return;
+    let live = true;
+    getCompanyBenchmark(period)
+      .then((value) => live && setBenchmarkFor({ period, value }))
+      .catch(() => live && setBenchmarkFor({ period, value: { available: false, reason: "error" } }));
+    return () => {
+      live = false;
+    };
+  }, [isMember, period]);
+
+  // the answer belongs to the period it was asked for; while a new period loads, nothing stale is shown
+  const benchmark = benchmarkFor?.period === period ? benchmarkFor.value : undefined;
   const incidents = useMemo(() => incidentsQ ?? [], [incidentsQ]);
   const inWin = useMemo(() => incidentsInPeriod(incidents, now, period), [incidents, now, period]);
   const jsasWin = useMemo(() => jsasInPeriod(jsas ?? [], now, period), [jsas, now, period]);
@@ -282,6 +298,16 @@ export default function OperatorAnalytics() {
               <KeyedColumns rows={jsaRisk} colors={SEV_COLORS} title="JSAs by highest hazard risk" />
             </Panel>
           </Section>
+
+          {benchmark !== undefined && !(!benchmark.available && (benchmark.reason === "not_deployed" || benchmark.reason === "error")) && (
+            <Section title="How you compare">
+              <div className="min-w-0 lg:col-span-2">
+                <Panel title="Your company and the national median" note={`${period === "all" ? "The last 2 years" : periodLabel(period)}. Medians across approved companies, never an individual company. Counts per site, so company size does not skew them.`}>
+                  <BenchmarkChart benchmark={benchmark} />
+                </Panel>
+              </div>
+            </Section>
+          )}
 
           {showPeople && (
             <Section title="People">

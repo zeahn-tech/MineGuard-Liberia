@@ -234,3 +234,21 @@ describe("CSV export", () => {
     expect(toCsv(["a", "b"], [[1, "x"], [2, "y"]])).toBe("a,b\r\n1,x\r\n2,y");
   });
 });
+
+import { benchmarkDays, parseBenchmark } from "../src/lib/benchmark";
+
+describe("benchmark client", () => {
+  test("parses an available answer", () => {
+    const b = parseBenchmark({ available: true, period_days: 90, you: { incidents_per_site: 1, injured_per_site: 0, near_miss_share: null }, national_median: { incidents_per_site: 2.5, injured_per_site: 0.5, near_miss_share: 33.3 } });
+    expect(b).toEqual({ available: true, periodDays: 90, you: { incidentsPerSite: 1, injuredPerSite: 0, nearMissShare: null }, national: { incidentsPerSite: 2.5, injuredPerSite: 0.5, nearMissShare: 33.3 } });
+  });
+  test("keeps the reason when nothing may be shown, and never throws on odd input", () => {
+    expect(parseBenchmark({ available: false, reason: "cohort_too_small", min_companies: 5 })).toEqual({ available: false, reason: "cohort_too_small", minCompanies: 5 });
+    expect(parseBenchmark({ available: false, reason: "no_sites" }).available).toBe(false);
+    for (const odd of [null, undefined, 7, "x", [], { available: "yes" }, { available: true, you: 3 }]) expect(() => parseBenchmark(odd)).not.toThrow();
+    expect(parseBenchmark({ available: false, reason: "something new" })).toMatchObject({ available: false, reason: "error" });
+  });
+  test("maps analytics periods to days, with all time capped at two years", () => {
+    expect(["30d", "90d", "12m", "all"].map((k) => benchmarkDays(k as "30d"))).toEqual([30, 90, 365, 730]);
+  });
+});
