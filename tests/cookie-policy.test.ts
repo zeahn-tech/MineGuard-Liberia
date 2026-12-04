@@ -75,9 +75,14 @@ describe("third-party map tiles are opt-in everywhere", () => {
     expect(offenders).toEqual([]);
   });
   test("every map shows the opt-in notice", () => {
-    for (const f of ["src/pages/NationalMap.tsx", "src/components/LocationPickerMap.tsx", "src/components/BoundaryPreviewMap.tsx"]) {
+    for (const f of [
+      "src/pages/NationalMap.tsx",
+      "src/components/LocationPickerMap.tsx",
+      "src/components/BoundaryPreviewMap.tsx",
+      "src/components/SiteOutlineMap.tsx",
+    ]) {
       const s = read(f);
-      expect(s).toContain("<ConsentTileLayer />");
+      expect(/<ConsentTileLayer[\s/>]/.test(s)).toBe(true); // may carry a style prop (streets | satellite)
       expect(s).toContain("<MapTilesNotice />");
     }
   });

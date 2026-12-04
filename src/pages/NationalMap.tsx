@@ -43,7 +43,8 @@ import {
   type MapFilters,
   sameCountyName,
 } from "@/lib/gis";
-import { ConsentTileLayer, MapTilesNotice } from "@/components/ConsentTileLayer";
+import { satelliteTileConfig } from "@/lib/map-tiles";
+import { ConsentTileLayer, MapStyleToggle, MapTilesNotice, type MapStyle } from "@/components/ConsentTileLayer";
 import { NoResults } from "@/components/NoResults";
 import { suggestQuery, vocabularyOf } from "@/lib/did-you-mean";
 
@@ -80,6 +81,8 @@ function MapBridge({
 
 export default function NationalMap() {
   const data = useQuery(api.mapFeatures);
+  const satellite = useMemo(() => satelliteTileConfig(), []);
+  const [mapStyle, setMapStyle] = useState<MapStyle>("streets");
   const loading = data === undefined;
   const layers = useMemo(() => data?.layers ?? [], [data]);
   const features = useMemo(() => data?.features ?? [], [data]);
@@ -432,12 +435,12 @@ export default function NationalMap() {
             So: a fixed height, no flex growth in the column, and the map is
             positioned to fill the wrapper (it needs no resolved % height). */}
         <div className="relative h-[60vh] min-h-[420px] flex-none overflow-hidden rounded-sm border border-border lg:flex-1">
-          <MapContainer center={LIBERIA_CENTER} zoom={7} scrollWheelZoom className="absolute inset-0">
+          <MapContainer center={LIBERIA_CENTER} zoom={7} maxZoom={mapStyle === "satellite" && satellite ? satellite.maxZoom : 14} scrollWheelZoom className="absolute inset-0">
             {/* Offline tiles: see src/lib/map-tiles.ts + public/sw.js — viewed
              *  tiles inside Liberia are cached (bounded, no prefetch) per the
              *  provider's tile usage policy; VITE_TILE_URL swaps in a licensed
              *  offline bundle. */}
-            <ConsentTileLayer />
+            <ConsentTileLayer style={mapStyle} />
             <MapBridge onZoom={setZoom} target={focus} />
 
             {shownAdminBoundaries.map((b) => {
@@ -518,6 +521,7 @@ export default function NationalMap() {
               </LayerGroup>
             ))}
           </MapContainer>
+          <MapStyleToggle value={mapStyle} onChange={setMapStyle} className="absolute right-2 top-2 z-[1000]" />
           <MapTilesNotice />
         </div>
 

@@ -20,6 +20,7 @@ import { ArrowLeft, MapPin, MapPinOff } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SiteLocationPicker } from "@/components/SiteLocationPicker";
+import { SiteOutlineDialog } from "@/components/SiteOutlineDialog";
 import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { sourceLabel } from "@/lib/gis";
 import { draftFromSite, parsePositionInput, type PositionDraft, EMPTY_POSITION_DRAFT } from "@/lib/site-position";
@@ -52,6 +53,7 @@ export default function SiteDetail() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [newStatus, setNewStatus] = useState("");
   const updateSite = useMutation(api.sites.update);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const verifyPosition = useMutation(api.gis.setSiteGeoVerification);
   const [locOpen, setLocOpen] = useState(false);
   const [locDraft, setLocDraft] = useState<PositionDraft>(EMPTY_POSITION_DRAFT);
@@ -188,6 +190,9 @@ export default function SiteDetail() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={openLocation}>
               {site.latitude != null ? "Edit location" : "Set location"}
+            </Button>
+            <Button variant="outline" onClick={() => setOutlineOpen(true)}>
+              Site outline
             </Button>
             <Button
               variant="outline"
@@ -409,6 +414,16 @@ export default function SiteDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {isAdmin && site && (
+        <SiteOutlineDialog
+          open={outlineOpen}
+          onOpenChange={setOutlineOpen}
+          siteId={siteId}
+          siteName={site.name}
+          county={site.county}
+          pin={site.latitude != null && site.longitude != null ? [site.latitude, site.longitude] : null}
+        />
+      )}
     </div>
   );
 }

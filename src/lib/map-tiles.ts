@@ -72,6 +72,46 @@ export function tileAttribution(): string {
   return env?.VITE_TILE_ATTRIBUTION?.trim() || OSM_ATTRIBUTION;
 }
 
+// ---------------------------------------------------------------------------
+// SATELLITE BASE MAP — optional, OFF until a provider is configured.
+//
+// Aerial imagery is licensed per provider (and usually needs an account key), so
+// the platform does not ship a default: set VITE_SATELLITE_TILE_URL to the
+// provider's XYZ template (e.g. a MapTiler or Mapbox "satellite" style with the
+// project's own key), VITE_SATELLITE_ATTRIBUTION to the attribution that
+// licence requires, and optionally VITE_SATELLITE_MAX_ZOOM (default 18).
+// Without it the "Map / Satellite" switch is not shown at all.
+// Same consent rule as every map background: nothing is requested from the
+// provider until the visitor has opted in (ConsentTileLayer).
+// ---------------------------------------------------------------------------
+export interface SatelliteTileConfig {
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  /** Host of the provider, for the consent notice ("loads images from …"). */
+  host: string;
+}
+
+export function satelliteTileConfig(
+  env: Record<string, string | undefined> | undefined = (import.meta as unknown as { env?: Record<string, string | undefined> }).env,
+): SatelliteTileConfig | null {
+  const url = env?.VITE_SATELLITE_TILE_URL?.trim();
+  if (!url || !/\{z\}/.test(url) || !/\{x\}/.test(url) || !/\{y\}/.test(url)) return null;
+  let host = "";
+  try {
+    host = new URL(url, "https://same-origin.invalid").hostname;
+  } catch {
+    return null;
+  }
+  const zoom = Number(env?.VITE_SATELLITE_MAX_ZOOM);
+  return {
+    url,
+    attribution: env?.VITE_SATELLITE_ATTRIBUTION?.trim() || "Satellite imagery: see provider terms",
+    maxZoom: Number.isFinite(zoom) && zoom >= 10 && zoom <= 22 ? zoom : 18,
+    host,
+  };
+}
+
 export function lngToTileX(lng: number, z: number): number {
   return Math.floor(((lng + 180) / 360) * 2 ** z);
 }
