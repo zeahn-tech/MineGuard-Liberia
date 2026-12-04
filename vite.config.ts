@@ -10,11 +10,21 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 // meta CSP cannot enforce frame-ancestors / report-uri; put the site behind a
 // header-capable host (Cloudflare, Netlify, Vercel) to get those.
 const SUPABASE_ORIGIN = "https://ewukneoblhogtreeekqc.supabase.co";
-const CSP = [
+// Optional satellite base map (VITE_SATELLITE_TILE_URL, see src/lib/map-tiles.ts): its ORIGIN is allowed to serve images.
+// Nothing is added unless the variable is a valid https URL.
+export function satelliteOrigin(url: string | undefined): string {
+  try {
+    const u = new URL((url ?? "").replace(/\{[xyz]\}/g, "0"));
+    return u.protocol === "https:" ? u.origin : "";
+  } catch {
+    return "";
+  }
+}
+const buildCsp = (satellite: string) => [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // React/Leaflet/Radix set inline style attributes
-  `img-src 'self' data: blob: https://tile.openstreetmap.org ${SUPABASE_ORIGIN}`,
+  `img-src 'self' data: blob: https://tile.openstreetmap.org ${SUPABASE_ORIGIN}${satellite ? ` ${satellite}` : ""}`,
   `media-src 'self' blob: ${SUPABASE_ORIGIN}`,
   `connect-src 'self' ${SUPABASE_ORIGIN} wss://ewukneoblhogtreeekqc.supabase.co`,
   "font-src 'self' data:",
@@ -24,15 +34,17 @@ const CSP = [
   "base-uri 'self'",
   "form-action 'self'",
 ].join("; ");
+const CSP = buildCsp("");
 
-function cspPlugin(): Plugin {
+function cspPlugin(satellite = ""): Plugin {
+  const csp = satellite ? buildCsp(satellite) : CSP;
   return {
     name: "mg-csp-meta",
     apply: "build",
     transformIndexHtml: (html) =>
       html.replace(
         "<head>",
-        `<head>\n  <meta http-equiv="Content-Security-Policy" content="${CSP}" />\n  <meta name="referrer" content="strict-origin-when-cross-origin" />`,
+        `<head>\n  <meta http-equiv="Content-Security-Policy" content="${csp}" />\n  <meta name="referrer" content="strict-origin-when-cross-origin" />`,
       ),
   };
 }
@@ -128,7 +140,7 @@ export default defineConfig(({ command, mode }) => {
     (owner && repo ? `https://${owner}.github.io/${repo}/` : undefined);
 
   return {
-    plugins: [react(), tailwindcss(), cspPlugin(), socialPreviewPlugin(siteUrl), swPrecachePlugin()],
+    plugins: [react(), tailwindcss(), cspPlugin(satelliteOrigin(process.env.VITE_SATELLITE_TILE_URL ?? loadEnv(mode, process.cwd(), "VITE_").VITE_SATELLITE_TILE_URL)), socialPreviewPlugin(siteUrl), swPrecachePlugin()],
     base,
     // Short commit id of the deployed build, shown on error panels so a report
     // can say exactly which version of the app produced it.

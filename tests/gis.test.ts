@@ -1300,7 +1300,7 @@ describe("offline tile strategy", () => {
     // The tile layer now lives in the consent-gated component (opt-in map
     // background); the page must use that component, which uses the template.
     const page = readFileSync(join(ROOT, "src/pages/NationalMap.tsx"), "utf8");
-    expect(page).toContain("<ConsentTileLayer />");
+    expect(/<ConsentTileLayer[\s/>]/.test(page)).toBe(true); // may carry a style prop (streets | satellite)
     const src = readFileSync(join(ROOT, "src/components/ConsentTileLayer.tsx"), "utf8");
     expect(src).toContain("tileTemplate()");
     const doc = readFileSync(join(ROOT, "docs/06_GIS_ARCHITECTURE.MD"), "utf8");
