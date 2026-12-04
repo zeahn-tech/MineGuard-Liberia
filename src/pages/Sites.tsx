@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { SiteLocationPicker } from "@/components/SiteLocationPicker";
+import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import {
   EMPTY_POSITION_DRAFT,
   parsePositionInput,
@@ -294,6 +295,8 @@ function RegisterSiteDialog({
   const [position, setPosition] = useState<PositionDraft>(EMPTY_POSITION_DRAFT);
   const [errors, setErrors] = useState<FieldErrors<SiteField>>({});
   const [positionError, setPositionError] = useState<string | undefined>();
+  const [mismatchOk, setMismatchOk] = useState(false);
+  const countyState = useCountyCheck(form.county, position.latitude, position.longitude);
   const [attempted, setAttempted] = useState(false);
   const set = (k: keyof ReturnType<typeof blankSite>) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const next = { ...form, [k]: e.target.value };
@@ -316,6 +319,10 @@ function RegisterSiteDialog({
       return;
     }
     if (pos.kind === "error") return;
+    if (needsCountyConfirmation(countyState) && !mismatchOk) {
+      setPositionError("The position is outside the chosen county. Correct the county or the position, or confirm that it is right.");
+      return;
+    }
     setSaving(true);
     try {
       const id = await create({
@@ -458,7 +465,16 @@ function RegisterSiteDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Map position (optional)</Label>
-            <SiteLocationPicker value={position} onChange={(p) => { setPosition(p); setPositionError(undefined); }} disabled={saving} autoLocate />
+            <SiteLocationPicker
+              value={position}
+              onChange={(p) => { setPosition(p); setPositionError(undefined); setMismatchOk(false); }}
+              disabled={saving}
+              autoLocate
+              county={form.county}
+              onUseCounty={(c) => { setForm({ ...form, county: c }); setMismatchOk(false); }}
+              countyMismatchConfirmed={mismatchOk}
+              onCountyMismatchConfirmChange={(v) => { setMismatchOk(v); setPositionError(undefined); }}
+            />
             {positionError && <FieldError>{positionError}</FieldError>}
           </div>
           <div className="space-y-1.5 sm:col-span-2">

@@ -130,6 +130,8 @@ export function siteFeature(row: Row): MapFeature | null {
     geoAccuracyM: num(row.geo_accuracy_m),
     geoVerified,
     verification: verificationLevel({ geoVerified, geoSource }),
+    positionCheck: (row.position_check as MapFeature["positionCheck"] | null) ?? undefined,
+    positionCounty: (row.position_county as string | null) ?? undefined,
   };
 }
 

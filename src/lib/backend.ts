@@ -223,6 +223,8 @@ function mapSite(r: AnyRow): Site {
         ? undefined
         : Number(r.geo_accuracy_m),
     geoVerified: r.geo_verified === true,
+    positionCheck: (r.position_check as Site["positionCheck"] | null) ?? undefined,
+    positionCounty: (r.position_county as string | null) ?? undefined,
   };
 }
 
@@ -515,6 +517,7 @@ const SITE_ERROR_TEXT: Record<string, string | null> = {
   INVALID_NOTE: null,
   INVALID_SOURCE: null,
   INVALID_COUNTY: null,
+  COUNTY_POSITION_MISMATCH: null,
   REQUEST_NOT_PENDING: "This request has already been decided. Reload the page to see its current state.",
   UNKNOWN_COMPANY: "That company is not registered. Register it in Companies first.",
   NOT_FOUND: "That request could not be found. Reload the page.",
@@ -2674,6 +2677,8 @@ export const api = {
             status: r.status as SiteRequest["status"],
             decisionNote: (r.decision_note as string) ?? undefined,
             siteId: (r.site_id as string) ?? undefined,
+            positionCheck: (r.position_check as SiteRequest["positionCheck"] | null) ?? undefined,
+            positionCounty: (r.position_county as string | null) ?? undefined,
             createdAt: Date.parse(r.created_at as string),
             decidedAt: r.decided_at ? Date.parse(r.decided_at as string) : undefined,
           }));
@@ -2744,6 +2749,7 @@ export const api = {
           }
         }
       }
+      if (edits?.acceptCountyMismatch) payload.accept_county_mismatch = "true";
       const { data, error } = await supabase.rpc("mg_approve_site_request", {
         p_id: request.id,
         p_edits: payload,
