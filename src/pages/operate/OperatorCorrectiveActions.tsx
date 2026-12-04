@@ -34,6 +34,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { useCaAccess } from "@/hooks/use-ca-access";
 import { caCounts, findingsAwaitingAction, isRespondable } from "@/lib/corrective-actions";
 import { Link } from "react-router";
+import { CorrectiveActionsChart } from "@/components/CorrectiveActionsChart";
+import { CaAgeingChart } from "@/components/OperatorMiniCharts";
 import { FieldError } from "@/components/ui/field";
 import { toastSuccess } from "@/lib/feedback";
 import { focusField } from "@/lib/validation";
@@ -239,6 +241,13 @@ function CorrectiveActionsBody() {
           </CardContent>
         </Card>
       </div>
+
+      {obligations.length > 0 && (
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          <CorrectiveActionsChart counts={counts} />
+          <CaAgeingChart actions={obligations} now={now} />
+        </div>
+      )}
 
       {obligationsQ === undefined && (
         <PageLoading shape="list" label="corrective actions" />

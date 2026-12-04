@@ -1,9 +1,10 @@
 // Operator safety analytics: incidents by severity and by day (columns) and by location
 // (horizontal bars), with the same bar thickness as every other chart. Severity colours match
 // the dashboards; the counts are written on every bar, so colour is never the only cue.
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { BAR_SIZE, COLORS, SEVERITY_THEME, rowsHeight } from "@/lib/chart-theme";
+import type { ThemeKey } from "@/components/HBars";
 
 const SEV_CONFIG = {
   count: { label: "Incidents", theme: COLORS.navy },
@@ -56,7 +57,7 @@ export function LocationChart({ data }: { data: { location: string; count: numbe
 
 export function DayChart({ data }: { data: { day: string; count: number }[] }) {
   return (
-    <div role="img" aria-label={`Incidents this month by day. ${data.map((r) => `${r.day}: ${r.count}`).join("; ")}`}>
+    <div role="img" aria-label={`Incidents by weekday. ${data.map((r) => `${r.day}: ${r.count}`).join("; ")}`}>
       <ChartContainer config={SEV_CONFIG} className="aspect-auto h-52 w-full">
         <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
           <CartesianGrid vertical={false} />
@@ -68,6 +69,122 @@ export function DayChart({ data }: { data: { day: string; count: number }[] }) {
           </Bar>
         </BarChart>
       </ChartContainer>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Time series and keyed columns — shared by the analytics page and the small charts on the
+// Overview, Incidents, Findings, Corrective actions and Sites pages. Every figure is also in the
+// chart's spoken summary; colours are never the only cue (legend + tooltip name each series).
+// ---------------------------------------------------------------------------
+export interface SeriesDef { key: string; label: string; color: ThemeKey }
+type SeriesRow = { label: string };
+const val = (d: SeriesRow, key: string) => Number((d as unknown as Record<string, unknown>)[key]) || 0;
+
+const seriesConfig = (series: SeriesDef[]): ChartConfig =>
+  Object.fromEntries(series.map((s) => [s.key, { label: s.label, theme: COLORS[s.color] }]));
+
+function Legend({ series }: { series: SeriesDef[] }) {
+  if (series.length < 2) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {series.map((s) => (
+        <li key={s.key} className="flex items-center gap-1.5">
+          <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: COLORS[s.color].light }} />
+          {s.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Spoken summary: only the buckets that have something in them, so a long quiet axis stays short. */
+function seriesSummary(title: string, data: SeriesRow[], series: SeriesDef[]) {
+  const busy = data.filter((d) => series.some((s) => val(d, s.key) > 0));
+  if (busy.length === 0) return `${title}. Nothing recorded in this period.`;
+  return `${title}. ${busy.map((d) => `${d.label}: ${series.map((s) => `${s.label} ${val(d, s.key)}`).join(", ")}`).join("; ")}`;
+}
+
+/** Counts over time. `line` for one or two lines, `stack` for parts of a whole per period. */
+export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
+  data: SeriesRow[];
+  series: SeriesDef[];
+  kind: "line" | "stack";
+  title: string;
+  height?: number;
+}) {
+  const config = seriesConfig(series);
+  const axes = (
+    <>
+      <CartesianGrid vertical={false} />
+      <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} tick={{ fontSize: 10 }} />
+      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+      <ChartTooltip content={<ChartTooltipContent />} />
+    </>
+  );
+  return (
+    <div role="img" aria-label={seriesSummary(title, data, series)} className="min-w-0">
+      <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+        {kind === "line" ? (
+          <LineChart data={data as SeriesRow[]} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
+            {axes}
+            {series.map((s) => (
+              <Line key={s.key} type="monotone" dataKey={s.key} stroke={`var(--color-${s.key})`} strokeWidth={2} dot={data.length <= 14} isAnimationActive={false} />
+            ))}
+          </LineChart>
+        ) : (
+          <BarChart data={data as SeriesRow[]} barCategoryGap={data.length > 20 ? 1 : "20%"} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
+            {axes}
+            {series.map((s) => (
+              <Bar key={s.key} dataKey={s.key} stackId="a" fill={`var(--color-${s.key})`} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        )}
+      </ChartContainer>
+      <Legend series={series} />
+    </div>
+  );
+}
+
+/** Ordered stages or bands as columns, each with its own colour and its count written on top. */
+export function KeyedColumns({ rows, colors, title, height = 208 }: {
+  rows: { key: string; label: string; value: number }[];
+  colors: Record<string, ThemeKey>;
+  title: string;
+  height?: number;
+}) {
+  const config: ChartConfig = { value: { label: "Count", theme: COLORS.navy } };
+  for (const r of rows) config[r.key] = { label: r.label, theme: COLORS[colors[r.key] ?? "gray"] };
+  return (
+    <div role="img" aria-label={`${title}. ${rows.map((r) => `${r.label}: ${r.value}`).join("; ")}`} className="min-w-0">
+      <div className="max-w-full overflow-x-auto">
+        <div style={{ minWidth: rows.length * (BAR_SIZE + 30) }}>
+          <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+            <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
+              <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>
+                {rows.map((r) => <Cell key={r.key} fill={`var(--color-${r.key})`} />)}
+                <LabelList dataKey="value" position="top" fontSize={10} />
+              </Bar>
+            </BarChart>
+          </ChartContainer>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One headline number with a short caption (not a chart; sits above the charts). */
+export function Kpi({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+  return (
+    <div className="min-w-0 border border-border bg-card p-3">
+      <p className="kicker break-words">{label}</p>
+      <p className="display mt-1 text-2xl">{value}</p>
+      {hint && <p className="mt-0.5 text-xs break-words text-muted-foreground">{hint}</p>}
     </div>
   );
 }

@@ -445,6 +445,8 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+import { IncidentBreakdownCharts } from "@/components/OperatorMiniCharts";
+
 export default function OperatorIncidents() {
   const incidentsQ = useQuery(api.records.listIncidents);
   const [showForm, setShowForm] = useState(false);
@@ -486,6 +488,8 @@ export default function OperatorIncidents() {
           action={showForm ? undefined : { label: "Report an incident", onClick: () => setShowForm(true) }}
         />
       )}
+
+      <IncidentBreakdownCharts incidents={incidents} />
 
       <div className="space-y-3">
         {incidents.map((i) => (
