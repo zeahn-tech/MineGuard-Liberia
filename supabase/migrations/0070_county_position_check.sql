@@ -358,6 +358,10 @@ $mg$;
 do $mg$
 begin
   revoke all on function public.mg_stamp_position_check() from public, anon, authenticated;
+  -- the geometry helpers are internal (called by the security-definer check above); the security posture check forbids anon execute
+  revoke all on function public.mg_geo_ring_contains(double precision, double precision, jsonb) from public, anon, authenticated;
+  revoke all on function public.mg_geo_contains(double precision, double precision, jsonb) from public, anon, authenticated;
+  revoke all on function public.mg_geo_edge_km(double precision, double precision, jsonb) from public, anon, authenticated;
   revoke all on function public.mg_county_position_check(text, double precision, double precision, double precision) from public, anon;
   grant execute on function public.mg_county_position_check(text, double precision, double precision, double precision) to authenticated;
   revoke all on function public.mg_recheck_site_positions() from public, anon;
