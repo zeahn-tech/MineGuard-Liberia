@@ -29,6 +29,8 @@ import { useNow } from "@/hooks/use-now";
 import { PageLoading } from "@/components/PageLoading";
 import { EmptyState } from "@/components/EmptyState";
 import { useCaAccess } from "@/hooks/use-ca-access";
+import { CorrectiveActionsChart } from "@/components/CorrectiveActionsChart";
+import { FindingsCharts } from "@/components/OperatorMiniCharts";
 import { caCounts, findingsAwaitingAction, isRespondable } from "@/lib/corrective-actions";
 
 const DAY = 86_400_000;
@@ -139,6 +141,14 @@ export default function OperatorOverview() {
           </CardContent>
         </Card>
       </div>
+
+      {/* At a glance — the same figures as the counters, as charts */}
+      {(showCa || findings.length > 0) && (
+        <div className="min-w-0 space-y-3">
+          {showCa && <CorrectiveActionsChart counts={counts} />}
+          <FindingsCharts findings={findings} />
+        </div>
+      )}
 
       {/* Most urgent obligations — the operator's actionable list */}
       {showCa && (

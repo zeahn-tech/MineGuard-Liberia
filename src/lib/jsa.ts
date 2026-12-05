@@ -67,6 +67,29 @@ export async function listJsas(): Promise<Jsa[]> {
   return (data ?? []) as Jsa[];
 }
 
+/** Pages fetched at a time by listAllJsas, and a ceiling so a runaway table cannot loop forever. */
+const JSA_PAGE = 500;
+const JSA_MAX_PAGES = 40;
+
+/** Every JSA the signed-in user can see, newest first, fetched in pages. listJsas() is capped at the
+ *  newest 100 for the working list; analytics must count all of them or the totals are wrong. */
+export async function listAllJsas(): Promise<Jsa[]> {
+  const out: Jsa[] = [];
+  for (let page = 0; page < JSA_MAX_PAGES; page++) {
+    const { data, error } = await supabase
+      .from("job_safety_analyses")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(page * JSA_PAGE, page * JSA_PAGE + JSA_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as Jsa[];
+    out.push(...rows);
+    if (rows.length < JSA_PAGE) break;
+  }
+  return out;
+}
+
 export async function canReview(siteId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("mg_can_review_jsa", { p_site_id: siteId });
   return !error && data === true;
