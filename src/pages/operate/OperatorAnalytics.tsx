@@ -5,10 +5,15 @@
 // incidents, job safety analyses, sites and — for the company's safety leadership — findings and
 // corrective actions. Counts are written on or beside every chart, so they read without colour.
 // Counts are not rates: a larger or busier site will normally report more.
+//
+// EXPORT: "Export incidents (CSV)" downloads the period's incidents; "Print / Save as PDF" uses the
+// browser's print dialog, like the Ministry summary report (there is no server-side PDF). The menu,
+// buttons and period picker are hidden in print, panels never split across pages, and the page
+// prints with the company, the period and the date, and a meaningful file name.
 // ---------------------------------------------------------------------------
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Download, ShieldAlert } from "lucide-react";
+import { Download, Printer, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageLoading } from "@/components/PageLoading";
@@ -63,7 +68,7 @@ const toBars = (rows: { key: string; label: string; value: number }[], color?: H
 
 function Panel({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <Card className="paper min-w-0 rounded-none border-border shadow-none">
+    <Card className="paper min-w-0 rounded-none border-border shadow-none print:break-inside-avoid">
       <CardHeader className="pb-2">
         <CardTitle className="display text-lg">{title}</CardTitle>
         {note && <CardDescription>{note}</CardDescription>}
@@ -74,11 +79,28 @@ function Panel({ title, note, children }: { title: string; note?: string; childr
 }
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section aria-label={title} className="min-w-0 space-y-3">
-    <h2 className="kicker">{title}</h2>
+    <h2 className="kicker print:break-after-avoid">{title}</h2>
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">{children}</div>
   </section>
 );
 const Quiet = ({ children }: { children: React.ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+
+/** While the print dialog is open, the page title becomes the suggested PDF file name. */
+function usePrintTitle(title: string | undefined) {
+  useEffect(() => {
+    if (!title) return;
+    const original = document.title;
+    const before = () => { document.title = title; };
+    const after = () => { document.title = original; };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+      document.title = original;
+    };
+  }, [title]);
+}
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" }));
@@ -104,6 +126,7 @@ export default function OperatorAnalytics() {
   const findingsQ = useQuery(api.inspections.listMyFindings, isMember ? undefined : "skip");
   const actionsQ = useQuery(api.inspections.listMyCorrectiveActions, mayWorkActions ? undefined : "skip");
   const namesQ = useQuery(api.workforce.memberNames, isMember && me ? { organizationId: me.organizationId } : "skip");
+  usePrintTitle(me ? `${me.organizationName} safety analytics - ${periodLabel(period)} - ${new Date(now).toISOString().slice(0, 10)}` : undefined);
   const [jsas, setJsas] = useState<Jsa[] | undefined>();
   const [jsaFailed, setJsaFailed] = useState(false);
 
@@ -195,7 +218,10 @@ export default function OperatorAnalytics() {
             {mayWorkActions ? ", plus findings and corrective actions" : ""}. Figures are counts, not rates, so a larger or busier site will normally show more.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <p className="hidden text-sm print:block">
+          {periodLabel(period)}, generated {new Date(now).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
+        </p>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
           <div role="group" aria-label="Time period" className="flex flex-wrap gap-1">
             {PERIODS.map((p) => (
               <Button
@@ -211,6 +237,9 @@ export default function OperatorAnalytics() {
           </div>
           <Button size="sm" variant="outline" onClick={exportIncidents} disabled={inWin.length === 0}>
             <Download className="size-4" aria-hidden /> Export incidents (CSV)
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => window.print()}>
+            <Printer className="size-4" aria-hidden /> Print / Save as PDF
           </Button>
         </div>
       </header>
