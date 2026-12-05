@@ -310,3 +310,20 @@ and filters; tile region/zoom/cache policy and the `sw.js`↔`map-tiles.ts` pin.
 Storage: in-region-only storage, `ok`-only storage, network-first online,
 last-seen offline, the 1,500-entry bound with oldest-first eviction, same-origin
 bundle handling, and no interception of non-tile traffic.
+
+## Site outlines and the satellite base map
+
+**Site outline.** A site's outline (the approved mining area) is one polygon in `site_boundaries`. Ministry administrators
+(`geo.write`) draw it on the site's page (**Site outline**): click around the edge, drag a numbered point to move it, save.
+Before saving, `src/lib/outline.ts` stops a figure-eight, fewer than 3 points, points outside Liberia and an area above
+250 km², and warns when the site's pin is more than 1 km from the outline or the outline lies in another county. The database
+still enforces a closed ring inside Liberia (0015). A saved outline is *unverified* until the administrator ticks "verified"
+and records what it was checked against. Outlines with several parts (loaded from a file) are not editable by clicking.
+
+**Satellite view.** Optional and OFF by default. Aerial imagery is licensed per provider, so none is bundled: set
+`VITE_SATELLITE_TILE_URL` (XYZ template of a provider the Ministry has a licence for), `VITE_SATELLITE_ATTRIBUTION` and
+optionally `VITE_SATELLITE_MAX_ZOOM` (default 18) at build time. Only then does a **Map | Satellite** switch appear on the
+National map and the outline editor. The provider's origin is added to the production CSP `img-src` at build time. The same
+opt-in rule applies as for OpenStreetMap: nothing is requested until the visitor opts in to the map background. Satellite
+tiles are not cached offline (the service worker caches the OpenStreetMap template only). The privacy notice must name the
+provider before this is enabled in production.
