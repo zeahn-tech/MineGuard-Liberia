@@ -67,6 +67,16 @@ describe("incidentsOverTime", () => {
     expect(bucket).toBe("month");
     expect(points.length).toBe(36);
   });
+  test("all time never draws fewer than six months, so a young company still gets a timeline", () => {
+    const one = incidentsOverTime([inc({ occurredAt: at(2026, 11, 20) })], NOW, "all");
+    expect(one.bucket).toBe("month");
+    expect(one.points.length).toBe(6);
+    // July..December: the November incident is the fifth bucket, every other bucket is empty
+    expect(one.points.map((p) => p.incidents)).toEqual([0, 0, 0, 0, 1, 0]);
+    expect(incidentsOverTime([], NOW, "all").points.length).toBe(6);
+    expect(jsaOverTime([], NOW, "all").points.length).toBe(6);
+    expect(caBacklogOverTime([], NOW, "all").points.length).toBe(6);
+  });
   test("an empty list still returns a readable axis", () => {
     expect(incidentsOverTime([], NOW, "90d").points.length).toBeGreaterThan(10);
   });
