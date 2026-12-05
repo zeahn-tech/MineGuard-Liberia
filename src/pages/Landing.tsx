@@ -9,25 +9,49 @@ import { ShareAppButton } from "@/components/ShareAppDialog";
 import { sectionJump } from "@/lib/utils";
 import {
   ArrowRight,
+  Building2,
+  ChartColumn,
   FileCheck2,
+  HardHat,
   HeartPulse,
   Landmark,
   Leaf,
   Map,
+  Megaphone,
   MessageSquareWarning,
   ScrollText,
+  Siren,
+  Users,
   WifiOff,
 } from "lucide-react";
 
 const MODULES = [
   { icon: Landmark, title: "Site Registry", desc: "A single authoritative ledger of mining sites with county, operator, mineral and lifecycle status." },
-  { icon: FileCheck2, title: "Field Inspections", desc: "Configurable templates, GPS capture, and an offline queue so field data is never lost." },
+  { icon: FileCheck2, title: "Inspections & Corrective Actions", desc: "Configurable templates, GPS capture and an offline queue, followed through finding, corrective action and verification." },
   { icon: HeartPulse, title: "Incident Management", desc: "Fatalities, injuries, near misses and environmental events — documented, not dramatized." },
   { icon: Leaf, title: "Environmental Monitoring", desc: "Observations carry an explicit verification state: observed, measured, verified, unverified, alleged." },
   { icon: MessageSquareWarning, title: "Community Reporting", desc: "A public channel for concerns. Every report is triaged by a human; a report is never a verdict." },
+  { icon: Megaphone, title: "Worker Voice", desc: "Workers raise safety and labour concerns to their company, or confidentially to the Ministry. Two separate channels." },
   { icon: Map, title: "National Map", desc: "Sites, incidents and observations on one map, with verified data kept visually distinct from reports." },
+  { icon: Siren, title: "Emergency Alerts", desc: "A supplementary coordination aid for company teams. It does not replace sirens, radios or approved emergency procedures." },
+  { icon: ChartColumn, title: "Safety Analytics", desc: "Company teams see incidents by severity, location and weekday, and compare against an anonymous national benchmark." },
   { icon: ScrollText, title: "Audit Log", desc: "Every consequential action is recorded: who, what, when. Append-only, reviewable." },
   { icon: WifiOff, title: "Offline Operations", desc: "Field submissions queue locally and sync with server-side dedupe. Nothing is silently lost." },
+];
+
+const AUDIENCES = [
+  { icon: Users, title: "Communities and the public", desc: "Report a concern and follow it with a tracking code. Read Ministry-approved safety information. No account needed.", to: "/report", cta: "Report a concern" },
+  { icon: HardHat, title: "Workers", desc: "Raise unsafe practices or labour concerns through Worker Voice, to your company or confidentially to the Ministry.", to: "/voice", cta: "Open Worker Voice" },
+  { icon: Building2, title: "Company teams", desc: "Manage your sites, findings, corrective actions, incidents and team in one workspace. Join with an invitation.", to: "/auth", cta: "Company sign-in" },
+  { icon: Landmark, title: "Ministry staff", desc: "Review reports, inspections and explainable risk indicators across counties, with a full audit trail.", to: "/auth", cta: "Staff sign-in" },
+];
+
+const NAV_LINKS = [
+  { to: "/public", label: "Safety information" },
+  { to: "/report", label: "Report a concern" },
+  { to: "/voice", label: "Worker Voice" },
+  { to: "/public/help", label: "Help" },
+  { to: "/public/about", label: "About" },
 ];
 
 export default function Landing() {
@@ -43,13 +67,15 @@ export default function Landing() {
             <BrandMark className="size-5" />
             <span className="display text-lg">MineGuard Liberia</span>
           </div>
-          <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
+            <a href="#audiences" onClick={sectionJump("audiences")} className="hover:text-foreground">Who it is for</a>
             <a href="#capabilities" onClick={sectionJump("capabilities")} className="hover:text-foreground">Capabilities</a>
             <a href="#principles" onClick={sectionJump("principles")} className="hover:text-foreground">Principles</a>
             <Link to="/public" className="hover:text-foreground">Safety information</Link>
             <Link to="/report" className="hover:text-foreground">Report a concern</Link>
             <Link to="/voice" className="hover:text-foreground">Worker Voice</Link>
             <Link to="/public/help" className="hover:text-foreground">Help</Link>
+            <Link to="/public/about" className="hover:text-foreground">About</Link>
           </nav>
           <div className="flex items-center gap-2">
             <ShareAppButton variant="ghost" iconOnlyOnMobile />
@@ -70,6 +96,12 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-4 md:px-8">
           <div className="border-t border-foreground/20" />
         </div>
+        {/* Phones: the desktop nav is hidden, so the same links stay reachable as a scrolling row. */}
+        <nav aria-label="Site sections" className="mx-auto flex max-w-6xl gap-4 overflow-x-auto px-4 py-2 text-sm text-muted-foreground lg:hidden">
+          {NAV_LINKS.map((l) => (
+            <Link key={l.to} to={l.to} className="shrink-0 whitespace-nowrap hover:text-foreground">{l.label}</Link>
+          ))}
+        </nav>
       </header>
       <main id="main-content">
 
@@ -83,8 +115,8 @@ export default function Landing() {
           <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
             MineGuard Liberia is a unified platform for authorized personnel to register
             mining sites, document inspections and incidents, track corrective actions,
-            monitor environmental conditions, and receive community concerns — with every
-            record attributable, time-stamped, and auditable.
+            monitor environmental conditions, and receive concerns from communities and
+            workers — with every record attributable, time-stamped, and auditable.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button asChild size="lg">
@@ -94,6 +126,9 @@ export default function Landing() {
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link to="/report">Report a community concern</Link>
+            </Button>
+            <Button asChild size="lg" variant="ghost">
+              <Link to="/voice">Worker Voice</Link>
             </Button>
           </div>
           <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
@@ -109,6 +144,28 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Who it is for */}
+      <section id="audiences" className="mx-auto max-w-6xl scroll-mt-14 px-4 py-14 md:px-8">
+        <div className="border-t-2 border-foreground/70 pt-3">
+          <p className="kicker">Who it is for</p>
+          <h2 className="display mt-2 text-3xl md:text-4xl">
+            One platform, four ways in.
+          </h2>
+        </div>
+        <div className="mt-10 grid gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {AUDIENCES.map((a) => (
+            <div key={a.title} className="flex flex-col bg-card p-6">
+              <a.icon className="size-5" strokeWidth={1.5} />
+              <h3 className="display mt-4 text-base">{a.title}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">{a.desc}</p>
+              <Link to={a.to} className="mt-4 inline-flex items-center gap-1 text-sm underline underline-offset-4 hover:text-foreground">
+                {a.cta} <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Capabilities */}
       <section id="capabilities" className="mx-auto max-w-6xl scroll-mt-14 px-4 py-14 md:px-8">
         <div className="border-t-2 border-foreground/70 pt-3">
@@ -117,7 +174,7 @@ export default function Landing() {
             One platform, the full oversight chain.
           </h2>
         </div>
-        <div className="mt-10 grid gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-10 grid gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-2 lg:grid-cols-3">
           {MODULES.map((m) => (
             <div key={m.title} className="bg-card p-6">
               <m.icon className="size-5" strokeWidth={1.5} />
