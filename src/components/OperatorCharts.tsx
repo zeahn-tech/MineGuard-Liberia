@@ -106,14 +106,18 @@ function seriesSummary(title: string, data: SeriesRow[], series: SeriesDef[]) {
   return `${title}. ${busy.map((d) => `${d.label}: ${series.map((s) => `${s.label} ${val(d, s.key)}`).join(", ")}`).join("; ")}`;
 }
 
+const EmptyNote = ({ text }: { text: string }) => <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
+
 /** Counts over time. `line` for one or two lines, `stack` for parts of a whole per period. */
-export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
+export function TimeSeriesChart({ data, series, kind, title, height = 224, emptyText = "No data yet in this period." }: {
   data: SeriesRow[];
   series: SeriesDef[];
   kind: "line" | "stack";
   title: string;
   height?: number;
+  emptyText?: string;
 }) {
+  if (!data.some((d) => series.some((s) => val(d, s.key) > 0))) return <EmptyNote text={emptyText} />;
   const config = seriesConfig(series);
   const axes = (
     <>
@@ -148,12 +152,14 @@ export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
 }
 
 /** Ordered stages or bands as columns, each with its own colour and its count written on top. */
-export function KeyedColumns({ rows, colors, title, height = 208 }: {
+export function KeyedColumns({ rows, colors, title, height = 208, emptyText = "No data yet in this period." }: {
   rows: { key: string; label: string; value: number }[];
   colors: Record<string, ThemeKey>;
   title: string;
   height?: number;
+  emptyText?: string;
 }) {
+  if (rows.every((r) => r.value === 0)) return <EmptyNote text={emptyText} />;
   const config: ChartConfig = { value: { label: "Count", theme: COLORS.navy } };
   for (const r of rows) config[r.key] = { label: r.label, theme: COLORS[colors[r.key] ?? "gray"] };
   return (
