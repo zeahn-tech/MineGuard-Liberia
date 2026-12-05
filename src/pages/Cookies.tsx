@@ -221,6 +221,13 @@ const sections: LegalSection[] = [
           made: the maps still show boundaries, sites and markers on a plain background. Map data ©
           OpenStreetMap contributors.
         </P>
+        <Sub>Mapbox (optional satellite view)</Sub>
+        <P>
+          If you allow the map background and switch to satellite view, your browser requests aerial
+          images directly from Mapbox servers. That reveals your network (IP) address, your browser type
+          and the part of the map you are viewing to that provider, under its own policy. If you do not
+          allow the map background, or stay on the standard map, no request is made to Mapbox.
+        </P>
         <Sub>Our hosting and database provider</Sub>
         <P>
           The app needs to talk to its back-end service (hosted by Supabase) to sign you in, send reports
@@ -283,8 +290,8 @@ export default function Cookies() {
         <>
           <P>
             The short version: we set no cookies, use no analytics or advertising, and keep only what the app
-            needs on your device. The one optional item is the map background from OpenStreetMap, which is
-            off unless you allow it.
+            needs on your device. The one optional item is the map background from OpenStreetMap (and from
+            Mapbox, if you choose satellite view), which is off unless you allow it.
           </P>
           <CookieSettingsButton />
         </>

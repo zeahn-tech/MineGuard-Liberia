@@ -42,8 +42,9 @@ export function CookieBanner() {
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         MineGuard sets <strong>no cookies</strong> and runs <strong>no analytics or advertising</strong>.
         It stores only what the app needs on your device: your sign-in, saved offline work and an app
-        copy. One optional item: the <strong>map background</strong> is loaded from OpenStreetMap, which
-        will see your network address and the area you view. It stays off unless you accept.{" "}
+        copy. One optional item: the <strong>map background</strong> is loaded from OpenStreetMap (or from
+        Mapbox, if you switch to satellite view), which will see your network address and the area you
+        view. It stays off unless you accept.{" "}
         <Link to="/cookies" className="underline underline-offset-4">
           Cookie policy
         </Link>

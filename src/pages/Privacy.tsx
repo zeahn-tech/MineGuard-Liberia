@@ -195,6 +195,13 @@ const sections: LegalSection[] = [
             provider. Map data is © OpenStreetMap contributors.
           </li>
           <li>
+            <strong>Mapbox</strong> — satellite imagery (optional). If you switch the map to satellite
+            view, your browser requests image tiles directly from Mapbox, which reveals your network
+            address and the area you are viewing. No request is made unless you allow the map
+            background and choose satellite view. Imagery © Mapbox and its imagery suppliers. See
+            Mapbox&apos;s privacy policy at mapbox.com/legal/privacy.
+          </li>
+          <li>
             <strong>Email delivery</strong> — the service configured to send account emails such as
             password-reset links.
           </li>
