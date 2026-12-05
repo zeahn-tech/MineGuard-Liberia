@@ -26,15 +26,14 @@ const grid = "grid min-w-0 gap-3 md:grid-cols-2";
 
 /** Incidents page: what kinds of incident, and where they stand with the oversight staff. */
 export function IncidentBreakdownCharts({ incidents }: { incidents: IncidentLite[] }) {
-  if (incidents.length === 0) return null;
   const types: HBarRow[] = byType(incidents).map((r) => ({ key: r.key, label: r.label, value: r.value }));
   return (
     <section aria-label="Incident charts" className={grid}>
       <ChartCard title="By type" note="All incidents your company has reported.">
-        <HBars rows={types} ariaLabel="Incidents by type" showShare />
+        {types.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No incidents reported yet.</p> : <HBars rows={types} ariaLabel="Incidents by type" showShare />}
       </ChartCard>
       <ChartCard title="By investigation status" note="Set by the oversight staff.">
-        <KeyedColumns rows={byStatus(incidents)} colors={STATUS_COLORS} title="Incidents by investigation status" height={180} />
+        <KeyedColumns rows={byStatus(incidents)} colors={STATUS_COLORS} title="Incidents by investigation status" height={180} emptyText="No incidents reported yet." />
       </ChartCard>
     </section>
   );
@@ -42,14 +41,13 @@ export function IncidentBreakdownCharts({ incidents }: { incidents: IncidentLite
 
 /** Findings page and Overview: how serious the findings are and how far along they are. */
 export function FindingsCharts({ findings }: { findings: { severity: "critical" | "high" | "medium" | "low"; status: string }[] }) {
-  if (findings.length === 0) return null;
   return (
     <section aria-label="Findings charts" className={grid}>
       <ChartCard title="Findings by severity">
-        <KeyedColumns rows={findingsBySeverity(findings)} colors={SEV_COLORS} title="Findings by severity" height={180} />
+        <KeyedColumns rows={findingsBySeverity(findings)} colors={SEV_COLORS} title="Findings by severity" height={180} emptyText="No findings recorded yet." />
       </ChartCard>
       <ChartCard title="Findings by status">
-        <KeyedColumns rows={findingsByStatus(findings)} colors={STATUS_COLORS} title="Findings by status" height={180} />
+        <KeyedColumns rows={findingsByStatus(findings)} colors={STATUS_COLORS} title="Findings by status" height={180} emptyText="No findings recorded yet." />
       </ChartCard>
     </section>
   );
@@ -58,10 +56,9 @@ export function FindingsCharts({ findings }: { findings: { severity: "critical" 
 /** Corrective actions page: how overdue the outstanding actions are. */
 export function CaAgeingChart({ actions, now }: { actions: CaLite[]; now: number }) {
   const rows = caAgeing(actions, now);
-  if (rows.every((r) => r.value === 0)) return null;
   return (
     <ChartCard title="Outstanding actions by days overdue" note="Actions that still need your response, by days past their deadline.">
-      <KeyedColumns rows={rows} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" height={180} />
+      <KeyedColumns rows={rows} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" height={180} emptyText="No outstanding corrective actions." />
     </ChartCard>
   );
 }
@@ -78,7 +75,7 @@ export function SiteComparisonCharts({
   actions: { siteId: string; status: CaLite["status"] }[] | null;
   now: number;
 }) {
-  if (sites.length < 2) return null;
+  if (sites.length === 0) return null; // the Sites page has its own empty state
   const { rows, totalSites } = siteComparison(incidents, sites, actions, now, "90d", 10);
   const inc: HBarRow[] = rows.filter((r) => r.incidents > 0).map((r) => ({ key: r.siteId, label: r.label, value: r.incidents }));
   const open: HBarRow[] = rows

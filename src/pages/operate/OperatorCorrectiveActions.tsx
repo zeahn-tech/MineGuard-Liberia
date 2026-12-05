@@ -242,7 +242,7 @@ function CorrectiveActionsBody() {
         </Card>
       </div>
 
-      {obligations.length > 0 && (
+      {obligationsQ !== undefined && (
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           <CorrectiveActionsChart counts={counts} />
           <CaAgeingChart actions={obligations} now={now} />

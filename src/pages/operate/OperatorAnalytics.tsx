@@ -8,11 +8,10 @@
 // ---------------------------------------------------------------------------
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { BarChart3, Download, ShieldAlert } from "lucide-react";
+import { Download, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageLoading } from "@/components/PageLoading";
-import { EmptyState } from "@/components/EmptyState";
 import { HBars, type HBarRow } from "@/components/HBars";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
@@ -216,9 +215,12 @@ export default function OperatorAnalytics() {
         </div>
       </header>
 
-      {nothing ? (
-        <EmptyState icon={BarChart3} title="No safety records yet" why="Charts appear once your company has reported an incident or filed a job safety analysis." />
-      ) : (
+      {nothing && (
+        <p className="border border-border bg-card p-3 text-sm text-muted-foreground">
+          Your safety records are empty so far. Every chart below fills in once your company reports an incident or files a job safety analysis.
+        </p>
+      )}
+      {(
         <>
           <section aria-label="Key figures" className="grid min-w-0 grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
             <Kpi label="Incidents" value={totals.incidents} hint={periodLabel(period)} />
@@ -267,13 +269,13 @@ export default function OperatorAnalytics() {
             )}
           </Section>
 
-          {findings.length > 0 && (
+          {(
             <Section title="Findings">
               <Panel title="Findings by severity" note="All findings recorded on your sites by oversight inspectors.">
-                <KeyedColumns rows={findingsBySeverity(findings)} colors={SEV_COLORS} title="Findings by severity" />
+                <KeyedColumns rows={findingsBySeverity(findings)} colors={SEV_COLORS} title="Findings by severity" emptyText="No findings recorded yet." />
               </Panel>
               <Panel title="Findings by status">
-                <KeyedColumns rows={findingsByStatus(findings)} colors={STATUS_COLORS} title="Findings by status" />
+                <KeyedColumns rows={findingsByStatus(findings)} colors={STATUS_COLORS} title="Findings by status" emptyText="No findings recorded yet." />
               </Panel>
             </Section>
           )}
@@ -281,10 +283,10 @@ export default function OperatorAnalytics() {
           {mayWorkActions && (
             <Section title="Corrective actions">
               <Panel title="How overdue are the outstanding actions?" note="Actions that still need your response, by days past their deadline.">
-                <KeyedColumns rows={ageing} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" />
+                <KeyedColumns rows={ageing} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" emptyText="No outstanding corrective actions." />
               </Panel>
               <Panel title="Corrective-action backlog over time" note="At the end of each period: opened and not yet verified or closed, and how many of those were past their deadline.">
-                <TimeSeriesChart kind="line" title={`Corrective-action backlog ${bucketNote}`} data={backlog.points} series={[{ key: "backlog", label: "Backlog", color: "navy" }, { key: "pastDeadline", label: "Past deadline", color: "red" }]} />
+                <TimeSeriesChart kind="line" title={`Corrective-action backlog ${bucketNote}`} emptyText="No corrective actions in this period." data={backlog.points} series={[{ key: "backlog", label: "Backlog", color: "navy" }, { key: "pastDeadline", label: "Past deadline", color: "red" }]} />
               </Panel>
             </Section>
           )}

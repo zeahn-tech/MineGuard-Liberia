@@ -125,6 +125,8 @@ export const PERIODS: { key: PeriodKey; label: string }[] = [
 ];
 /** The most monthly buckets "All time" draws, so the chart stays readable. */
 export const MAX_MONTH_BUCKETS = 36;
+/** ...and the fewest it draws, so a young company does not get a one-bar chart. */
+export const MIN_ALL_TIME_MONTHS = 6;
 
 export const periodLabel = (key: PeriodKey) => PERIODS.find((p) => p.key === key)?.label ?? key;
 export const bucketFor = (key: PeriodKey): Bucket => (key === "30d" ? "day" : key === "90d" ? "week" : "month");
@@ -167,7 +169,13 @@ export function bucketLabel(start: number, bucket: Bucket): string {
 /** Every bucket start from the window's start (or `earliest` for all time) up to `now`. */
 export function bucketStarts(now: number, key: PeriodKey, earliest?: number): { bucket: Bucket; starts: number[] } {
   const bucket = bucketFor(key);
-  const from = periodStart(now, key) ?? earliest ?? now;
+  let from = periodStart(now, key) ?? earliest ?? now;
+  // "All time" always shows at least the last 6 months, so one month of records is one bar among
+  // several (and the time axis reads as a timeline), not a single wide block.
+  if (key === "all") {
+    const n = new Date(now);
+    from = Math.min(from, new Date(n.getFullYear(), n.getMonth() - (MIN_ALL_TIME_MONTHS - 1), 1).getTime());
+  }
   const starts: number[] = [];
   for (let s = bucketStart(Math.min(from, now), bucket); s <= now; s = nextBucket(s, bucket)) starts.push(s);
   return { bucket, starts: bucket === "month" ? starts.slice(-MAX_MONTH_BUCKETS) : starts };

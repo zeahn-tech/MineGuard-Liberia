@@ -24,7 +24,7 @@ export function SeverityChart({ data }: { data: { severity: string; count: numbe
         <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Bar dataKey="count" radius={[2, 2, 0, 0]} isAnimationActive={false}>
             {rows.map((r) => <Cell key={r.severity} fill={`var(--color-${r.severity})`} />)}
@@ -62,7 +62,7 @@ export function DayChart({ data }: { data: { day: string; count: number }[] }) {
         <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+          <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Bar dataKey="count" fill="var(--color-count)" radius={[2, 2, 0, 0]} isAnimationActive={false}>
             <LabelList dataKey="count" position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
@@ -106,20 +106,28 @@ function seriesSummary(title: string, data: SeriesRow[], series: SeriesDef[]) {
   return `${title}. ${busy.map((d) => `${d.label}: ${series.map((s) => `${s.label} ${val(d, s.key)}`).join(", ")}`).join("; ")}`;
 }
 
+/** The count axis always reaches at least 4, so one or two records read as small, not as a full-height bar. */
+const MIN_Y_MAX = 4;
+const yDomain: [number, (dataMax: number) => number] = [0, (dataMax) => Math.max(MIN_Y_MAX, Math.ceil(dataMax))];
+
+const EmptyNote = ({ text }: { text: string }) => <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
+
 /** Counts over time. `line` for one or two lines, `stack` for parts of a whole per period. */
-export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
+export function TimeSeriesChart({ data, series, kind, title, height = 224, emptyText = "No data yet in this period." }: {
   data: SeriesRow[];
   series: SeriesDef[];
   kind: "line" | "stack";
   title: string;
   height?: number;
+  emptyText?: string;
 }) {
+  if (!data.some((d) => series.some((s) => val(d, s.key) > 0))) return <EmptyNote text={emptyText} />;
   const config = seriesConfig(series);
   const axes = (
     <>
       <CartesianGrid vertical={false} />
       <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} tick={{ fontSize: 10 }} />
-      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+      <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
       <ChartTooltip content={<ChartTooltipContent />} />
     </>
   );
@@ -134,10 +142,10 @@ export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
             ))}
           </LineChart>
         ) : (
-          <BarChart data={data as SeriesRow[]} barCategoryGap={data.length > 20 ? 1 : "20%"} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
+          <BarChart data={data as SeriesRow[]} barCategoryGap="20%" margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
             {axes}
             {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} stackId="a" fill={`var(--color-${s.key})`} isAnimationActive={false} />
+              <Bar key={s.key} dataKey={s.key} stackId="a" fill={`var(--color-${s.key})`} maxBarSize={BAR_SIZE} isAnimationActive={false} />
             ))}
           </BarChart>
         )}
@@ -148,12 +156,14 @@ export function TimeSeriesChart({ data, series, kind, title, height = 224 }: {
 }
 
 /** Ordered stages or bands as columns, each with its own colour and its count written on top. */
-export function KeyedColumns({ rows, colors, title, height = 208 }: {
+export function KeyedColumns({ rows, colors, title, height = 208, emptyText = "No data yet in this period." }: {
   rows: { key: string; label: string; value: number }[];
   colors: Record<string, ThemeKey>;
   title: string;
   height?: number;
+  emptyText?: string;
 }) {
+  if (rows.every((r) => r.value === 0)) return <EmptyNote text={emptyText} />;
   const config: ChartConfig = { value: { label: "Count", theme: COLORS.navy } };
   for (const r of rows) config[r.key] = { label: r.label, theme: COLORS[colors[r.key] ?? "gray"] };
   return (
@@ -164,7 +174,7 @@ export function KeyedColumns({ rows, colors, title, height = 208 }: {
             <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
               <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={`var(--color-${r.key})`} />)}

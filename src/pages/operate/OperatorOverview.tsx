@@ -143,7 +143,7 @@ export default function OperatorOverview() {
       </div>
 
       {/* At a glance — the same figures as the counters, as charts */}
-      {(showCa || findings.length > 0) && (
+      {(
         <div className="min-w-0 space-y-3">
           {showCa && <CorrectiveActionsChart counts={counts} />}
           <FindingsCharts findings={findings} />
