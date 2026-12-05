@@ -634,23 +634,28 @@ export function provenanceLine(f: MapFeature): string {
 
 /** The ONE symbol renderer: map markers and legend swatches both call this,
  *  so what the legend shows is by construction what the map draws. */
-export function symbolSvg(style: StyleSpec, size = 22, badge?: number): string {
+export function symbolSvg(style: StyleSpec, size = 22, badge?: number, halo = false): string {
   const c = size / 2;
   const r = size / 2 - style.weight - 1;
   const dash = style.dashArray ? ` stroke-dasharray="${style.dashArray}"` : "";
   const common = `fill="${style.fill}" fill-opacity="${style.fillOpacity}" stroke="${style.color}" stroke-width="${style.weight}"${dash}`;
+  // halo: a white casing drawn UNDER the symbol so it stays readable on
+  // dark/green satellite imagery (same shape, wider white stroke, no fill).
+  const casing = `fill="none" stroke="#ffffff" stroke-width="${style.weight + 3}" stroke-linejoin="round"`;
   let shape: string;
   switch (style.shape) {
-    case "diamond":
-      shape = `<polygon points="${c},${c - r} ${c + r},${c} ${c},${c + r} ${c - r},${c}" ${common}/>`;
+    case "diamond": {
+      const pts = `${c},${c - r} ${c + r},${c} ${c},${c + r} ${c - r},${c}`;
+      shape = `${halo ? `<polygon points="${pts}" ${casing}/>` : ""}<polygon points="${pts}" ${common}/>`;
       break;
+    }
     case "square":
-      shape = `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" ${common}/>`;
+      shape = `${halo ? `<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" ${casing}/>` : ""}<rect x="${c - r}" y="${c - r}" width="${2 * r}" height="${2 * r}" ${common}/>`;
       break;
     case "ring":
     case "circle":
     default:
-      shape = `<circle cx="${c}" cy="${c}" r="${r}" ${common}/>`;
+      shape = `${halo ? `<circle cx="${c}" cy="${c}" r="${r}" ${casing}/>` : ""}<circle cx="${c}" cy="${c}" r="${r}" ${common}/>`;
   }
   const label =
     badge !== undefined
