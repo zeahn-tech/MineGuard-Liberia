@@ -75,6 +75,11 @@ jobs:
           # Public Web Push key (same value as the Supabase VAPID_PUBLIC_KEY
           # secret). A repository VARIABLE, not a secret: it ships in the bundle.
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+          # Optional satellite base map (Mapbox). Repository VARIABLES, not secrets:
+          # they ship in the bundle. Leave unset to keep satellite view off.
+          VITE_SATELLITE_TILE_URL: ${{ vars.VITE_SATELLITE_TILE_URL }}
+          VITE_SATELLITE_ATTRIBUTION: ${{ vars.VITE_SATELLITE_ATTRIBUTION }}
+          VITE_SATELLITE_MAX_ZOOM: ${{ vars.VITE_SATELLITE_MAX_ZOOM }}
         run: bun run build
 
       - name: Verify VAPID public key is compiled into the bundle
