@@ -15,6 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ActivityFeed } from "@/components/ActivityFeed";
 import { useQuery } from "@/lib/backend-react";
+import { useNow } from "@/hooks/use-now";
+import { useCaAccess } from "@/hooks/use-ca-access";
+import { SiteComparisonCharts } from "@/components/OperatorMiniCharts";
 import { api } from "@/lib/backend";
 import { Building2, FileCheck2, Loader2, MapPin } from "lucide-react";
 import { useState } from "react";
@@ -25,7 +28,11 @@ import { toastError } from "@/lib/feedback";
 import { EmptyState } from "@/components/EmptyState";
 
 export function OperatorSites() {
+  const now = useNow();
   const sitesQ = useQuery(api.sites.list);
+  const incidentsQ = useQuery(api.records.listIncidents);
+  const caAccess = useCaAccess();
+  const actionsQ = useQuery(api.inspections.listMyCorrectiveActions, caAccess === "allowed" ? undefined : "skip");
 
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -47,6 +54,15 @@ export function OperatorSites() {
           icon={Building2}
           title="No sites registered to your company yet"
           why="The Ministry registers each site once it is authorized. Until then there is nothing to inspect, report on or respond to — ask the oversight administrator to register your sites."
+        />
+      )}
+
+      {sitesQ !== undefined && incidentsQ !== undefined && (caAccess === "denied" || actionsQ !== undefined) && (
+        <SiteComparisonCharts
+          incidents={incidentsQ ?? []}
+          sites={(sitesQ ?? []).map((s) => ({ id: s._id, name: s.name, code: s.code }))}
+          actions={caAccess === "allowed" ? actionsQ ?? [] : null}
+          now={now}
         />
       )}
 

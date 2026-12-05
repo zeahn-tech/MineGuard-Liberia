@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { useCaAccess } from "@/hooks/use-ca-access";
 import { isRespondable } from "@/lib/corrective-actions";
 import { FileCheck2 } from "lucide-react";
+import { FindingsCharts } from "@/components/OperatorMiniCharts";
 
 function severityClasses(sev: Severity): string {
   switch (sev) {
@@ -63,6 +64,8 @@ export default function OperatorFindings() {
           </Link>
         </p>
       )}
+
+      <FindingsCharts findings={findings} />
 
       {findingsQ === undefined && (
         <PageLoading shape="list" label="findings" />
