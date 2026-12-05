@@ -50,13 +50,13 @@ import { suggestQuery, vocabularyOf } from "@/lib/did-you-mean";
 
 const LEVELS: GeoVerificationLevel[] = ["verified", "unverified", "reported"];
 
-function markerIcon(item: ClusterOrPoint): L.DivIcon {
+function markerIcon(item: ClusterOrPoint, halo = false): L.DivIcon {
   const f = item.feature;
   const style = styleFor(f.layer, item.level);
   const size = item.cluster ? 34 : 24;
   return L.divIcon({
     className: "mg-gis-marker",
-    html: symbolSvg(style, size, item.cluster ? item.count : undefined),
+    html: symbolSvg(style, size, item.cluster ? item.count : undefined, halo),
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -482,7 +482,7 @@ export default function NationalMap() {
                   <Marker
                     key={it.feature.id}
                     position={[it.feature.lat, it.feature.lng]}
-                    icon={markerIcon(it)}
+                    icon={markerIcon(it, mapStyle === "satellite")}
                     title={it.cluster ? `${it.count} records — ${it.feature.label}` : it.feature.label}
                   >
                     <Popup>
