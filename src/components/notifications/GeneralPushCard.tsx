@@ -78,8 +78,8 @@ export function GeneralPushCard() {
       </div>
       {device === "on" && (
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-          To stop every notification on this device (including emergency alerts), use the notification control on the Emergency alerts
-          page or your browser's site settings.
+          To stop all push notifications on this device, emergency alerts included, use “Turn off all push notifications” on the
+          Emergency alerts page, or your browser's site settings. Your choices here are kept, and the notification bell is not affected.
         </p>
       )}
 
