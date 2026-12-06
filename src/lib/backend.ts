@@ -38,6 +38,14 @@ import {
 } from "./risk-model";
 import { sha256Hex } from "./sha256";
 import {
+  mapMyRatings,
+  mapRatingsSummary,
+  type HelpfulPage,
+  type MyRating,
+  type RatingKind,
+  type RatingsSummary,
+} from "./ratings";
+import {
   mapSummaryReport,
   mapTrendGeo,
   mapTrendSeries,
@@ -2972,6 +2980,32 @@ export const api = {
       notifyLocalWrite("public_feedback");
     },
 
+    /** The signed-in person's own service ratings (migration 0075). */
+    myRatings: () =>
+      live<MyRating[]>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_my_ratings");
+          if (error) throw backendError(error);
+          return mapMyRatings((data ?? []) as AnyRow[]);
+        },
+        ["service_ratings"],
+      ),
+
+    /** Rate the Ministry's answer, how a report was handled, or the platform (no target). A person can change
+     *  their own rating; the database decides who may rate what. */
+    submitRating: async (args: { kind: RatingKind; targetId?: string; score: number; comment?: string }) => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_submit_rating", {
+        p_kind: args.kind,
+        p_target_id: args.targetId ?? null,
+        p_score: args.score,
+        p_comment: args.comment?.trim() ? args.comment.trim() : null,
+      });
+      if (error) throw backendError(error);
+      notifyLocalWrite("service_ratings");
+    },
+
     updateProfile: async (args: { name: string; jobTitle: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_update_my_profile", {
@@ -5207,6 +5241,35 @@ export const api = {
       const payload = data as { id: string; trackingCode: string };
       return { id: payload.id, trackingCode: payload.trackingCode };
     },
+
+    /** Public (no account): an anonymous reporter rates how their report was handled. The tracking code is the
+     *  credential; the server answers every failure the same way so a code reveals nothing. */
+    rateReportByCode: async (args: { trackingCode: string; score: number; comment?: string }) => {
+      const { error } = await supabase.rpc("rate_report_by_code", {
+        p_code: args.trackingCode,
+        p_score: args.score,
+        p_comment: args.comment?.trim() ? args.comment.trim() : null,
+      });
+      if (error) throw backendError(error);
+    },
+
+    /** Public (no account): "Was this page helpful?" — adds to an anonymous daily counter; nothing personal is stored. */
+    recordPageHelpful: async (args: { page: HelpfulPage; helpful: boolean }) => {
+      const { error } = await supabase.rpc("record_page_helpful", { p_page: args.page, p_helpful: args.helpful });
+      if (error) throw backendError(error);
+    },
+
+    /** Ministry reviewers (administrators and supervisors): ratings summary. Groups under 5 show a count only. */
+    ratingsSummary: (args: { days: number }) =>
+      live<RatingsSummary>(
+        async () => {
+          await requireReviewerUser(true);
+          const { data, error } = await supabase.rpc("mg_ratings_summary", { p_days: args.days });
+          if (error) throw backendError(error);
+          return mapRatingsSummary(data);
+        },
+        ["service_ratings", "content_helpful_daily"],
+      ),
 
     /** Public: track by code. Returns only coarse, non-sensitive fields. */
     trackCommunityReport: (args: { trackingCode: string }) =>

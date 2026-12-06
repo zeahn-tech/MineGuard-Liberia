@@ -31,6 +31,7 @@ import { FormField } from "@/components/FormField";
 import { errorSentence } from "@/lib/error-messages";
 import { orgRoleLabel } from "@/lib/org-roles";
 import { GeneralPushCard } from "@/components/notifications/GeneralPushCard";
+import { AppRatingCard } from "@/components/AppRatingCard";
 
 const ROLE_LABEL: Record<string, string> = {
   admin: "Administrator",
@@ -231,6 +232,8 @@ export default function ProfileSettings() {
           </div>
         </CardContent>
       </Card>
+
+      <AppRatingCard />
 
       <Card className="border-destructive/40">
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldAlert className="size-4 text-destructive" /> Delete my account</CardTitle></CardHeader>
