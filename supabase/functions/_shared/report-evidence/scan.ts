@@ -39,12 +39,13 @@ const HIDDEN_PAYLOAD = [
   /<iframe[\s>]/i,
   /javascript\s*:/i,
   /This program cannot be run in DOS mode/,
-  /\x7fELF[\x01\x02][\x01\x02]\x01/,
   /#!\/bin\/(sh|bash)/,
   /powershell(\.exe)?\s+-/i,
   /cmd(\.exe)?\s+\/c\s/i,
-  /\bMSCF\x00\x00\x00\x00/, // cabinet archive header
 ];
+
+/** Fixed byte strings (program and archive headers). Kept as plain strings, not patterns, because they hold control bytes. */
+const HIDDEN_BYTES = ["\x7fELF\x01\x01\x01", "\x7fELF\x02\x01\x01", "MSCF\0\0\0\0"];
 
 /** PDF names that run code, fetch things or hide files. Matched after #xx escapes are decoded. */
 const PDF_ACTIVE = [
@@ -107,6 +108,9 @@ export function scanBuiltin(bytes: Uint8Array, d: Detected): ScanVerdict {
   for (const re of HIDDEN_PAYLOAD) {
     if (d.kind === "document" && d.mime === "application/pdf" && re.source.startsWith("javascript")) continue; // PDF rules below cover it
     if (re.test(text)) return { ok: false, reason: "hidden script or program inside the file" };
+  }
+  for (const sig of HIDDEN_BYTES) {
+    if (text.includes(sig)) return { ok: false, reason: "hidden script or program inside the file" };
   }
   if (d.mime === "application/pdf") return scanPdf(bytes);
   if (d.mime === "video/mp4" || d.mime === "video/quicktime" || d.mime === "video/3gpp" || d.mime === "audio/mp4") {

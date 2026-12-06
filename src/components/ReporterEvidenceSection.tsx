@@ -34,6 +34,19 @@ export default function ReporterEvidenceSection({ reportId }: { reportId: string
     }
   };
 
+  return <ReporterEvidenceView files={files} opening={opening} onOpen={(f) => void open(f)} />;
+}
+
+/** Plain view (no data layer) so it can be rendered and tested on its own. */
+export function ReporterEvidenceView({
+  files,
+  opening,
+  onOpen,
+}: {
+  files: ReporterFile[] | undefined;
+  opening: string | null;
+  onOpen: (f: ReporterFile) => void;
+}) {
   return (
     <section className="min-w-0">
       <h3 className="display text-base">Reporter evidence</h3>
@@ -72,7 +85,7 @@ export default function ReporterEvidenceSection({ reportId }: { reportId: string
                     </span>
                   </span>
                 </span>
-                <Button size="sm" variant="outline" disabled={opening === f._id} onClick={() => void open(f)}>
+                <Button size="sm" variant="outline" disabled={opening === f._id} onClick={() => onOpen(f)}>
                   {opening === f._id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />} Download
                 </Button>
               </li>
