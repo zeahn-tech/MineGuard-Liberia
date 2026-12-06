@@ -147,6 +147,7 @@ function deps(over: Partial<UploadDeps> = {}) {
       rows.push(row);
       return { error: null };
     },
+    scan: async () => ({ ok: true as const, status: "clean" as const, engine: "builtin-v1" }),
     randomId: () => "uuid-1",
     ...over,
   };
@@ -159,12 +160,12 @@ describe("the upload handler", () => {
     const { d, calls, stored, rows } = deps();
     const r = await handleReportEvidenceUpload(d, { code: CODE, bytes: jpegWithExif(), sourceKey: "k" });
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ ok: true, label: "photo-2.jpg", kind: "photo", metadataRemoved: true });
+    expect(r.body).toEqual({ ok: true, label: "photo-2.jpg", kind: "photo", metadataRemoved: true, scanStatus: "clean" });
     expect(calls).toEqual(["claim", "store", "insert"]);
     const path = Object.keys(stored)[0];
     expect(path).toBe("public-reports/r-1/uuid-1.jpg");
     expect(has(stored[path], "GPS")).toBe(false);
-    expect(rows[0]).toMatchObject({ report_id: "r-1", kind: "photo", file_label: "photo-2.jpg", mime_type: "image/jpeg", metadata_stripped: true });
+    expect(rows[0]).toMatchObject({ report_id: "r-1", kind: "photo", file_label: "photo-2.jpg", mime_type: "image/jpeg", metadata_stripped: true, scan_status: "clean", scan_engine: "builtin-v1" });
     expect(rows[0].sha256).toBe(await sha256Hex(stored[path])); // the hash describes the stored bytes
     expect(Object.keys(rows[0])).not.toContain("file_name");
   });
@@ -212,5 +213,33 @@ describe("the upload handler", () => {
     const { d } = deps();
     const r = await handleReportEvidenceUpload(d, { code: CODE, bytes: enc("%PDF-1.7 lab result body..."), sourceKey: "k" });
     expect(r.body).toMatchObject({ ok: true, kind: "document", metadataRemoved: false });
+  });
+});
+
+describe("the safety check inside the handler", () => {
+  test("a refused file is never stored, and the answer does not say what was found", async () => {
+    const { d, calls } = deps({ scan: async () => ({ ok: false as const, reason: "hidden script or program inside the file" }) });
+    const r = await handleReportEvidenceUpload(d, { code: CODE, bytes: jpegWithExif(), sourceKey: "k" });
+    expect([r.status, r.body.error]).toEqual([422, "FAILED_SAFETY_CHECK"]);
+    expect(JSON.stringify(r.body)).not.toContain("script");
+    expect(calls).toEqual(["claim"]);
+  });
+  test("a scanner that is required but down is retryable, and nothing is stored", async () => {
+    const { d, calls } = deps({ scan: async () => ({ ok: false as const, reason: "scanner unavailable" as const, retry: true as const }) });
+    const r = await handleReportEvidenceUpload(d, { code: CODE, bytes: jpegWithExif(), sourceKey: "k" });
+    expect([r.status, r.body.error]).toEqual([503, "SCANNER_UNAVAILABLE"]);
+    expect(calls).toEqual(["claim"]);
+  });
+  test("what is scanned is exactly what is stored (the metadata-free bytes)", async () => {
+    let scanned: Uint8Array | null = null;
+    const { d, stored } = deps({
+      scan: async (bytes) => {
+        scanned = bytes;
+        return { ok: true as const, status: "unscanned" as const, engine: "builtin-v1" };
+      },
+    });
+    const r = await handleReportEvidenceUpload(d, { code: CODE, bytes: jpegWithExif(), sourceKey: "k" });
+    expect(r.body).toMatchObject({ scanStatus: "unscanned" });
+    expect(Buffer.from(scanned!).equals(Buffer.from(Object.values(stored)[0]))).toBe(true);
   });
 });

@@ -6125,7 +6125,7 @@ export const api = {
         if (!user.role || !isStaffRole(user.role)) return [];
         const { data, error } = await supabase
           .from("report_attachments")
-          .select("id, kind, file_label, mime_type, size_bytes, metadata_stripped, scan_status, created_at")
+          .select("id, kind, file_label, mime_type, size_bytes, metadata_stripped, scan_status, scan_engine, created_at")
           .eq("report_id", args.reportId)
           .order("created_at", { ascending: true });
         // Until migration 0076 is applied to this project the table does not exist: show "no files" instead of an
@@ -6140,6 +6140,7 @@ export const api = {
           sizeBytes: Number(r.size_bytes),
           metadataRemoved: r.metadata_stripped === true,
           scanStatus: r.scan_status as ReporterFile["scanStatus"],
+          scanEngine: String(r.scan_engine ?? "none"),
           createdAt: Date.parse(String(r.created_at)),
         }));
       }, ["report_attachments"]),

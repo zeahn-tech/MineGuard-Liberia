@@ -617,6 +617,8 @@ export interface ReporterFile {
   /** True when the server removed embedded metadata (GPS, device, time) from this photo. */
   metadataRemoved: boolean;
   scanStatus: "unscanned" | "clean" | "quarantined";
+  /** Which checks produced scanStatus: "none", "builtin-v1" (content checks, not an antivirus) or "builtin-v1+external". */
+  scanEngine: string;
   createdAt: number;
 }
 

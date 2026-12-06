@@ -69,8 +69,18 @@ export function stripJpeg(b: Uint8Array): Uint8Array | null {
     if (len < 2 || i + len > b.length) return null;
     const segment = b.subarray(i - 2, i + len); // 0xFF, marker, length, payload
     if (marker === 0xda) {
-      // start of scan: the rest of the file is compressed image data
-      chunks.push(segment, b.subarray(i + len));
+      // Start of scan: what follows is compressed pixel data. Keep it up to the FIRST end-of-image marker (FF D9 cannot
+      // occur inside pixel data) and drop everything after it: that removes payloads appended to a photo and the extra
+      // embedded pictures some phones add. Progressive photos have more scans, so look for the marker, not the next segment.
+      let eoi = -1;
+      for (let k = i + len; k + 1 < b.length; k++) {
+        if (b[k] === 0xff && b[k + 1] === 0xd9) {
+          eoi = k + 2;
+          break;
+        }
+      }
+      if (eoi < 0) return null; // no end marker: truncated or not a real photo
+      chunks.push(segment, b.subarray(i + len, eoi));
       i = b.length;
       break;
     }
@@ -121,6 +131,10 @@ export function stripPng(b: Uint8Array): Uint8Array | null {
 export function stripWebp(b: Uint8Array): Uint8Array | null {
   const parts: Uint8Array[] = [];
   let i = 12;
+  // Only the bytes the RIFF header says belong to the file; anything after is ignored (never stored).
+  const declared = ((b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) >>> 0) + 8;
+  if (declared > b.length || declared < 20) return null;
+  b = b.subarray(0, declared);
   while (i + 8 <= b.length) {
     const type = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
     const len = (b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24)) >>> 0;

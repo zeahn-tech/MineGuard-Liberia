@@ -139,3 +139,14 @@ export async function uploadReportFile(trackingCode: string, file: File, signal?
     return { ok: false, error: "NETWORK", message: "No connection. Your report was received; try sending this file again when you are back online.", retryable: true };
   }
 }
+
+/** What staff are told about a reporter file's safety checks. Plain, and never stronger than what really ran. */
+export function scanLabel(f: { scanStatus: string; scanEngine: string }): { text: string; tone: "ok" | "care" | "danger" } {
+  if (f.scanStatus === "quarantined") return { text: "Flagged by a safety check: do not open", tone: "danger" };
+  if (f.scanStatus === "clean") {
+    return f.scanEngine.includes("external")
+      ? { text: "Antivirus scan: no threat found", tone: "ok" }
+      : { text: "Passed content checks (not an antivirus scan)", tone: "care" };
+  }
+  return { text: "Could not be fully checked: open with extra care", tone: "care" };
+}

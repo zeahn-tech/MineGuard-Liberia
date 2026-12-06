@@ -6,12 +6,16 @@
 //   2. the DATABASE decides whether this report can take another file (tracking code = credential, per-network rate
 //      limit, report still awaiting triage, 72-hour window, 5 files / 30 MB) and answers "unknown code", "already in
 //      review" and "expired" identically;
-//   3. photos are rewritten WITHOUT their embedded metadata (GPS, device, time) before anything is stored;
-//   4. bytes are stored first, the row second; if the row fails, the bytes are removed again (no orphans);
-//   5. what is stored carries no original file name and no uploader identity.
+//   3. photos are rewritten WITHOUT their embedded metadata (GPS, device, time) and cut at their end marker;
+//   4. the bytes that WILL be stored are safety-checked (scan.ts): hidden scripts/programs, active PDF content and broken
+//      media structure are refused; a file that could not be fully inspected is recorded as "unscanned", never "clean";
+//   5. bytes are stored first, the row second; if the row fails, the bytes are removed again (no orphans);
+//   6. what is stored carries no original file name and no uploader identity.
 // Nothing here logs the tracking code, file bytes or network address.
 // ---------------------------------------------------------------------------
 import { detectFile, sanitizeFile, sha256Hex } from "./files.ts";
+import type { Detected } from "./files.ts";
+import type { ScanVerdict } from "./scan.ts";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -29,7 +33,11 @@ export interface UploadDeps {
     size_bytes: number;
     sha256: string;
     metadata_stripped: boolean;
+    scan_status: string;
+    scan_engine: string;
   }): Promise<{ error: { message: string } | null }>;
+  /** Safety checks on the exact bytes to be stored (built-in checks, plus an antivirus engine when one is configured). */
+  scan(bytes: Uint8Array, detected: Detected): Promise<ScanVerdict | { ok: false; reason: "scanner unavailable"; retry: true }>;
   randomId(): string;
 }
 export interface UploadResult {
@@ -71,6 +79,12 @@ export async function handleReportEvidenceUpload(
   const clean = sanitizeFile(bytes, detected);
   if (!clean) return fail(415, "UNREADABLE_FILE", "This photo could not be read. Try taking it again.");
 
+  const verdict = await deps.scan(clean.bytes, detected);
+  if (!verdict.ok) {
+    if ("retry" in verdict) return fail(503, "SCANNER_UNAVAILABLE", "File checking is busy right now. Try this file again in a minute.");
+    return fail(422, "FAILED_SAFETY_CHECK", "This file did not pass the safety check and was not sent. Try a different file.");
+  }
+
   const digest = await sha256Hex(clean.bytes);
   const path = `public-reports/${slot.reportId}/${deps.randomId()}.${detected.ext}`;
   const stored = await deps.store(path, clean.bytes, detected.mime);
@@ -86,6 +100,8 @@ export async function handleReportEvidenceUpload(
     size_bytes: clean.bytes.length,
     sha256: digest,
     metadata_stripped: clean.stripped,
+    scan_status: verdict.status,
+    scan_engine: verdict.engine,
   });
   if (row.error) {
     await deps.remove(path).catch(() => {});
@@ -96,6 +112,12 @@ export async function handleReportEvidenceUpload(
   }
   return {
     status: 200,
-    body: { ok: true, label: `${detected.kind}-${slot.next}.${detected.ext}`, kind: detected.kind, metadataRemoved: clean.stripped },
+    body: {
+      ok: true,
+      label: `${detected.kind}-${slot.next}.${detected.ext}`,
+      kind: detected.kind,
+      metadataRemoved: clean.stripped,
+      scanStatus: verdict.status,
+    },
   };
 }

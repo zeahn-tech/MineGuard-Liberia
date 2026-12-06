@@ -24,9 +24,9 @@
 --
 -- WHAT THIS DELIBERATELY DOES NOT DO
 --   * It does not touch `evidence`, its policies, the `evidence` bucket, or any staff attach path.
---   * It does not mark files safe: scan_status starts 'unscanned'. There is no virus scanner in this stack yet, so the app
---     treats every reporter file as unscanned (download-only, never rendered inline). 'clean' / 'quarantined' are reserved
---     for a scanner added later.
+--   * It does not call any file "safe". The upload function runs built-in CONTENT checks (hidden scripts/programs, active PDF
+--     content, broken media structure; NOT an antivirus) and, when the Ministry configures one, an external antivirus engine.
+--     scan_status/scan_engine record exactly what was checked. Files are always download-only, never rendered inline.
 --   * Operators and the public can never read these files (staff only).
 --
 -- Idempotent. One transaction. Rollback: supabase/maintenance/rollback_0076_report_attachments.sql
@@ -52,7 +52,11 @@ create table if not exists public.report_attachments (
   sha256            text not null check (sha256 ~ '^[0-9a-f]{64}$'),
   -- true when the server removed embedded metadata (EXIF/GPS/device) from a photo
   metadata_stripped boolean not null default false,
+  -- 'clean' = passed every check the named engine ran (see scan_engine); 'unscanned' = the checks could not fully inspect it.
+  -- 'quarantined' is reserved for an engine that flags a file later (files that fail a check at upload are never stored).
   scan_status       text not null default 'unscanned' check (scan_status in ('unscanned', 'clean', 'quarantined')),
+  -- which checks produced scan_status: 'none', 'builtin-v1' (content checks, NOT an antivirus) or 'builtin-v1+external'
+  scan_engine       text not null default 'none' check (char_length(scan_engine) between 1 and 40),
   created_at        timestamptz not null default now()
 );
 create index if not exists report_attachments_report_idx on public.report_attachments (report_id, created_at);
