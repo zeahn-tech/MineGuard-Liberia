@@ -70,7 +70,7 @@ Every table row change is written by the database (`mg_audit_row`): creation, ac
 2. Edge Function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `INVITE_ALLOWED_ORIGIN`; deploy `supabase functions deploy emergency-dispatch --use-api`.
 3. Build variable `VITE_VAPID_PUBLIC_KEY` (same public key) for the web app. Without it the app says push is not set up.
 4. HTTPS origin; browser support for Push API + service workers (iOS only for installed home-screen web apps on supported versions; some Android battery-saver modes suppress push).
-5. Scheduled retries (approved): set secret `EMERGENCY_SWEEP_SECRET`, enable `pg_cron` + `pg_net`, and run `supabase/cron/emergency-dispatch-sweep.sql` (commented template — not applied by migrations). Every minute it retries undelivered rows younger than 6 hours (max 5 attempts); older rows are closed out as "not sent", never pushed late. If cron is unavailable, a manager's "Retry push delivery" button is the fallback.
+5. Scheduled retries (approved): set secret `EMERGENCY_SWEEP_SECRET`, enable `pg_cron` + `pg_net`, and run `supabase/cron/emergency-dispatch-sweep.sql` (commented template — not applied by migrations) (it needs three placeholders: project ref, the public anon key for the gateway's JWT check, and the sweep secret). Every minute it retries undelivered rows younger than 6 hours (max 5 attempts); older rows are closed out as "not sent", never pushed late. If cron is unavailable, a manager's "Retry push delivery" button is the fallback.
 6. Realtime: `emergency_alerts` is added to the `supabase_realtime` publication as a speed-up; polling is the fallback.
 
 ## 8. Manual field-testing required before any operational claim

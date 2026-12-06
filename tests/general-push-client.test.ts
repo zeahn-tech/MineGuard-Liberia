@@ -50,7 +50,9 @@ describe("permission and device handling", () => {
     expect(hits).toEqual(["src/lib/emergency.ts"]);
     const card = read("src/components/notifications/GeneralPushCard.tsx");
     const bridge = read("src/components/notifications/GeneralPushBridge.tsx");
-    expect(bridge).not.toContain("enablePush");
+    // the bridge may offer a one-tap turn-on, but enablePush is reachable only from that button's callback, never from its effect
+    const effect = bridge.slice(bridge.indexOf("useEffect("), bridge.indexOf("const a = usePushPromptActions"));
+    expect(effect).not.toContain("enablePush");
     expect(card).toContain("onClick={() => void allow()}");
     expect(card).not.toMatch(/useEffect\([^)]*enablePush/);
   });
