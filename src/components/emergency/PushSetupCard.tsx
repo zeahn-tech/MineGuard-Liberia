@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { BellRing } from "lucide-react";
 import { currentPushState, disablePush, enablePush, type PushState } from "@/lib/emergency";
 
@@ -12,28 +21,21 @@ const COPY: Record<PushState, string> = {
   not_configured: "Push notifications are not set up for this MineGuard deployment yet. Alerts appear only while MineGuard is open and online.",
 };
 
-export function PushSetupCard() {
-  const [state, setState] = useState<PushState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    void currentPushState().then(setState);
-  }, []);
-  if (!state) return null;
-  const toggle = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      if (state === "on") {
-        await disablePush();
-        setState("off");
-      } else setState(await enablePush());
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not change notification settings.");
-    } finally {
-      setBusy(false);
-    }
-  };
+/** What the person sees. Turning push OFF asks first, because it silences emergency alerts on this device; turning it ON does not. */
+export function PushSetupCardView({
+  state,
+  busy,
+  err,
+  onTurnOn,
+  onTurnOff,
+}: {
+  state: PushState;
+  busy: boolean;
+  err: string | null;
+  onTurnOn: () => void | Promise<void>;
+  onTurnOff: () => void | Promise<void>;
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   return (
     <section className="paper p-4" aria-labelledby="mg-push-h">
       <h3 id="mg-push-h" className="flex items-center gap-2 text-sm font-medium">
@@ -49,10 +51,81 @@ export function PushSetupCard() {
       )}
       {err && <p role="alert" className="mt-2 text-xs text-destructive">{err}</p>}
       {(state === "on" || state === "off") && (
-        <Button className="mt-3 h-auto min-h-9 whitespace-normal py-2 text-left" size="sm" variant="outline" onClick={toggle} disabled={busy}>
+        <Button
+          className="mt-3 h-auto min-h-9 whitespace-normal py-2 text-left"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => (state === "on" ? setConfirmOpen(true) : void onTurnOn())}
+        >
           {state === "on" ? "Turn off all push notifications" : "Turn on push notifications"}
         </Button>
       )}
+
+      <AlertDialog open={confirmOpen} onOpenChange={(o) => { if (!busy) setConfirmOpen(o); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Turn off all push notifications on this device?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This device will stop receiving emergency alerts, Worker Voice and general notifications until you turn push back on.
+              You will still see them in the app's notification bell, but only while MineGuard is open and online. Other devices are
+              not affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {/* Cancel is the safe default: it receives focus when the dialog opens. */}
+            <AlertDialogCancel disabled={busy}>Keep notifications on</AlertDialogCancel>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await onTurnOff();
+                } finally {
+                  setConfirmOpen(false);
+                }
+              }}
+            >
+              Turn off
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
+  );
+}
+
+export function PushSetupCard() {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    void currentPushState().then(setState);
+  }, []);
+  if (!state) return null;
+  const run = async (change: () => Promise<PushState>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setState(await change());
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not change notification settings.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <PushSetupCardView
+      state={state}
+      busy={busy}
+      err={err}
+      onTurnOn={() => run(() => enablePush())}
+      onTurnOff={() =>
+        run(async () => {
+          await disablePush();
+          return "off";
+        })
+      }
+    />
   );
 }
