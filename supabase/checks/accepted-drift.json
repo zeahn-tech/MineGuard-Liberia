@@ -12,6 +12,10 @@
     "column|rate_limits.updated_at": "harmless legacy column",
     "constraint|community_reports.community_reports_description_check": "legacy input rule (minimum 10 characters), stricter than the repo's; changing it changes what users can submit"
   },
-  "differs": {},
+  "differs": {
+    "constraint|community_reports.community_reports_len_chk": "same rule as the repo, stored flat (a AND b AND ...) in production instead of with the extra grouping the repo's BETWEEN form prints; reviewed, logic identical (0023/0061)",
+    "function|mg_request_site(p_org uuid, p_name text, p_county text, p_distr": "production holds migration 0068's body without its SQL comments; verified byte-identical to the repo once comments are stripped (md5 match); logic identical",
+    "function|mg_sites_duplicate_guard()": "production holds migration 0068's body without its SQL comments; verified byte-identical to the repo once comments are stripped (md5 match); logic identical"
+  },
   "repoOnly": {}
 }
