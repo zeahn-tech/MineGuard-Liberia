@@ -98,3 +98,10 @@ Pinned-count tests updated for the new migration: `tests/migration-apply.test.ts
 * **Database (destructive — loses emergency history; export first):**
   `drop table public.emergency_alert_deliveries, public.emergency_alert_views, public.emergency_alert_acks, public.emergency_alert_revisions, public.emergency_alerts, public.push_subscriptions cascade;` then drop the `mg_emergency_*`, `mg_can_manage_emergency`, `mg_can_view_emergency`, `mg_register_push_subscription`, `mg_unregister_push_subscription`, `mg_my_push_status`, `mg_my_emergency_alerts` functions and `delete from public.permissions where permission like 'emergency.%'`.
 * **Function:** `supabase functions delete emergency-dispatch`.
+
+## 8. General push notifications are a separate pipeline
+
+Company, membership, role, status and corrective-action notifications use their own outbox, preferences and Edge Function (`notify-push`); they share only the
+VAPID keys, the device's push subscription and `public/sw.js` with this document's alerts. General preferences never affect emergency delivery. Emergency payloads, the
+emergency claim/record functions and `emergency-dispatch` are unchanged by that work. One open observation about the emergency claim on shared devices is recorded as
+finding F3 in `docs/PUSH_NOTIFICATION_IMPLEMENTATION.md`. See that document for architecture, security controls, deployment and rollback.
