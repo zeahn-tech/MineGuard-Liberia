@@ -161,7 +161,7 @@ they must be kept.
    if traffic is low.
 9. English only.
 
-## Hardening (migration 0052) — both channels
+## Hardening (migration 0053; originally numbered 0052, see supabase/migration-renumbering.md) — both channels
 
 Review findings, then everything recommended in the review. The two-channel design is unchanged: company
 administrators review company reports and are the only people who can open a **company** confidential identity;
@@ -193,7 +193,7 @@ earlier proposal that gave the Ministry read access to company reports was **not
 | A8 | Retention | Policy per channel (company 36 months, Ministry 60; changeable only by Ministry administrators, floor 12, ceiling 120); legal hold (company administrators for company reports, Ministry administrators for Ministry reports); dry-run-first disposal that needs DISPOSE and logs counts only. Held, open and recent reports are never eligible. Closed reports stay immutable apart from the hold |
 | A9 | Ministry → company requests | Template topics (no child or forced labour template), only when at least **three** Ministry reports match the topic in 180 days, one open request per company and topic per 30 days, no report id or fingerprint anywhere, day-level dates, generic notification, company administrators answer, Ministry follows up or closes |
 
-### Deployment (0052)
+### Deployment (0053)
 1. Apply `0053_voice_hardening.sql` after `0051`. It drops and recreates a few functions whose signatures grew; 0046
    and 0050 now `drop function if exists` first so they stay safe to re-run.
 2. Deploy `worker-voice-push` (`supabase functions deploy worker-voice-push --no-verify-jwt --use-api`), set
@@ -207,7 +207,7 @@ earlier proposal that gave the Ministry read access to company reports was **not
 5. Photos travel inside the submit request (base64, up to about 3.2 MB). A gateway limit below that makes large
    uploads fail with a clear message.
 
-### Rollback (0052)
+### Rollback (0053)
 Hide: remove the `ministry-requests` route and nav entry and the new panels. Remove data: drop the new tables
 (`worker_voice_messages`, `ministry_voice_messages`, `worker_voice_attachments`, `ministry_voice_attachments`,
 `worker_voice_code_usage`, `ministry_voice_code_usage`, `ministry_voice_site_codes`, `voice_push_outbox`,

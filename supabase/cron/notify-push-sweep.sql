@@ -1,0 +1,24 @@
+-- OPTIONAL scheduler for GENERAL push notifications (not applied by migrations). Review before running.
+-- Without it: in-app notifications still work; general device push is simply never delivered (queued rows expire after 6 hours).
+-- Requires pg_cron + pg_net (Supabase: Database -> Extensions) and the edge function secret NOTIFY_PUSH_SECRET
+-- (its OWN secret; do not reuse WORKER_VOICE_PUSH_SECRET or any emergency secret).
+--
+-- BEFORE creating anything, look at what already exists (never overwrite a job you have not read):
+--   select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%';
+--
+-- Replace the two placeholders, then run once in the SQL editor. Every minute it delivers queued general pushes.
+--
+-- select cron.schedule(
+--   'mineguard-notify-push-sweep',
+--   '* * * * *',
+--   $$ select net.http_post(
+--        url     := 'https://<PROJECT-REF>.supabase.co/functions/v1/notify-push',
+--        headers := jsonb_build_object('Content-Type','application/json','x-sweep-secret','<NOTIFY_PUSH_SECRET>'),
+--        body    := '{}'::jsonb,
+--        timeout_milliseconds := 45000
+--      ) $$
+-- );
+--
+-- Stop it:  select cron.unschedule('mineguard-notify-push-sweep');
+-- NOTE: the secret is stored in cron.job; restrict who can read that table. Rotate by changing the function secret and re-creating the job.
+-- Monitor:  select * from net._http_response order by created desc limit 10;

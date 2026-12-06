@@ -33,6 +33,7 @@ beforeEach(async () => {
   const db = await getDb();
   await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", "0040_emergency_alerts.sql"), "utf8"));
   await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", "0041_emergency_authority_corrections.sql"), "utf8"));
+  await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", "0073_emergency_claim_owner.sql"), "utf8"));
 });
 
 const as = (run: Runner, uid: string) =>
@@ -495,6 +496,25 @@ describe("push subscriptions and delivery outbox", () => {
       expect(d.counts.push_service_accepted).toBe(0);
       const sub = await owner(run, "select expired_at from public.push_subscriptions");
       expect(sub[0].expired_at).not.toBeNull();
+    });
+  });
+
+  test("0073: an alert queued for one person is never pushed to a device another person has since registered", async () => {
+    await world(async (run, c) => {
+      await as(run, WK);
+      await run("select public.mg_register_push_subscription('https://push.example.test/shared', 'k1', 'a1')");
+      await as(run, XA);
+      const id = await create(run, c.siteA);
+      await activate(run, id);
+      // the device changes hands before the dispatcher runs: the next person registers the same endpoint
+      await as(run, WK2);
+      await run("select public.mg_register_push_subscription('https://push.example.test/shared', 'k2', 'a2')");
+      await run("reset role");
+      await run("set local role service_role");
+      expect(await run("select * from public.mg_emergency_claim_push($1)", [id])).toHaveLength(0);
+      const rows = await owner(run, "select state, detail from public.emergency_alert_deliveries where alert_id = $1 and user_id = $2", [id, WK]);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const r of rows) { expect(r.state).toBe("service_rejected"); expect(r.detail).toBe("not sent: device changed owner"); }
     });
   });
 });

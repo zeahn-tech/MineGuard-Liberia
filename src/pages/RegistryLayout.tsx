@@ -20,6 +20,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLayout";
 import { CopyrightLine } from "@/components/CopyrightLine";
 import NotificationBell from "@/components/NotificationBell";
+import { GeneralPushBridge } from "@/components/notifications/GeneralPushBridge";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { SessionGuard } from "@/components/SessionGuard";
 import { UserAvatar } from "@/components/UserAvatar";
@@ -180,6 +181,7 @@ export default function RegistryLayout() {
             <OfflineBanner variant="readonly" />
           </header>
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+            <GeneralPushBridge />
             <RouteBoundary>
               <Outlet />
             </RouteBoundary>

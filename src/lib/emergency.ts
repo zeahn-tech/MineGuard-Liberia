@@ -10,6 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { authUserId, backendError, supabase } from "./supabase";
+import { mayReuseSubscription, recordPushOwner } from "./push-lifecycle";
 
 export const EMERGENCY_API_VERSION = 1;
 
@@ -373,6 +374,8 @@ export async function registerSubscription(sub: PushSubscription): Promise<void>
     p_auth: j.keys.auth,
     p_user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
   });
+  const uid = authUserId();
+  if (uid) recordPushOwner(uid); // see push-lifecycle.ts: a different account never silently re-uses this device
 }
 export async function disablePush(): Promise<void> {
   const reg = await navigator.serviceWorker.getRegistration();
@@ -389,6 +392,7 @@ export async function refreshPushRegistration(): Promise<void> {
     if (!pushSupport().ok || Notification.permission !== "granted" || !authUserId()) return;
     const reg = await navigator.serviceWorker.getRegistration();
     const sub = await reg?.pushManager.getSubscription();
-    if (sub) await registerSubscription(sub);
+    const uid = authUserId();
+    if (sub && uid && (await mayReuseSubscription(uid))) await registerSubscription(sub);
   } catch { /* ignore */ }
 }

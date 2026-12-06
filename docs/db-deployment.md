@@ -7,7 +7,7 @@ Migrations reach production only through `.github/workflows/db-migrate.yml`. Nob
 1. **validate** — main branch only; `scripts/db/cli.mjs validate` (names, unique versions, LF endings, `begin;/commit;`, destructive-statement gate); then only the tests that touch the changed database objects (`select-tests`), plus the structural suites.
 2. **plan** — checks secrets and that the project ref is the expected one; pinned Supabase CLI **2.122.0**; `supabase migration list --linked`; `cli.mjs compare` (fails on duplicate versions, remote-only versions, out-of-order versions, or hand-applied versions below `firstManagedVersion`); `supabase db push --linked --dry-run`.
 3. **apply** — waits for approval on the `production` GitHub environment; re-checks history; captures the current access layer as an artifact; `supabase db push --linked --yes`; verifies the history shows nothing pending; runs `supabase/checks/security_posture.sql` and `admin_present.sql`.
-4. **functions** — only when `supabase/functions/**` changed and the database is at the right version. `worker-voice-push` is deployed with `--no-verify-jwt` (its source documents this); the others keep JWT verification on. All use `--use-api` (no Docker).
+4. **functions** — only when `supabase/functions/**` changed and the database is at the right version. `worker-voice-push` and `notify-push` are deployed with `--no-verify-jwt` (their sources document this; each authenticates a scheduler with its own secret); the others keep JWT verification on. All use `--use-api` (no Docker).
 
 Concurrency group `production-db-migrations` (never cancelled mid-apply) means two deployments cannot run at once. `--yes` is used once, with the reason in the workflow: CI is non-interactive and the human decision is the environment approval plus the dry-run output. `--include-all`, `--include-seed`, `migration repair` and `db reset` are not used anywhere.
 
@@ -19,7 +19,7 @@ Concurrency group `production-db-migrations` (never cancelled mid-apply) means t
 | `SUPABASE_PROJECT_REF` | GitHub secret | must equal `ewukneoblhogtreeekqc`; the workflow refuses anything else |
 | `SUPABASE_DB_URL` | GitHub secret (environment `production`) | Postgres connection string for the read-only verification scripts; must contain the project ref |
 | `BACKUP_PASSPHRASE`, backup settings | unchanged | used by the existing `backup.yml`; this pipeline does not touch them |
-| function secrets (`VAPID_*`, `WORKER_VOICE_PUSH_SECRET`, `EMERGENCY_SWEEP_SECRET`, `INVITE_ALLOWED_ORIGIN`) | **Supabase** secrets (`supabase secrets set`) | read by the Edge Functions at runtime; not GitHub secrets |
+| function secrets (`VAPID_*`, `WORKER_VOICE_PUSH_SECRET`, `NOTIFY_PUSH_SECRET`, `EMERGENCY_SWEEP_SECRET`, `INVITE_ALLOWED_ORIGIN`) | **Supabase** secrets (`supabase secrets set`) | read by the Edge Functions at runtime; not GitHub secrets |
 
 One-time GitHub setup: create environment **production** and add required reviewers; protect `main` (reviewed PRs only); add the secrets above. Nothing is printed: secrets are masked by GitHub and the scripts never echo them.
 

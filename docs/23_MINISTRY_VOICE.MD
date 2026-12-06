@@ -140,7 +140,7 @@ functions and the `mv_forget_reporter` trigger on `profiles`, and delete `worker
 6. **No two-way anonymous messaging.** One reviewer-written update; the reporter cannot reply.
 7. English only.
 
-## Hardening (migration 0052)
+## Hardening (migration 0053; originally numbered 0052, see supabase/migration-renumbering.md)
 
 The Ministry channel gained, in addition to what is above: **its own intake code** per site (company people cannot
 rotate or pause it, which fixes a gap where a company could cut off anonymous reports about itself); messaging with

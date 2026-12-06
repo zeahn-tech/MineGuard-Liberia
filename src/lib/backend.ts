@@ -2053,6 +2053,8 @@ export async function signOut() {
   markDeliberateSignOut();
   clearRecovery(); // a deliberate sign-out also abandons a pending password reset
   const leavingUserId = authUserId();
+  // Shared-device hygiene for push: revoke this device's subscription while the session is still valid.
+  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ keepBrowserSubscription: false })).catch(() => {});
   await supabase.auth.signOut();
   profileCache = null;
   // Shared-device hygiene: remove cached offline data unless unsynced work is
@@ -2083,6 +2085,8 @@ export async function signOutIdle() {
   setSignedOutNotice("idle");
   markDeliberateSignOut();
   clearRecovery();
+  // Idle timeout: revoke the server row (nobody gets pushes while signed out) but keep the browser subscription for the same person.
+  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ keepBrowserSubscription: true })).catch(() => {});
   await supabase.auth.signOut();
   profileCache = null;
 }
