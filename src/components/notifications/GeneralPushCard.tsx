@@ -66,12 +66,14 @@ export function GeneralPushCard() {
         Worker Voice notifications, which follow their own rules.
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-border/60 p-3" role="group" aria-label="This device">
-        <p className="min-w-0 flex-1 text-xs leading-relaxed" aria-live="polite">
+      {/* Phones: text on top, full-width button below. From sm up: text and button side by side. (A wrapping row with a
+          flex-1 paragraph let the text shrink to a thin column beside the button while no button fit on the line.) */}
+      <div className="mt-3 flex flex-col gap-3 rounded-md border border-border/60 p-3 sm:flex-row sm:items-center" role="group" aria-label="This device">
+        <p className="min-w-0 text-xs leading-relaxed sm:flex-1" aria-live="polite">
           <span className="font-medium">This device: </span>{DEVICE_COPY[device]}
         </p>
         {device === "off" && (
-          <Button size="sm" variant="outline" onClick={() => void allow()} disabled={enabling}>
+          <Button size="sm" variant="outline" className="h-auto min-h-9 w-full whitespace-normal py-2 text-center sm:w-auto sm:shrink-0" onClick={() => void allow()} disabled={enabling}>
             {enabling && <Loader2 className="size-4 animate-spin" />} Allow notifications on this device
           </Button>
         )}
