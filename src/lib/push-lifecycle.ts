@@ -73,3 +73,49 @@ export async function mayReuseSubscription(userId: string, deps?: PushLifecycleD
     return false;
   } catch { return false; }
 }
+
+// ---------------------------------------------------------------------------
+// After-sign-in offer: "turn on notifications for this account".
+// The browser may already allow notifications for this site (a previous account, or this one before a sign-out removed the
+// subscription) while THIS account has none. We offer a one-tap turn-on. Rules: never when the person deliberately turned push
+// off, never when the browser blocks it, never more than once a week after "Not now", and the tap — not the offer — is what
+// calls enablePush. Stored per account (opaque user id), in this browser only.
+// ---------------------------------------------------------------------------
+export const PUSH_PROMPT_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+/** stored instead of a time when the person turned push off on purpose: never offer again until they turn it on themselves */
+export const PUSH_PROMPT_OPTED_OUT = "optout";
+const snoozeKey = (userId: string) => `mg-push-prompt:${userId}`;
+type Store = PushLifecycleDeps["storage"];
+const defaultStore = (): Store => (typeof localStorage === "undefined" ? null : localStorage);
+
+export function readPushPromptSnooze(userId: string, storage: Store = defaultStore()): number | "optout" | null {
+  try {
+    const v = storage?.getItem(snoozeKey(userId));
+    if (v == null) return null;
+    if (v === PUSH_PROMPT_OPTED_OUT) return PUSH_PROMPT_OPTED_OUT;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  } catch { return null; }
+}
+export function snoozePushPrompt(userId: string, now: number, storage: Store = defaultStore()): void {
+  try { storage?.setItem(snoozeKey(userId), String(now + PUSH_PROMPT_SNOOZE_MS)); } catch { /* offer may show again: harmless */ }
+}
+export function optOutOfPushPrompt(userId: string, storage: Store = defaultStore()): void {
+  try { storage?.setItem(snoozeKey(userId), PUSH_PROMPT_OPTED_OUT); } catch { /* ignore */ }
+}
+export function clearPushPromptSnooze(userId: string, storage: Store = defaultStore()): void {
+  try { storage?.removeItem(snoozeKey(userId)); } catch { /* ignore */ }
+}
+
+/** Offer only when the browser allows notifications, this account has no subscription on this device, and the person has not said no. */
+export function shouldOfferPush(i: {
+  state: "unsupported" | "not_configured" | "insecure" | "denied" | "off" | "on" | null;
+  permission: NotificationPermission | "unsupported";
+  snooze: number | "optout" | null;
+  now: number;
+}): boolean {
+  if (i.state !== "off" || i.permission !== "granted") return false;
+  if (i.snooze === PUSH_PROMPT_OPTED_OUT) return false;
+  if (typeof i.snooze === "number" && i.snooze > i.now) return false;
+  return true;
+}
