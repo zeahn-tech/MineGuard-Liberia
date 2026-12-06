@@ -8,7 +8,7 @@ and Worker / Ministry Voice (`worker-voice-push`, docs 22 / 23) are **separate, 
 | Word | Meaning here |
 |---|---|
 | **Implemented** | the code is in the branch |
-| **Tested** | covered by an automated test that passes (`bun test`, 2076 pass / 0 fail on this branch) |
+| **Tested** | covered by an automated test that passes (`bun test`: 2084 pass, 7 skipped, 0 fail on this branch; `tsc`, `eslint` (0 errors) and `bun run build` pass) |
 | **Deployed** | running in a Supabase project or hosting environment — **nothing here is deployed** |
 | **Production-verified** | observed working on real devices against production — **nothing here is** |
 
