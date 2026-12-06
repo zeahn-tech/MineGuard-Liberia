@@ -42,7 +42,9 @@ export default function ReporterEvidenceSection({ reportId }: { reportId: string
         only and are never opened inside the app. Open them on a device you trust.
       </p>
       {files === undefined ? (
-        <p className="py-3 text-sm text-muted-foreground">Loading…</p>
+        <div role="status" className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden /> Loading files…
+        </div>
       ) : files.length === 0 ? (
         <p className="py-3 text-sm text-muted-foreground">The reporter did not send any files.</p>
       ) : (
