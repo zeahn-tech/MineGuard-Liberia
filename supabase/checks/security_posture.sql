@@ -53,7 +53,7 @@ begin
   select string_agg(p.proname, ', ' order by p.proname) into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')
      and p.proname !~ '^(armor|crypt|dearmor|decrypt|digest|encrypt|fips_mode|gen_|gin_|gtrgm|hmac|pgp_|show_|similarity|set_limit|strict_word|word_similarity|uuid_|gist_)'
-     and p.proname not in ('mg_content_guard','mg_mv_reply','mg_mv_site_info','mg_mv_status','mg_mv_submit_anonymous','mg_wv_reply','mg_wv_site_info','mg_wv_status','mg_wv_submit_anonymous','refresh_public_stats','submit_community_report','track_community_report');
+     and p.proname not in ('mg_content_guard','mg_mv_reply','mg_mv_site_info','mg_mv_status','mg_mv_submit_anonymous','mg_wv_reply','mg_wv_site_info','mg_wv_status','mg_wv_submit_anonymous','rate_report_by_code','record_page_helpful','refresh_public_stats','submit_community_report','track_community_report');
   if bad is not null then raise exception 'SECURITY POSTURE: anon can execute unexpected functions: %', bad; end if;
 
   -- 6. no audit row may reference an account that no longer exists (the foreign key from 0061 enforces it).

@@ -79,6 +79,7 @@ jobs:
           tests/phase-c-public-reports.test.ts
           tests/phase-d-public-content.test.ts
           tests/public-surface-matrix.test.ts
+          tests/service-ratings.test.ts
           tests/migration-hygiene.test.ts
           tests/db-pipeline.test.ts
           tests/migration-replay.test.ts

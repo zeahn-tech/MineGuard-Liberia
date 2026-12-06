@@ -84,6 +84,7 @@ const FAQS: Faq[] = [
 export default function PublicHelp() {
   return (
     <PublicShell
+      helpfulPage="help"
       kicker="Help"
       title="Help and frequently asked questions"
       intro="Short answers to common questions. You can read this without an account."

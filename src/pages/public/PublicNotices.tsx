@@ -12,7 +12,7 @@ export default function PublicNotices() {
   const notices = useQuery(api.publicContent.list, "announcement");
   const sorted = [...(notices ?? [])].sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0));
   return (
-    <PublicShell kicker="From the Ministry" title="Public notices" intro="Announcements approved for public release, newest first.">
+    <PublicShell helpfulPage="notices" kicker="From the Ministry" title="Public notices" intro="Announcements approved for public release, newest first.">
       {notices === undefined ? (
         <PageLoading label="notices" />
       ) : sorted.length === 0 ? (
