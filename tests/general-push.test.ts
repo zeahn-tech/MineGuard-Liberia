@@ -1,10 +1,20 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed RPC results in assertions */
 // General push notifications — database behaviour (migrations 0062-0064 + 0072). Real Postgres (PGlite).
-import { beforeAll, describe, expect, test } from "bun:test";
-import { getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 beforeAll(async () => { f = await getFixture(); });
+// The PGlite database is shared with other test files that replay migrations (and so reset grants). Re-apply the push
+// migrations (all idempotent) so these tests always run against the intended definitions and privileges.
+beforeEach(async () => {
+  const db = await getDb();
+  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes"]) {
+    await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", `${m}.sql`), "utf8"));
+  }
+});
 
 const EP = (n: number) => `https://fcm.googleapis.com/fcm/send/test-${n}`;
 const claimsOf = (uid: string) => `select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`;

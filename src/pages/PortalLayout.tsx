@@ -451,8 +451,8 @@ export default function PortalLayout() {
                 hint: "Reports are saved on this device first and sent when your connection allows.",
               }}
             >
+              <GeneralPushBridge />
               <RouteBoundary>
-                <GeneralPushBridge />
                 <Outlet />
               </RouteBoundary>
             </LightPathProvider>

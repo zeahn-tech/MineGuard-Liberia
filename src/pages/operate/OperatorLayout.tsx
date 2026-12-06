@@ -406,8 +406,8 @@ export default function OperatorLayout() {
                 }}
               >
                 <div className="px-4 pt-4 empty:hidden md:px-6"><CompanyLicenceNotice variant="banner" /></div>
+                <GeneralPushBridge />
                 <RouteBoundary>
-                  <GeneralPushBridge />
                   <Outlet />
                 </RouteBoundary>
               </LightPathProvider>
