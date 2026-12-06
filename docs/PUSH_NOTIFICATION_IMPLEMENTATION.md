@@ -112,7 +112,7 @@ sensitive personal or organisational information. A test asserts no such categor
 1. **Read before writing.** `supabase migration list` against the target project and `select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%'`. Record which of 0062, 0063, 0064 are applied. Never `db push` blindly (project memory: 0047–0054 were previously unrecorded remotely).
 2. Rehearse on staging through the repo's migration pipeline (`scripts/db/cli.mjs`, `docs/db-deployment.md`): apply any of 0062–0064 that are missing, then 0072, 0073 and 0074 in order. Re-run `bun test tests/general-push.test.ts`.
 3. Set `NOTIFY_PUSH_SECRET` (and confirm the three `VAPID_*` secrets exist). Do not print them.
-4. `supabase functions deploy notify-push --no-verify-jwt --use-api`.
+4. Deploy `notify-push`. The `functions` step of `db-migrate.yml` now does this automatically (after the migrations apply, with `--no-verify-jwt`); set `NOTIFY_PUSH_SECRET` **before** the merge so it is usable at once (without it the function answers 401 and sends nothing). Manual alternative: `supabase functions deploy notify-push --no-verify-jwt --use-api`.
 5. Call it once manually with the header; expect `{"ok":true,"claimed":0,...}`; a call without the header must return 401.
 6. Create the cron job from the template only after step 1's listing shows no job with that name.
 7. Merge the branch (**`main` auto-deploys the web app**; the service worker ships with it). Order matters little: before the DB is ready the card shows a plain "could not save" message and nothing is queued.

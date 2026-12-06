@@ -197,3 +197,5 @@ jobs:
           done
           # called only by a scheduler holding a shared secret; documented in its source as --no-verify-jwt
           supabase functions deploy worker-voice-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+          # general push delivery: same pattern (scheduler + its own NOTIFY_PUSH_SECRET, no user JWT). Until that secret is set it answers 401 and sends nothing.
+          supabase functions deploy notify-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt

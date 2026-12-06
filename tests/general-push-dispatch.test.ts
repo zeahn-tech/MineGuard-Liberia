@@ -130,6 +130,11 @@ describe("the function is not a user-facing door", () => {
     expect(cron).toContain("NOTIFY_PUSH_SECRET");
     expect(cron).toContain("cron.job where jobname");
   });
+  test("the production pipeline deploys notify-push without JWT verification (it authenticates its scheduler with its own secret)", () => {
+    const wf = readFileSync(join(ROOT, ".github/workflows/db-migrate.yml"), "utf8");
+    expect(wf).toMatch(/supabase functions deploy notify-push [^\n]*--use-api --no-verify-jwt/);
+    expect(wf).toMatch(/for fn in account-delete ai-assist company-admin-invite emergency-dispatch;/); // others keep JWT verification
+  });
   test("the existing emergency and voice functions are untouched by this change", () => {
     for (const f of ["emergency-dispatch", "worker-voice-push"]) expect(readFileSync(join(ROOT, `supabase/functions/${f}/index.ts`), "utf8")).not.toContain("notify-push");
   });
