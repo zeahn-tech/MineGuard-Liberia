@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import EvidenceSection from "@/components/EvidenceSection";
+import ReporterEvidenceSection from "@/components/ReporterEvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
 import { EmptyState } from "@/components/EmptyState";
@@ -146,6 +147,11 @@ export default function Community() {
                     <ShieldAlert className="size-3.5" /> Reviewer role required to triage.
                   </p>
                 )}
+
+                {/* 0076: files the REPORTER sent (unverified, download-only). Kept apart from staff evidence below. */}
+                <div className="mt-3 border-t border-border pt-3">
+                  <ReporterEvidenceSection reportId={r._id} />
+                </div>
 
                 {/* EVD-1: staff attach supporting files directly to the
                     community report (site-less parent — the 0013 policies

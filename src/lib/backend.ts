@@ -92,6 +92,7 @@ import {
   type EnvironmentalObservation,
   type Evidence,
   type EvidenceKind,
+  type ReporterFile,
   type Finding,
   type Incident,
   type Inspection,
@@ -6112,6 +6113,54 @@ export const api = {
           totalBytes: rows.reduce((a, e) => a + Number(e.size_bytes ?? 0), 0),
         };
       }, ["evidence"]),
+  },
+
+  // ------------------------------------------------- reporter evidence (0076)
+  // Files the PERSON WHO MADE a community report sent with it. Unverified claims, kept apart from staff verification
+  // evidence (api.evidence, parentType "community_report"). Staff only: RLS + a storage policy + the open RPC all re-check.
+  reporterEvidence: {
+    listForReport: (args: { reportId: string; refresh?: number }) =>
+      live<ReporterFile[]>(async () => {
+        const user = await requireAuthed();
+        if (!user.role || !isStaffRole(user.role)) return [];
+        const { data, error } = await supabase
+          .from("report_attachments")
+          .select("id, kind, file_label, mime_type, size_bytes, metadata_stripped, scan_status, created_at")
+          .eq("report_id", args.reportId)
+          .order("created_at", { ascending: true });
+        // Until migration 0076 is applied to this project the table does not exist: show "no files" instead of an
+        // error, so the triage screen behaves exactly as before.
+        if (error && ["42P01", "PGRST205"].includes(String((error as { code?: string }).code))) return [];
+        if (error) throw backendError(error);
+        return (data ?? []).map((r: AnyRow) => ({
+          _id: String(r.id),
+          kind: r.kind as ReporterFile["kind"],
+          label: String(r.file_label),
+          mimeType: String(r.mime_type),
+          sizeBytes: Number(r.size_bytes),
+          metadataRemoved: r.metadata_stripped === true,
+          scanStatus: r.scan_status as ReporterFile["scanStatus"],
+          createdAt: Date.parse(String(r.created_at)),
+        }));
+      }, ["report_attachments"]),
+
+    /** Short-lived link (30-300 s, 120 s asked for). The open is logged server-side. The link downloads the file; the
+     *  app never renders a reporter file inline, because it has not been scanned. */
+    getUrl: async (attachmentId: string, fileLabel: string): Promise<string | null> => {
+      await requireAuthed(true);
+      const TTL_SECONDS = 120;
+      const { data: path, error } = await supabase.rpc("mg_report_attachment_url", {
+        p_attachment_id: attachmentId,
+        p_ttl_seconds: TTL_SECONDS,
+      });
+      if (error) throw new Error(`ACCESS CHECK: ${describeError(backendError(error))}`);
+      if (!path) throw new Error("NOT_FOUND");
+      const { data: signed, error: sErr } = await supabase.storage
+        .from("report-uploads")
+        .createSignedUrl(path as string, TTL_SECONDS, { download: fileLabel });
+      if (sErr || !signed) throw new Error(`STORAGE: ${describeError(sErr ?? "no link returned")}`);
+      return signed.signedUrl;
+    },
   },
 
   // ------------------------------------------------------------------ seed
