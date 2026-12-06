@@ -103,5 +103,5 @@ Pinned-count tests updated for the new migration: `tests/migration-apply.test.ts
 
 Company, membership, role, status and corrective-action notifications use their own outbox, preferences and Edge Function (`notify-push`); they share only the
 VAPID keys, the device's push subscription and `public/sw.js` with this document's alerts. General preferences never affect emergency delivery. Emergency payloads, the
-emergency claim/record functions and `emergency-dispatch` are unchanged by that work. One open observation about the emergency claim on shared devices is recorded as
-finding F3 in `docs/PUSH_NOTIFICATION_IMPLEMENTATION.md`. See that document for architecture, security controls, deployment and rollback.
+emergency record function and `emergency-dispatch` are unchanged by that work. The one change to this pipeline is migration 0073: the claim now delivers only to the recipient's own device (a shared-device
+fix, finding F3 in `docs/PUSH_NOTIFICATION_IMPLEMENTATION.md`). See that document for architecture, security controls, deployment and rollback.

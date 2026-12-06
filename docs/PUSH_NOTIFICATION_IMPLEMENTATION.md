@@ -16,6 +16,8 @@ and Worker / Ministry Voice (`worker-voice-push`, docs 22 / 23) are **separate, 
 |---|---|---|---|---|
 | Preferences, outbox, enqueue, claim/record, lifecycle triggers (0062–0064, reconstructed from staging) | yes (on `main`) | yes (PGlite) | **unknown — not checked against production** | no |
 | Owner-change delivery guard (0072) | yes | yes (PGlite) | no | no |
+| Audience re-check at delivery: company admin / pending request / pending invitation / active membership (0074) | yes | yes (PGlite) | no | no |
+| Emergency claim delivers only to the recipient's own device (0073, finding F3) | yes | yes (PGlite, regression in `emergency-alerts`) | no | no |
 | `notify-push` Edge Function + dispatcher | yes | dispatcher logic only (fake sender); the Deno/web-push wiring is **not** executed by any test | no | no |
 | Service worker general branch + click guard | yes | yes (sandboxed `vm`, fake registration) | no | no |
 | Preferences card, layout bridge, sign-out cleanup | yes | logic + static wiring; **no rendered-UI or real-browser test** | no | no |
@@ -42,6 +44,8 @@ status classification (404/410 expire, 429/5xx/network retry, other 4xx reject),
 | `0063_general_push_notifications` | `push_preferences`, `general_push_outbox`, `general_push_deliveries`; all functions below; trigger on `notifications` |
 | `0064_push_endpoint_policy` | https + allow-listed push services only |
 | `0072_general_push_gap_fixes` (new) | see §6 finding F1. Rollback: `supabase/maintenance/rollback_0072_general_push_gap_fixes.sql` |
+| `0073_emergency_claim_owner` (new) | see §6 finding F3: the **only** change to the emergency pipeline (one function, two marked additions). Rollback: `rollback_0073_emergency_claim_owner.sql` |
+| `0074_general_push_audience` (new) | `mg_push_audience_ok` + claim skips `audience changed`. Rollback: `rollback_0074_general_push_audience.sql` (restore the 0072 claim **first**, then drop the helper) |
 
 0062–0064 are **reconstructed** from staging (their headers say so): their hashes differ from whatever was applied. Treat production state as unverified (§8).
 
@@ -53,6 +57,7 @@ status classification (404/410 expire, 429/5xx/network retry, other 4xx reject),
 | `mg_push_claim(int)`, `mg_push_record(...)` | `service_role` | delivery under a lease; only the current lease holder can record |
 | `mg_push_prune(int)`, `mg_push_queue_stats()` | `service_role` | retention (≥ 7 days, default 30) and monitoring |
 | `mg_push_subscription_owner_changed()` (0072) | trigger | fails queued deliveries when a device changes owner |
+| `mg_push_audience_ok(user, notification)` (0074) | internal | company admin still admin of that company; request/invitation still pending; membership still active and the recipient's; malformed keys fail closed |
 
 Tables have RLS on and **no** client grants; they are reachable only through these functions.
 
@@ -67,7 +72,7 @@ sensitive personal or organisational information. A test asserts no such categor
 * **Preferences**: Profile page (shared by company, registry, portal and account layouts) → "Push notifications". Per-category switches, default off, separate from the bell and from emergency / Voice policy.
 * **Permission**: requested only when the person presses "Allow notifications on this device" (`enablePush`). Layouts mount a headless bridge that only *refreshes* an existing subscription.
 * **One subscription per device** is shared with emergency alerts. The general card deliberately has no "turn off" button (it would also silence emergency alerts); it says where to do that.
-* **Payload**: `{"v":1,"t":"gn","c":"<category>"}` — no text, ids, names or URLs. Wording and route are fixed in `public/sw.js`; unknown category/version shows generic wording; a tap can only open the app (scope guard).
+* **Payload**: `{"v":1,"t":"gn","c":"<category>"}` — no text, ids, names or URLs. Wording (one identical sentence for every category, so a lock screen never reveals the kind of event) and route are fixed in `public/sw.js`; unknown category/version shows generic wording; a tap can only open the app (scope guard).
 * **Sign-out** (`src/lib/push-lifecycle.ts`): deliberate sign-out revokes the server row (3 s bound) and removes the browser subscription; idle sign-out revokes the row but keeps the browser subscription. A browser remembers which account registered a subscription; a *different* account drops it and must opt in itself. Subscriptions created before this change have no marker and are adopted by the signed-in account (so current users keep emergency alerts).
 
 ## 5. Security controls and evidence
@@ -77,7 +82,7 @@ sensitive personal or organisational information. A test asserts no such categor
 | No confidential content in payloads / lock screen | `general-push-dispatch` (payload is exactly `{v,t,c}`), `sw-general-push` (payload text/URL never displayed) |
 | Fixed, validated routes; payload URL cannot steer navigation; out-of-scope click targets fall back to app root | `sw-general-push` |
 | Auth before details | route `./#/portal` sits behind `RequireAuth`; the SW shows no detail |
-| Eligibility re-checked at delivery (account, preference, notification still pending, live subscription) | `general-push` DB suite |
+| Eligibility re-checked at delivery (account, preference, notification still pending, audience, live subscription) | `general-push` DB suite |
 | Restricted / deleted accounts: revoked, scrubbed, cannot register, never queued | `general-push` DB suite |
 | Stale subscriptions: 404/410 expire; 6 h expiry; 5 attempts; leases | `general-push` + `general-push-dispatch` |
 | Shared device: owner-change guard (0072), sign-out revocation, account-switch refusal | `general-push` (0072 test), `push-lifecycle` |
@@ -90,8 +95,8 @@ sensitive personal or organisational information. A test asserts no such categor
 
 * **F1 (fixed, 0072)** `mg_push_claim` sent a queued message to whoever *currently* owned the subscription row, and `mg_register_push_subscription` moves an endpoint to the signed-in user. On a shared device a message queued for A could reach B.
 * **F2 (fixed, client)** sign-out did not revoke the device's subscription, and `refreshPushRegistration` silently re-registered it for whoever signed in next.
-* **F3 (NOT changed — needs separate authorization)** the *emergency* claim `mg_emergency_claim_push` (0040) joins `push_subscriptions` by id without checking the subscription still belongs to the delivery's recipient: the same shared-device window as F1, for emergency alerts (whose payload includes the alert title). Fixing it modifies the emergency pipeline, which this task forbids. F2's sign-out revocation narrows the window (revoked rows are excluded by that query) but does not close it for an account switch without sign-out. Recommended: a one-condition fix in a separate, approved change.
-* **F4 (documented, not fixed)** `Worker Voice` claim (0053) was not reviewed for F1 for the same reason.
+* **F3 (fixed, 0073 — authorized separately)** the *emergency* claim `mg_emergency_claim_push` (0040) joined `push_subscriptions` by id without checking the subscription still belonged to the delivery's recipient: the same shared-device window as F1, for emergency alerts (whose payload includes the alert title). 0073 closes such rows as `service_rejected` ("not sent: device changed owner") and never returns them; signature, payload, privileges, leases and retry limits are unchanged. Regression test in `tests/emergency-alerts.test.ts`.
+* **F4 (reviewed, no gap)** the Worker Voice claim (0053) resolves subscriptions at claim time by the recipient's own `user_id`; nothing to fix.
 
 ## 7. Required configuration (names only — never record values here)
 
@@ -105,7 +110,7 @@ sensitive personal or organisational information. A test asserts no such categor
 ## 8. Deployment instructions (none performed; each step needs authorization)
 
 1. **Read before writing.** `supabase migration list` against the target project and `select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%'`. Record which of 0062, 0063, 0064 are applied. Never `db push` blindly (project memory: 0047–0054 were previously unrecorded remotely).
-2. Rehearse on staging through the repo's migration pipeline (`scripts/db/cli.mjs`, `docs/db-deployment.md`): apply any of 0062–0064 that are missing, then 0072. Re-run `bun test tests/general-push.test.ts`.
+2. Rehearse on staging through the repo's migration pipeline (`scripts/db/cli.mjs`, `docs/db-deployment.md`): apply any of 0062–0064 that are missing, then 0072, 0073 and 0074 in order. Re-run `bun test tests/general-push.test.ts`.
 3. Set `NOTIFY_PUSH_SECRET` (and confirm the three `VAPID_*` secrets exist). Do not print them.
 4. `supabase functions deploy notify-push --no-verify-jwt --use-api`.
 5. Call it once manually with the header; expect `{"ok":true,"claimed":0,...}`; a call without the header must return 401.
@@ -118,18 +123,18 @@ sensitive personal or organisational information. A test asserts no such categor
 
 * Fastest stop: `select cron.unschedule('mineguard-notify-push-sweep');` — queued rows expire after 6 hours and are never pushed late.
 * Remove delivery: delete the function (`supabase functions delete notify-push`).
-* Database: run `supabase/maintenance/rollback_0072_general_push_gap_fixes.sql` (re-opens F1). Do **not** drop 0063 tables; the data is small and harmless.
+* Database: run the rollback files in reverse order — `rollback_0074_…` (restore the 0072 claim first), `rollback_0073_…` (re-opens F3), `rollback_0072_…` (re-opens F1). Do **not** drop 0063 tables; the data is small and harmless.
 * App: revert the merge commit; the previous `sw.js` ignores general payloads except as an "emergency-style" notification, so also unschedule the cron first.
 * Kill switch for individuals: `update public.push_preferences set enabled = false where ...` (owner only).
 
 ## 10. Known limitations
 
-* Delivery-time audience check covers account status, preference, notification pending and live subscription; it does **not** re-check company membership (the `notifications` row has no organisation column).
-* Lock-screen text is generic but still reveals the *kind* of event ("Your role has changed"). Make the wording even more generic if that is judged sensitive.
-* Every tap opens the sign-in-gated `/portal` entry, then the role's home; there are no per-category deep links.
-* Push is best-effort (no signal, battery saver, blocked notifications, iOS only for installed web apps).
+* Audience re-check (0074) covers the kinds whose notification keys name an entity. Decisions about the recipient themself, membership removal and corrective actions are not re-checked beyond account, preference and "still pending" (corrective-action rows are resolved by the notification sync when they stop applying).
+* Every tap opens the sign-in-gated `/portal` entry, then the role's home; there are no per-category deep links. This is deliberate: a deep link would need the role's area to be known before sign-in, and the payload may not carry it.
+* Push is best-effort (no signal, battery saver, blocked notifications, iOS only for installed web apps); the bell is the full record.
+* Between a claim and the push-service call there is an inherent few-second window; ownership is checked at claim time.
 * The Worker Voice sweep secret / scheduler could not be verified from here (no production access); verify through an authorized environment.
-* Not tested: real push delivery, real browsers, mobile layout (the card uses the existing `paper` / flex-wrap styling and is **unverified** on small screens).
+* Not tested: real push delivery, real browsers, mobile layout (the card uses the existing `paper` / flex-wrap styling and is **unverified** on small screens); the Deno / `web-push` wiring of `notify-push` is not executed by any test.
 
 ## 11. Testing
 
