@@ -54,7 +54,7 @@ import {
   RefreshCw,
   Upload,
 } from "lucide-react";
-import type { Evidence } from "@/lib/types";
+import { isStaffRole, type Evidence } from "@/lib/types";
 import {
   enqueuePendingEvidence,
   readPendingEvidenceForParent,
@@ -106,11 +106,17 @@ export default function EvidenceSection({
   parentType,
   parentId,
   siteId,
+  title = "Evidence",
+  hint,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
   /** Omitted for site-less community_report attachments (migration 0013). */
   siteId?: string;
+  /** Section heading. Defaults to "Evidence" so every existing screen is unchanged. */
+  title?: string;
+  /** Optional one-line note under the heading (e.g. whose files these are). */
+  hint?: string;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -132,7 +138,10 @@ export default function EvidenceSection({
   const fileRef = useRef<HTMLInputElement>(null);
   // Upload is available to any assigned account (staff or operator on their
   // own site); the backend + rules re-derive scope. Guests never have a role.
-  const canUpload = !!user?.role;
+  // Site-less community_report attachments are staff-only on the server
+  // (data layer + RLS 0013), so the button is only offered to staff there.
+  const canUpload =
+    !!user?.role && (parentType !== "community_report" || isStaffRole(user.role));
 
   const refreshPending = useCallback(
     () => readPendingEvidenceForParent(parentType, parentId).then(setPending),
@@ -339,7 +348,7 @@ export default function EvidenceSection({
     <section className="min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-2">
         <h2 className="display flex items-center gap-2 text-lg">
-          <Paperclip className="size-4" /> Evidence
+          <Paperclip className="size-4" /> {title}
         </h2>
         {canUpload && (
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
@@ -347,6 +356,8 @@ export default function EvidenceSection({
           </Button>
         )}
       </div>
+
+      {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
 
       {pending.length > 0 && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">

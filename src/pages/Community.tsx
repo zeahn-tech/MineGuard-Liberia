@@ -154,6 +154,8 @@ export default function Community() {
                   <EvidenceSection
                     parentType="community_report"
                     parentId={r._id}
+                    title="Staff verification evidence"
+                    hint="Files added by ministry staff while verifying this report — not sent by the reporter."
                   />
                 </div>
               </li>
