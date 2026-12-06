@@ -13,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { toastError, toastProblem } from "@/lib/feedback";
+import { RatingPrompt } from "@/components/RatingPrompt";
+import { findMyRating, isFeedbackRatable } from "@/lib/ratings";
 
 const STATUS_LABEL: Record<string, string> = {
   new: "Received",
@@ -26,6 +28,8 @@ const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "
 export default function MyFeedback() {
   const items = useQuery(api.account.myFeedback);
   const send = useMutation(api.account.sendFeedback);
+  const myRatings = useQuery(api.account.myRatings);
+  const rate = useMutation(api.account.submitRating);
   const [kind, setKind] = useState<"feedback" | "inquiry">("feedback");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -132,6 +136,15 @@ export default function MyFeedback() {
                     <p className="kicker">Answer{m.respondedAt ? ` · ${fmt(m.respondedAt)}` : ""}</p>
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm">{m.response}</p>
                   </div>
+                )}
+                {isFeedbackRatable(m.status, m.response) && myRatings !== undefined && (
+                  <RatingPrompt
+                    key={`${m.id}-${findMyRating(myRatings, "feedback_response", m.id)?.updatedAt ?? "new"}`}
+                    title="How helpful was this answer?"
+                    hint="Optional. This rates the Ministry's reply."
+                    existing={findMyRating(myRatings, "feedback_response", m.id)}
+                    onSubmit={(score, comment) => rate({ kind: "feedback_response", targetId: m.id, score, comment })}
+                  />
                 )}
               </article>
             ))

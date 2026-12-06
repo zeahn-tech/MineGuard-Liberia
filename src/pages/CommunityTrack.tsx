@@ -11,6 +11,8 @@ import { NoResults } from "@/components/NoResults";
 import { PageLoading } from "@/components/PageLoading";
 import { normalizeTrackingCode, suggestTrackingCode, trackingCodeProblem } from "@/lib/tracking-code";
 import { focusField } from "@/lib/validation";
+import { RatingPrompt } from "@/components/RatingPrompt";
+import { isReportRatable } from "@/lib/ratings";
 
 const STATUS_COPY: Record<string, string> = {
   submitted: "Received — awaiting triage by authorized personnel.",
@@ -127,6 +129,18 @@ export default function CommunityTrack() {
                 <p className="mt-3 text-xs text-muted-foreground">
                   Submitted {new Date(Number(report.createdAt)).toLocaleDateString()}
                 </p>
+                {isReportRatable(report.status) && (
+                  <div className="mt-4">
+                    <RatingPrompt
+                      key={report.trackingCode}
+                      title="How was this report handled?"
+                      hint="Optional, no account needed. This rates the service, not the outcome or any company. If this report is linked to your account, sign in and rate it from My reports."
+                      onSubmit={(score, comment) =>
+                        api.records.rateReportByCode({ trackingCode: report.trackingCode, score, comment })
+                      }
+                    />
+                  </div>
+                )}
               </div>
             )}
           </div>

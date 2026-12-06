@@ -135,3 +135,7 @@ product; the paper metaphor keeps the interface calm, credible, and printable.
 authenticated runner.
 **Rationale:** Demo data is clearly synthetic and can never overwrite real
 records; every seeded row still has a truthful author.
+
+## ADR-12 — Ratings measure service quality, never company conduct
+**Decision:** The platform collects optional 1–5 ratings of the Ministry's answers, of how a person's own report was handled, and of the platform itself, plus anonymous "Was this page helpful?" counters (doc 29, migration 0075). It does **not** collect public ratings of companies or sites, and no company "compliance rating" exists until the Ministry approves a method (doc 29, section 5).
+**Rationale:** A public star rating of a company would turn a report-and-review system into a popularity contest open to brigading and defamation, and would contradict ADR-06 and the rule that scores never determine guilt. Service-quality ratings give the Ministry honest feedback about its own channels without touching oversight outcomes. Groups under five ratings are never described, so no individual is identifiable.
