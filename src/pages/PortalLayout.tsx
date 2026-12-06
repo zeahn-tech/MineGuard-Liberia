@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ShareAppButton } from "@/components/ShareAppDialog";
 import { sectionJump } from "@/lib/utils";
 import NotificationBell from "@/components/NotificationBell";
+import { GeneralPushBridge } from "@/components/notifications/GeneralPushBridge";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { LightPathProvider } from "@/components/PageLoading";
 import { RouteBoundary } from "@/components/RouteBoundary";
@@ -451,6 +452,7 @@ export default function PortalLayout() {
               }}
             >
               <RouteBoundary>
+                <GeneralPushBridge />
                 <Outlet />
               </RouteBoundary>
             </LightPathProvider>

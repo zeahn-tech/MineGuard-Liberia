@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/FormField";
 import { errorSentence } from "@/lib/error-messages";
 import { orgRoleLabel } from "@/lib/org-roles";
+import { GeneralPushCard } from "@/components/notifications/GeneralPushCard";
 
 const ROLE_LABEL: Record<string, string> = {
   admin: "Administrator",
@@ -233,7 +234,9 @@ export default function ProfileSettings() {
 
       <Card className="border-destructive/40">
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldAlert className="size-4 text-destructive" /> Delete my account</CardTitle></CardHeader>
-        <CardContent className="space-y-3 text-sm">
+        <GeneralPushCard />
+
+      <CardContent className="space-y-3 text-sm">
           <p>
             This signs you out for good and removes your personal details, photo and notifications. It cannot be undone.
           </p>

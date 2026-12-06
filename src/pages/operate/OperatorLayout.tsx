@@ -34,6 +34,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import NotificationBell from "@/components/NotificationBell";
+import { GeneralPushBridge } from "@/components/notifications/GeneralPushBridge";
 import CompanyLicenceNotice from "@/components/CompanyLicenceNotice";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { LightPathProvider } from "@/components/PageLoading";
@@ -406,6 +407,7 @@ export default function OperatorLayout() {
               >
                 <div className="px-4 pt-4 empty:hidden md:px-6"><CompanyLicenceNotice variant="banner" /></div>
                 <RouteBoundary>
+                  <GeneralPushBridge />
                   <Outlet />
                 </RouteBoundary>
               </LightPathProvider>

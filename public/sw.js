@@ -309,7 +309,51 @@ function voicePushKind(event) {
   }
 }
 
+/* GENERAL PUSH (versioned, content-free). The payload is {"v":1,"t":"gn","c":"<category>"}; the category must be one of
+ * the nine approved ones below or the message is shown with the generic wording. The wording and the route are FIXED here:
+ * nothing in the payload (no text, no URL, no id) ever reaches the notification or controls where a tap goes. The route is
+ * the sign-in-gated /portal entry, which sends each signed-in person to their own area (company, registry or ministry), so
+ * a tap never shows protected details without authentication. Emergency and Voice handling below is unchanged. */
+const GENERAL_ROUTE = "./#/portal";
+const GENERAL_PUSH = {
+  company_invitation: { body: "You have a company invitation. Sign in to view it.", tag: "mg-gn-company-invitation" },
+  company_join_request: { body: "A request to join your company needs attention. Sign in to view it.", tag: "mg-gn-company-join-request" },
+  join_decision: { body: "There is a decision on your join request. Sign in to view it.", tag: "mg-gn-join-decision" },
+  membership_decision: { body: "Your company membership has changed. Sign in to view it.", tag: "mg-gn-membership-decision" },
+  role_change: { body: "Your role has changed. Sign in to view it.", tag: "mg-gn-role-change" },
+  company_status: { body: "A company status has changed. Sign in to view it.", tag: "mg-gn-company-status" },
+  site_status: { body: "A site status has changed. Sign in to view it.", tag: "mg-gn-site-status" },
+  ca_deadline: { body: "A corrective action deadline needs attention. Sign in to view it.", tag: "mg-gn-ca-deadline" },
+  ca_decision: { body: "A corrective action has a decision. Sign in to view it.", tag: "mg-gn-ca-decision" },
+  generic: { body: "You have a new notification. Sign in to view it.", tag: "mg-gn-generic" },
+};
+function generalPushKey(event) {
+  try {
+    const d = event.data ? event.data.json() : null;
+    if (!d || d.t !== "gn") return null;
+    // an unknown version or category is still shown (browsers require a visible notification) but only with generic wording
+    return d.v === 1 && typeof d.c === "string" && d.c !== "generic" && Object.prototype.hasOwnProperty.call(GENERAL_PUSH, d.c) ? d.c : "generic";
+  } catch (e) {
+    return null;
+  }
+}
+
 self.addEventListener("push", (event) => {
+  const gk = generalPushKey(event);
+  if (gk) {
+    const g = GENERAL_PUSH[gk];
+    event.waitUntil(
+      self.registration.showNotification("MineGuard", {
+        body: g.body,
+        tag: g.tag,
+        renotify: true,
+        icon: "./icons/pwa-192.v2.png",
+        badge: "./icons/pwa-192.v2.png",
+        data: { url: GENERAL_ROUTE },
+      }),
+    );
+    return;
+  }
   const vk = voicePushKind(event);
   if (vk) {
     const v = VOICE_PUSH[vk];
@@ -349,7 +393,9 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const raw = (event.notification.data && event.notification.data.url) || "./";
-  const target = new URL(raw, self.registration.scope).href;
+  let target = new URL(raw, self.registration.scope).href;
+  // a tap may only ever open this app: anything outside the worker's own scope falls back to the app root
+  if (!target.startsWith(self.registration.scope)) target = new URL("./", self.registration.scope).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
       for (const w of wins) {
