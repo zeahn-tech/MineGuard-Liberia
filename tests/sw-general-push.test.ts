@@ -53,12 +53,13 @@ describe("general push", () => {
     const tags = new Set<string>();
     for (const s of w.shown) {
       expect(s.title).toBe("MineGuard");
-      expect(s.opts.body).toMatch(/Sign in to view it\.$/);
+      expect(s.opts.body).toBe("You have a new MineGuard notification. Sign in to view it.");
       expect(JSON.stringify(s)).not.toMatch(/SECRET|John|evil|\bX\b/);
       expect(s.opts.data).toEqual({ url: "./#/portal" });
       tags.add(s.opts.tag);
     }
     expect(tags.size).toBe(9);
+    expect(new Set(w.shown.map((x) => x.opts.body)).size).toBe(1); // the lock screen never reveals the kind of event
   });
   test("an unknown category, a wrong version or a malformed payload is shown only with the generic wording", async () => {
     const w = load();

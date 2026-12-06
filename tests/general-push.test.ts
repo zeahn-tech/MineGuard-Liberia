@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- loosely typed RPC results in assertions */
-// General push notifications — database behaviour (migrations 0062-0064 + 0072). Real Postgres (PGlite).
+// General push notifications — database behaviour (migrations 0062-0064 + 0072 + 0074). Real Postgres (PGlite).
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ beforeAll(async () => { f = await getFixture(); });
 // migrations (all idempotent) so these tests always run against the intended definitions and privileges.
 beforeEach(async () => {
   const db = await getDb();
-  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes"]) {
+  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience"]) {
     await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", `${m}.sql`), "utf8"));
   }
 });
@@ -25,13 +25,27 @@ async function asOwner(run: Runner) { await run("reset role"); await run("select
 async function fails(p: Promise<unknown>): Promise<string> { try { await p; } catch (e) { return String((e as Error).message); } return ""; }
 
 let seq = 0;
+async function firstOrg(run: Runner): Promise<string> {
+  await asOwner(run);
+  return (await run("select id from public.organizations order by id limit 1"))[0].id as string;
+}
+async function invitation(run: Runner): Promise<string> {
+  const org = await firstOrg(run);
+  seq++;
+  return (await run(
+    "insert into public.organization_invitations (organization_id, email, org_role, expires_at) values ($1, $2, 'worker', now() + interval '7 days') returning id",
+    [org, `invitee${seq}@example.test`],
+  ))[0].id as string;
+}
 async function notify(run: Runner, user: string, kind = "org_invitation", key?: string) {
   seq++;
   await asOwner(run);
+  // a real invitation by default: delivery re-checks that it is still pending (0074)
+  const k = key ?? (kind === "org_invitation" ? `inv:${await invitation(run)}` : `inv:${seq}`);
   const rows = await run(
     `insert into public.notifications (user_id, source_key, kind, severity, title, body, link_to, event_at)
      values ($1, $2, $3, 'info', 'Test', '', '/operate', now()) returning id`,
-    [user, key ?? `inv:${seq}`, kind],
+    [user, k, kind],
   );
   return rows[0].id as string;
 }
@@ -294,6 +308,102 @@ describe("delivery: claim, record, eligibility, expiry (0063) and shared-device 
       expect(c.length).toBe(5);
       await asOwner(run);
       expect((await run("select count(*)::int as c from public.general_push_outbox where rate_limited_at is not null"))[0].c).toBe(2);
+    });
+  });
+});
+
+describe("0074: audience re-checked at delivery", () => {
+  const UUIDISH = "00000000-0000-4000-8000-0000000000aa";
+  async function adminOf(run: Runner) {
+    await asOwner(run);
+    const org = await firstOrg(run);
+    // one live membership per person: clear both test users, then make opA this company's active admin
+    await run("update public.organization_members set status = 'revoked' where user_id in ($1, $2) and status in ('pending','active')", [f.opA, f.opB]);
+    const r = await run("insert into public.organization_members (organization_id, user_id, org_role, status) values ($1, $2, 'company_admin', 'active') returning id, organization_id, user_id", [org, f.opA]);
+    return r[0] as { id: string; organization_id: string; user_id: string };
+  }
+  async function ok(run: Runner, user: string, nid: string) {
+    await asOwner(run);
+    return (await run("select public.mg_push_audience_ok($1, $2) as ok", [user, nid]))[0].ok as boolean;
+  }
+  test("company status: only a current active company admin of that company", async () => {
+    await withRole("postgres", null, async (run) => {
+      const a = await adminOf(run);
+      const mine = await notify(run, a.user_id, "org_status", `orgst:${a.organization_id}:suspended:1`);
+      expect(await ok(run, a.user_id, mine)).toBe(true);
+      const other = await notify(run, f.opB, "org_status", `orgst:${a.organization_id}:suspended:2`);
+      expect(await ok(run, f.opB, other)).toBe(false); // not an admin of that company
+      await asOwner(run);
+      await run("update public.organization_members set status = 'revoked' where id = $1", [a.id]);
+      expect(await ok(run, a.user_id, mine)).toBe(false); // demoted/removed since it was queued
+    });
+  });
+  test("join request: still pending and recipient still its company's admin", async () => {
+    await withRole("postgres", null, async (run) => {
+      const a = await adminOf(run);
+      await asOwner(run);
+      const req = (await run("insert into public.organization_members (organization_id, user_id, org_role, status) values ($1, $2, 'worker', 'pending') returning id", [a.organization_id, f.opB]))[0].id as string;
+      // the real trigger already wrote the admin's notification for this request
+      const n = (await run("select id from public.notifications where user_id = $1 and source_key = $2", [a.user_id, `req:${req}`]))[0].id as string;
+      expect(await ok(run, a.user_id, n)).toBe(true);
+      await asOwner(run);
+      await run("update public.organization_members set status = 'revoked' where id = $1", [req]);
+      expect(await ok(run, a.user_id, n)).toBe(false); // already decided
+    });
+  });
+  test("invitation: only while pending and unexpired", async () => {
+    await withRole("postgres", null, async (run) => {
+      const inv = await invitation(run);
+      const n = await notify(run, f.opA, "org_invitation", `inv:${inv}`);
+      expect(await ok(run, f.opA, n)).toBe(true);
+      await asOwner(run);
+      await run("update public.organization_invitations set status = 'revoked' where id = $1", [inv]);
+      expect(await ok(run, f.opA, n)).toBe(false);
+    });
+  });
+  test("role change: the membership must still be the recipient's and active", async () => {
+    await withRole("postgres", null, async (run) => {
+      const a = await adminOf(run);
+      const n = await notify(run, a.user_id, "org_role", `role:${a.id}:site_manager`);
+      expect(await ok(run, a.user_id, n)).toBe(true);
+      const wrong = await notify(run, f.opB, "org_role", `role:${a.id}:site_manager`);
+      expect(await ok(run, f.opB, wrong)).toBe(false); // someone else's membership
+    });
+  });
+  test("malformed keys fail closed for keyed kinds; unkeyed kinds are unaffected", async () => {
+    await withRole("postgres", null, async (run) => {
+      for (const [kind, key] of [["org_status", "orgst:not-a-uuid:x"], ["org_request", "req:123"], ["org_role", "role:xyz:worker"], ["org_invitation", "inv:7"], ["org_status", `sitest:${UUIDISH}:active:1`]] as const) {
+        const n = await notify(run, f.opA, kind, key);
+        expect(await ok(run, f.opA, n)).toBe(false);
+      }
+      for (const [kind, key] of [["org_decision", "dec:1"], ["ca_deadline", "cad:1"], ["ca_decision", "cadec:1"], ["org_role", "rm:1"]] as const) {
+        const n = await notify(run, f.opA, kind, key);
+        expect(await ok(run, f.opA, n)).toBe(true);
+      }
+    });
+  });
+  test("end to end: a queued company-status push is skipped once the recipient lost the admin role", async () => {
+    await withRole("postgres", null, async (run) => {
+      const a = await adminOf(run);
+      await subscribe(run, a.user_id, 40);
+      await enable(run, a.user_id, { company_status: true });
+      const nid = await notify(run, a.user_id, "org_status", `orgst:${a.organization_id}:suspended:9`);
+      expect((await outboxFor(run, nid)).length).toBe(1);
+      await asOwner(run);
+      await run("update public.organization_members set org_role = 'worker' where id = $1", [a.id]);
+      await asService(run);
+      expect((await run("select * from public.mg_push_claim(100)")).length).toBe(0);
+      expect((await outboxFor(run, nid))[0]).toMatchObject({ state: "skipped", detail: "audience changed" });
+    });
+  });
+  test("end to end: while still an admin the same push is delivered", async () => {
+    await withRole("postgres", null, async (run) => {
+      const a = await adminOf(run);
+      await subscribe(run, a.user_id, 41);
+      await enable(run, a.user_id, { company_status: true });
+      await notify(run, a.user_id, "org_status", `orgst:${a.organization_id}:approved:9`);
+      await asService(run);
+      expect((await run("select * from public.mg_push_claim(100)")).length).toBe(1);
     });
   });
 });

@@ -310,22 +310,24 @@ function voicePushKind(event) {
 }
 
 /* GENERAL PUSH (versioned, content-free). The payload is {"v":1,"t":"gn","c":"<category>"}; the category must be one of
- * the nine approved ones below or the message is shown with the generic wording. The wording and the route are FIXED here:
+ * the nine approved ones below or the message is shown with the same generic wording. The wording is deliberately IDENTICAL for every
+ * category so a lock screen never reveals what kind of event it is (only the per-category tag differs, so messages do not replace each other).
+ * The wording and the route are FIXED here:
  * nothing in the payload (no text, no URL, no id) ever reaches the notification or controls where a tap goes. The route is
  * the sign-in-gated /portal entry, which sends each signed-in person to their own area (company, registry or ministry), so
  * a tap never shows protected details without authentication. Emergency and Voice handling below is unchanged. */
 const GENERAL_ROUTE = "./#/portal";
 const GENERAL_PUSH = {
-  company_invitation: { body: "You have a company invitation. Sign in to view it.", tag: "mg-gn-company-invitation" },
-  company_join_request: { body: "A request to join your company needs attention. Sign in to view it.", tag: "mg-gn-company-join-request" },
-  join_decision: { body: "There is a decision on your join request. Sign in to view it.", tag: "mg-gn-join-decision" },
-  membership_decision: { body: "Your company membership has changed. Sign in to view it.", tag: "mg-gn-membership-decision" },
-  role_change: { body: "Your role has changed. Sign in to view it.", tag: "mg-gn-role-change" },
-  company_status: { body: "A company status has changed. Sign in to view it.", tag: "mg-gn-company-status" },
-  site_status: { body: "A site status has changed. Sign in to view it.", tag: "mg-gn-site-status" },
-  ca_deadline: { body: "A corrective action deadline needs attention. Sign in to view it.", tag: "mg-gn-ca-deadline" },
-  ca_decision: { body: "A corrective action has a decision. Sign in to view it.", tag: "mg-gn-ca-decision" },
-  generic: { body: "You have a new notification. Sign in to view it.", tag: "mg-gn-generic" },
+  company_invitation: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-company-invitation" },
+  company_join_request: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-company-join-request" },
+  join_decision: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-join-decision" },
+  membership_decision: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-membership-decision" },
+  role_change: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-role-change" },
+  company_status: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-company-status" },
+  site_status: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-site-status" },
+  ca_deadline: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ca-deadline" },
+  ca_decision: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ca-decision" },
+  generic: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-generic" },
 };
 function generalPushKey(event) {
   try {
