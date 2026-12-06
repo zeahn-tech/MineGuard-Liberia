@@ -10,7 +10,7 @@ import { ShieldCheck } from "lucide-react";
 export default function PublicSafety() {
   const items = useQuery(api.publicContent.list, "safety_guidance");
   return (
-    <PublicShell kicker="Stay safe" title="Safety information" intro="General safety guidance published by the Ministry. In an emergency, contact local emergency services first.">
+    <PublicShell helpfulPage="safety" kicker="Stay safe" title="Safety information" intro="General safety guidance published by the Ministry. In an emergency, contact local emergency services first.">
       {items === undefined ? (
         <PageLoading label="safety information" />
       ) : items.length === 0 ? (

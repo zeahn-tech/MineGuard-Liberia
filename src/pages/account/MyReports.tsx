@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useQuery } from "@/lib/backend-react";
+import { useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { PublicHeader } from "@/components/PublicHeader";
 import { PageLoading } from "@/components/PageLoading";
@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FileText } from "lucide-react";
+import { RatingPrompt } from "@/components/RatingPrompt";
+import { findMyRating, isReportRatable } from "@/lib/ratings";
 
 // What the person is told about each stage. Same wording as the public tracking page; nothing
 // from the reviewer's notes ever reaches this screen (the server does not return it).
@@ -32,6 +34,8 @@ const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { year: "
 
 export default function MyReports() {
   const reports = useQuery(api.account.myReports);
+  const myRatings = useQuery(api.account.myRatings);
+  const rate = useMutation(api.account.submitRating);
   return (
     <div className="min-h-screen bg-background paper-grain">
       <PublicHeader width="3xl">
@@ -76,6 +80,15 @@ export default function MyReports() {
                     <Link to={`/report/track?code=${r.trackingCode}`}>Public tracking page</Link>
                   </Button>
                 </div>
+                {isReportRatable(r.status) && myRatings !== undefined && (
+                  <RatingPrompt
+                    key={`${r.id}-${findMyRating(myRatings, "report_outcome", r.id)?.updatedAt ?? "new"}`}
+                    title="How was this report handled?"
+                    hint="Optional. This rates the service, not the outcome or any company."
+                    existing={findMyRating(myRatings, "report_outcome", r.id)}
+                    onSubmit={(score, comment) => rate({ kind: "report_outcome", targetId: r.id, score, comment })}
+                  />
+                )}
               </article>
             ))
           )}

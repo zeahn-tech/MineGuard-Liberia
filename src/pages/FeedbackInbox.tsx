@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Inbox, ShieldAlert } from "lucide-react";
+import { RatingsPanel } from "@/components/RatingsPanel";
 import { toast } from "sonner";
 import { toastError } from "@/lib/feedback";
 
@@ -80,6 +81,8 @@ function Inner() {
           note is never shown to them.
         </p>
       </header>
+
+      <RatingsPanel />
 
       {items === undefined ? (
         <PageLoading label="feedback" />

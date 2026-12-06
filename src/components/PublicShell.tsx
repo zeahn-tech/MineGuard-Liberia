@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router";
 import { PublicHeader } from "@/components/PublicHeader";
 import { useAuth } from "@/hooks/use-auth";
+import { HelpfulVote } from "@/components/HelpfulVote";
+import type { HelpfulPage } from "@/lib/ratings";
 
 const LINKS = [
   { to: "/public", label: "Home", end: true },
@@ -15,7 +17,7 @@ const LINKS = [
 
 /** Page frame for the public information area (/public/*). Open to everyone — no sign-in needed;
  *  everything shown here is approved, published content. */
-export function PublicShell({ title, kicker, intro, children }: { title: string; kicker?: string; intro?: string; children: ReactNode }) {
+export function PublicShell({ title, kicker, intro, helpfulPage, children }: { title: string; kicker?: string; intro?: string; /** adds the anonymous "Was this page helpful?" vote */ helpfulPage?: HelpfulPage; children: ReactNode }) {
   const { isAuthenticated } = useAuth();
   return (
     <div className="min-h-screen bg-background paper-grain">
@@ -51,6 +53,7 @@ export function PublicShell({ title, kicker, intro, children }: { title: string;
         <h1 className="display mt-2 text-3xl md:text-4xl">{title}</h1>
         {intro && <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{intro}</p>}
         <div className="mt-8">{children}</div>
+        {helpfulPage && <HelpfulVote page={helpfulPage} />}
         <p className="mt-12 border-t border-border pt-4 text-xs text-muted-foreground">
           Information on this site is published only after Ministry review. It is general guidance, not
           legal or medical advice. This is not an official Government of Liberia system.

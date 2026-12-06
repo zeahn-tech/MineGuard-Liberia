@@ -7,6 +7,7 @@ import { LEGAL_PRODUCT } from "@/lib/legal";
 export default function PublicAbout() {
   return (
     <PublicShell
+      helpfulPage="about"
       kicker="About"
       title={`About ${LEGAL_PRODUCT}`}
       intro="What this platform is, who it is for, and what its information does and does not mean."
