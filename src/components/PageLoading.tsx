@@ -5,6 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOnlineStatus } from "@/hooks/use-online";
 import { loadPhase } from "@/lib/load-phase";
+import { useSpin } from "@/hooks/use-spin";
 
 // ---------------------------------------------------------------------------
 // PAGE LOADING — the loading, slow-network and offline-with-nothing-saved
@@ -184,6 +185,7 @@ export function PageLoading({
   className = "",
 }: PageLoadingProps) {
   const online = useOnlineStatus();
+  const { spinning: retrying, run: runRetry } = useSpin();
   const elapsed = useElapsedMs();
   const ctxPath = useContext(LightPathContext);
   const light = lightPath === undefined ? ctxPath : lightPath;
@@ -251,8 +253,8 @@ export function PageLoading({
           {(phase === "stalled" || phase === "offline" || light) && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {phase === "stalled" && (
-                <Button size="sm" variant="outline" onClick={onRetry ?? (() => void defaultRetry())}>
-                  <RefreshCw className="size-3.5" /> Try again
+                <Button size="sm" variant="outline" disabled={retrying} onClick={() => void runRetry(onRetry ?? defaultRetry)}>
+                  <RefreshCw className={`size-3.5 ${retrying ? "animate-spin" : ""}`} /> Try again
                 </Button>
               )}
               {light && (

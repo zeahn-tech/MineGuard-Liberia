@@ -38,6 +38,7 @@ import {
   type Severity,
 } from "@/lib/emergency";
 import { enqueueEmergencyAck, readQueue, subscribeQueue } from "@/lib/offline-queue";
+import { useSpin } from "@/hooks/use-spin";
 
 function useQueuedAckRevision(alertId: string): number | null {
   const snapshot = useSyncExternalStore(
@@ -165,6 +166,7 @@ function ManagerPanel({ id }: { id: string }) {
   const [denied, setDenied] = useState(false);
   const [action, setAction] = useState<EmergencyAction | null>(null);
   const [busy, setBusy] = useState(false);
+  const { spinning: retrySpin, run: runRetrySpin } = useSpin();
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
@@ -249,8 +251,8 @@ function ManagerPanel({ id }: { id: string }) {
           {a.status === "active" && <Button variant="outline" onClick={() => { setErr(null); setAction("resolve"); }}>Mark resolved…</Button>}
           <Button variant="destructive" onClick={() => { setErr(null); setAction("cancel"); }}>{a.status === "draft" ? "Discard draft…" : "Cancel alert…"}</Button>
           {a.status === "active" && (
-            <Button variant="ghost" onClick={async () => { const r = await requestPushDispatch(a.id); toastSuccess(r.ok ? { title: "Retried push delivery." } : { title: "Push delivery could not be completed right now.", reassure: "Use radio, sirens and your site procedure." }); await load(); }}>
-              <RefreshCw className="mr-2 size-4" aria-hidden />Retry push delivery
+            <Button variant="ghost" disabled={retrySpin} onClick={() => void runRetrySpin(async () => { const r = await requestPushDispatch(a.id); toastSuccess(r.ok ? { title: "Retried push delivery." } : { title: "Push delivery could not be completed right now.", reassure: "Use radio, sirens and your site procedure." }); await load(); })}>
+              <RefreshCw className={`mr-2 size-4 ${retrySpin ? "animate-spin" : ""}`} aria-hidden />Retry push delivery
             </Button>
           )}
         </div>

@@ -62,6 +62,7 @@ import {
   type PendingEvidence,
 } from "@/lib/offline-evidence";
 import { sha256Hex } from "@/lib/sha256";
+import { useSpin } from "@/hooks/use-spin";
 
 const MAX_BYTES = 25 * 1024 * 1024; // mirrored in rules + data layer
 
@@ -564,6 +565,7 @@ function PendingCard({ item }: { item: PendingEvidence }) {
  *  a retry (a fresh scoped read) instead of leaving the person guessing. */
 const STALL_MS = 15_000;
 function ListLoading({ onRetry }: { onRetry: () => void }) {
+  const { spinning, run } = useSpin();
   const [stalled, setStalled] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setStalled(true), STALL_MS);
@@ -586,9 +588,10 @@ function ListLoading({ onRetry }: { onRetry: () => void }) {
         variant="outline"
         size="sm"
         className="mt-2"
-        onClick={onRetry}
+        disabled={spinning}
+        onClick={() => void run(onRetry)}
       >
-        <RefreshCw className="size-3.5" /> Try again
+        <RefreshCw className={`size-3.5 ${spinning ? "animate-spin" : ""}`} /> Try again
       </Button>
     </div>
   );

@@ -36,6 +36,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { refreshAllData } from "@/lib/backend";
 import { sectionJump } from "@/lib/utils";
+import { useSpin } from "@/hooks/use-spin";
 
 const NAV: { to: string; label: string; icon: typeof Building2; end?: boolean }[] = [
   { to: "/registry", label: "Companies", icon: Building2, end: true },
@@ -82,13 +83,15 @@ export default function RegistryLayout() {
     navigate("/");
   };
 
+  const { spinning: refreshing, run: runSpin } = useSpin();
   const handleRefresh = () => {
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      void runSpin();
       toast.info("You're offline — data will refresh once you reconnect");
       return;
     }
     // Re-read whatever screen is open from the server.
-    refreshAllData();
+    void runSpin(refreshAllData);
     toast.success("Data refreshed");
   };
 
@@ -168,11 +171,12 @@ export default function RegistryLayout() {
                 <button
                   type="button"
                   onClick={handleRefresh}
+                  disabled={refreshing}
                   aria-label="Refresh — reload data"
                   title="Refresh — reload data"
                   className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
                   {/* icon-only on phones: a label overflows 320px */}
                   <span className="hidden sm:inline">Refresh</span>
                 </button>

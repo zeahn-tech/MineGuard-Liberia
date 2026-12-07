@@ -92,6 +92,7 @@ import {
 import { QueueManagerButton } from "@/components/QueueManager";
 import { toast } from "sonner";
 import { toastError, toastSuccess } from "@/lib/feedback";
+import { useSpin } from "@/hooks/use-spin";
 
 const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean }[] = [
   { to: "/portal", label: "Command Center", icon: LayoutDashboard },
@@ -132,6 +133,7 @@ export default function PortalLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const { spinning: spinMin, run: runSpin } = useSpin();
 
   // Admin-only provisioning state
   const [targetEmail, setTargetEmail] = useState("");
@@ -244,11 +246,13 @@ export default function PortalLayout() {
     const scheduler = schedulerRef.current;
     if (!scheduler) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      void runSpin();
       toast.info("You're offline — queued items will send automatically once you reconnect");
       setQueue(readQueue());
       return;
     }
     setSyncing(true);
+    void runSpin();
     try {
       const r = await scheduler.syncNow();
       // Refresh doubles as "re-read what's on screen": pull fresh server data
@@ -431,7 +435,7 @@ export default function PortalLayout() {
                     title="Refresh — sync queue and reload data"
                     className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                   >
-                    <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`size-3.5 ${syncing || spinMin ? "animate-spin" : ""}`} />
                     {/* icon-only on phones: the full label overflowed 320px */}
                     <span className="hidden sm:inline">Queue synced</span>
                   </button>

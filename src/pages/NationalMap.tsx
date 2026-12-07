@@ -47,6 +47,7 @@ import { satelliteTileConfig } from "@/lib/map-tiles";
 import { ConsentTileLayer, MapStyleToggle, MapTilesNotice, type MapStyle } from "@/components/ConsentTileLayer";
 import { NoResults } from "@/components/NoResults";
 import { suggestQuery, vocabularyOf } from "@/lib/did-you-mean";
+import { useSpin } from "@/hooks/use-spin";
 
 const LEVELS: GeoVerificationLevel[] = ["verified", "unverified", "reported"];
 
@@ -80,6 +81,7 @@ function MapBridge({
 }
 
 export default function NationalMap() {
+  const { spinning: refreshing, run: runSpin } = useSpin();
   const data = useQuery(api.mapFeatures);
   const satellite = useMemo(() => satelliteTileConfig(), []);
   const [mapStyle, setMapStyle] = useState<MapStyle>("streets");
@@ -279,17 +281,19 @@ export default function NationalMap() {
             type="button"
             variant="outline"
             size="sm"
+            disabled={refreshing}
             onClick={() => {
               if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                void runSpin();
                 toast.info("You're offline — showing the last loaded map data");
                 return;
               }
-              refreshMapFeatures();
+              void runSpin(refreshMapFeatures);
               toast.success("Refreshing map data…");
             }}
             title="Re-read sites, boundaries and records now"
           >
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
