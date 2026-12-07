@@ -167,3 +167,20 @@ describe("the shared profile page looks the same in the operator shell as in the
     expect(read("src/pages/RegistryLayout.tsx")).toContain("px-4 py-6 md:px-8 md:py-8");
   });
 });
+
+// A tapped drawer tab is followed by a lazily rendered page. A drawer that plays
+// its exit animation while that render runs can flash its overlay back on a slow
+// phone, so every navigation drawer must unmount instantly on close.
+describe.each(SHELLS)("navigation drawer closes without an exit animation — $name", ({ file }) => {
+  test("SheetContent is rendered with instantClose", () => {
+    expect(read(file)).toMatch(/<SheetContent\s+side="left"\s+instantClose\b/);
+  });
+});
+
+describe("Sheet instantClose", () => {
+  const sheet = read("src/components/ui/sheet.tsx");
+  test("removes the exit animation from both the content and the overlay", () => {
+    expect(sheet).toContain("instantClose = false");
+    expect(sheet.match(/data-\[state=closed\]:animate-none/g)?.length).toBe(2);
+  });
+});
