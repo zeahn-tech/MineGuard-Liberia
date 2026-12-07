@@ -1,3 +1,4 @@
+import { levelTextClass } from "@/lib/severity";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
@@ -138,7 +139,7 @@ export default function Incidents() {
                     <span className="font-mono text-xs">{i.siteCode}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`stamp ${i.severity === "critical" || i.severity === "high" ? "text-destructive" : ""}`}>
+                    <span className={`stamp ${levelTextClass(i.severity)}`}>
                       {i.severity}
                     </span>
                   </td>
@@ -327,7 +328,7 @@ function ReportDialog({
               Restored your unsaved draft from{" "}
               {new Date(restoredAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.
             </span>
-            <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={discardDraft}>
+            <button type="button" className="font-normal text-foreground underline underline-offset-2" onClick={discardDraft}>
               Start over
             </button>
           </p>

@@ -5,6 +5,7 @@
 // escalate what companies have answered; inspectors follow progress read-only
 // (they open actions from the inspection itself).
 // ---------------------------------------------------------------------------
+import { levelChipClass } from "@/lib/severity";
 import { useMemo, useState } from "react";
 import { CorrectiveActionsChart } from "@/components/CorrectiveActionsChart";
 import { Link } from "react-router";
@@ -44,9 +45,7 @@ const STATUS_LABEL: Record<Status, string> = {
 };
 
 function sevClass(sev: string) {
-  if (sev === "critical" || sev === "high") return "bg-destructive/10 text-destructive border-destructive/25";
-  if (sev === "medium") return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30";
-  return "bg-muted text-muted-foreground border-border";
+  return levelChipClass(sev);
 }
 
 const fmt = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
