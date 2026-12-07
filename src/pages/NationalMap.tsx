@@ -1,4 +1,5 @@
 import { RefreshCw } from "lucide-react";
+import { useSpin } from "@/hooks/use-spin";
 import { toast } from "sonner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -84,6 +85,7 @@ export default function NationalMap() {
   const satellite = useMemo(() => satelliteTileConfig(), []);
   const [mapStyle, setMapStyle] = useState<MapStyle>("streets");
   const loading = data === undefined;
+  const [mapSpin, spinMap] = useSpin();
   const layers = useMemo(() => data?.layers ?? [], [data]);
   const features = useMemo(() => data?.features ?? [], [data]);
   const excluded = useMemo(() => data?.excluded ?? {}, [data]);
@@ -280,6 +282,7 @@ export default function NationalMap() {
             variant="outline"
             size="sm"
             onClick={() => {
+              spinMap();
               if (typeof navigator !== "undefined" && navigator.onLine === false) {
                 toast.info("You're offline — showing the last loaded map data");
                 return;
@@ -289,7 +292,7 @@ export default function NationalMap() {
             }}
             title="Re-read sites, boundaries and records now"
           >
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className={`size-4 ${mapSpin ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
