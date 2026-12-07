@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { RefreshCw, WifiOff } from "lucide-react";
+import { RefreshButton } from "@/components/RefreshButton";
+import { WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -251,9 +252,9 @@ export function PageLoading({
           {(phase === "stalled" || phase === "offline" || light) && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {phase === "stalled" && (
-                <Button size="sm" variant="outline" onClick={onRetry ?? (() => void defaultRetry())}>
-                  <RefreshCw className="size-3.5" /> Try again
-                </Button>
+                <RefreshButton size="sm" variant="outline" onClick={onRetry ?? (() => void defaultRetry())}>
+                  Try again
+                </RefreshButton>
               )}
               {light && (
                 <Button size="sm" variant="outline" asChild>

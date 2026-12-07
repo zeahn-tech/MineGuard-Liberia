@@ -10,6 +10,7 @@
 // registrar sees two destinations, nothing else.
 // ---------------------------------------------------------------------------
 
+import { useSpin } from "@/hooks/use-spin";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { RouteBoundary } from "@/components/RouteBoundary";
@@ -82,7 +83,9 @@ export default function RegistryLayout() {
     navigate("/");
   };
 
+  const [refreshSpin, spinRefresh] = useSpin();
   const handleRefresh = () => {
+    spinRefresh();
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       toast.info("You're offline — data will refresh once you reconnect");
       return;
@@ -172,7 +175,7 @@ export default function RegistryLayout() {
                   title="Refresh — reload data"
                   className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${refreshSpin ? "animate-spin" : ""}`} />
                   {/* icon-only on phones: a label overflows 320px */}
                   <span className="hidden sm:inline">Refresh</span>
                 </button>
