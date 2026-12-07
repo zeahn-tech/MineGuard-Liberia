@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,6 +21,8 @@ import { FormField } from "@/components/FormField";
 import { toastError, toastProblem } from "@/lib/feedback";
 import { COMMUNITY_FIELD_ORDER, validateCommunityReport, type CommunityField } from "@/lib/form-rules";
 import { firstInvalid, focusField, hasErrors, type FieldErrors } from "@/lib/validation";
+import { checkChosenFiles, preparePhoto, uploadReportFile } from "@/lib/report-evidence";
+import { ReportFilePicker, ReportUploadStatus, type ChosenFile } from "@/components/ReportFilePicker";
 
 const CATEGORIES = [
   { value: "suspected_illegal_mining", label: "Suspected illegal mining" },
@@ -68,6 +70,35 @@ export default function CommunitySubmit() {
   const [result, setResult] = useState<{ trackingCode: string; linked: boolean } | null>(null);
   const [errors, setErrors] = useState<FieldErrors<CommunityField>>({});
   const [attempted, setAttempted] = useState(false);
+  // Optional supporting files (migration 0077). The report is sent FIRST and gets its tracking code; the files follow,
+  // one at a time, so a slow connection can never lose the report itself.
+  const [files, setFiles] = useState<ChosenFile[]>([]);
+  const [fileProblems, setFileProblems] = useState<string[]>([]);
+  const nextKey = useRef(0);
+
+  const addFiles = (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    const { accepted, problems } = checkChosenFiles(files.map((c) => c.file), Array.from(list));
+    setFileProblems(problems);
+    if (accepted.length > 0) {
+      setFiles((cur) => [...cur, ...accepted.map((file) => ({ key: `f${nextKey.current++}`, file, status: "waiting" as const }))]);
+    }
+  };
+  const removeFile = (key: string) => setFiles((cur) => cur.filter((c) => c.key !== key));
+  const patchFile = (key: string, patch: Partial<ChosenFile>) =>
+    setFiles((cur) => cur.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+
+  /** Send one file for this report. Photos are shrunk first (which also drops location data). */
+  const sendFile = async (code: string, item: ChosenFile) => {
+    patchFile(item.key, { status: "sending", message: undefined });
+    const prepared = await preparePhoto(item.file);
+    const out = await uploadReportFile(code, prepared);
+    if (out.ok) patchFile(item.key, { status: "sent", metadataRemoved: out.metadataRemoved });
+    else patchFile(item.key, { status: "failed", message: out.message, retryable: out.retryable });
+  };
+  const sendAll = async (code: string, items: ChosenFile[]) => {
+    for (const item of items) await sendFile(code, item);
+  };
 
   // Re-check live once the person has tried to submit, so a fixed field clears
   // its own message straight away.
@@ -102,6 +133,8 @@ export default function CommunitySubmit() {
       });
       setResult({ trackingCode: r.trackingCode, linked: canLink && linkToAccount });
       window.scrollTo({ top: 0, behavior: "smooth" });
+      // The report is safely received. Now send any supporting files (never blocks or undoes the report).
+      if (files.length > 0) void sendAll(r.trackingCode, files);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       if (msg.includes("DUPLICATE")) {
@@ -147,6 +180,7 @@ export default function CommunitySubmit() {
               {result.linked && " This report is also saved under My reports in your account."}
             </p>
           </div>
+          <ReportUploadStatus files={files} onRetry={(c) => void sendFile(result.trackingCode, c)} />
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild>
               <Link to={`/report/track?code=${result.trackingCode}`}>
@@ -267,6 +301,8 @@ export default function CommunitySubmit() {
               )}
             </FormField>
           </div>
+
+          <ReportFilePicker files={files} problems={fileProblems} onAdd={addFiles} onRemove={removeFile} />
 
           {canLink && (
             <label className="flex items-start gap-3 rounded-md border p-3 text-sm">

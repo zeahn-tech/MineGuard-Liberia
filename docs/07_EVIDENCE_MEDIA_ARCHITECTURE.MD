@@ -102,3 +102,20 @@ Full rationale and residuals: doc 04, "File access"; test coverage:
 
 Evidence retention schedules, legal hold, and export-for-proceedings workflows
 depend on the adopting institution's records policy and are not implemented.
+
+## Reporter evidence for community reports (migration 0077)
+
+Two different kinds of file can now sit on one community report, and they are kept apart on purpose:
+
+| | Reporter evidence | Staff verification evidence |
+|---|---|---|
+| Who sends it | The person who made the report, with the tracking code | Signed-in Ministry staff (admin, supervisor, inspector) |
+| Status | Unverified claim, unscanned | Part of the reviewer's own case file |
+| Table / bucket | `report_attachments` / `report-uploads` | `evidence` / `evidence` (unchanged) |
+| Who can read | Staff only (RLS, storage policy, audited open RPC) | Unchanged |
+
+How a reporter upload works: the report is saved first and returns its tracking code; each file then goes to the `report-evidence-upload` Edge Function (no login, tracking code is the credential, same trust model as `rate_report_by_code`). The database decides whether the report can still take a file: still awaiting triage, within 72 hours of submission, at most 5 files and 30 MB, 10 MB per file, 20 files a minute per network. "Unknown code", "already in review" and "expired" get one identical answer. The function checks what the file really is from its bytes (photos, short video, audio and PDF only), removes metadata from photos (JPEG, PNG, WebP: EXIF, GPS, XMP, text and time chunks), hashes the stored bytes, stores them and records a row with a generic label such as `photo-1.jpg`. No original file name and no uploader identity is stored. The browser also shrinks photos before sending.
+
+Honest limits: video, audio and PDF are stored as received and may carry location or device data (the form says so). There is no virus scanner yet, so every reporter file is `unscanned` and the app only offers a download link (120 s), never an inline preview. A reporter cannot add files after the page is closed or after triage begins. Deleting a community report cascades to its file rows but not to the bytes in the bucket.
+
+Deploy order (nothing here deploys by itself): apply 0077, then `supabase functions deploy report-evidence-upload --no-verify-jwt --use-api` with `INVITE_ALLOWED_ORIGIN` set, then add the function to `.github/workflows/db-migrate.yml`. Until the function exists, the form still submits the report and tells the reporter the files could not be sent. Rollback: `supabase/maintenance/rollback_0077_report_attachments.sql`. Tests: `tests/report-attachments.test.ts`, `report-evidence-handler.test.ts`, `report-evidence-client.test.ts`.

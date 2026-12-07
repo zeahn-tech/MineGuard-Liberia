@@ -606,6 +606,22 @@ export interface Evidence {
   sha256?: string;
 }
 
+/** A file sent by the person who made a community report (migration 0077). Unverified; staff-only. No original file
+ *  name or uploader identity exists: `label` is a generic server-made name such as "photo-1.jpg". */
+export interface ReporterFile {
+  _id: string;
+  kind: EvidenceKind;
+  label: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** True when the server removed embedded metadata (GPS, device, time) from this photo. */
+  metadataRemoved: boolean;
+  scanStatus: "unscanned" | "clean" | "quarantined";
+  /** Which checks produced scanStatus: "none", "builtin-v1" (content checks, not an antivirus) or "builtin-v1+external". */
+  scanEngine: string;
+  createdAt: number;
+}
+
 // ---------------------------------------------------------------------------
 // Client-side mirror of the rule logic (UI shaping only — rules enforce it).
 // ---------------------------------------------------------------------------
