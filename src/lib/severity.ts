@@ -40,4 +40,4 @@ export function statusChipClass(status: string): string {
 }
 
 /** Shared shape for every chip: small, uppercase, normal weight (never bold). */
-export const CHIP_BASE = "rounded border px-2 py-0.5 text-xs font-normal uppercase tracking-wide";
+export const CHIP_BASE = "rounded border px-2 py-0.5 text-[11px] font-normal uppercase tracking-wide";
