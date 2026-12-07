@@ -199,3 +199,7 @@ jobs:
           supabase functions deploy worker-voice-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
           # general push delivery: same pattern (scheduler + its own NOTIFY_PUSH_SECRET, no user JWT). Until that secret is set it answers 401 and sends nothing.
           supabase functions deploy notify-push --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
+          # reporter evidence upload (migration 0077): the person who made a public community report has NO login, so there is no
+          # user JWT to verify. The report's tracking code is the credential, checked in the database (mg_claim_report_attachment_slot).
+          # Reads INVITE_ALLOWED_ORIGIN (already set) for CORS. Without 0077 applied it answers with an error and stores nothing.
+          supabase functions deploy report-evidence-upload --project-ref "$SUPABASE_PROJECT_REF" --use-api --no-verify-jwt
