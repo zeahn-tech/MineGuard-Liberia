@@ -33,7 +33,7 @@ export function CookieBanner() {
             type="button"
             onClick={() => setReopened(false)}
             aria-label="Close cookie settings"
-            className="-mt-1 -mr-1 min-h-8 min-w-8 rounded-sm text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="-mt-1 -mr-1 min-h-8 min-w-8 rounded text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             ✕
           </button>
@@ -53,14 +53,14 @@ export function CookieBanner() {
         <button
           type="button"
           onClick={() => choose(false)}
-          className="min-h-10 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted"
+          className="min-h-10 rounded border border-border uppercase tracking-wide px-3 text-sm font-medium hover:bg-muted"
         >
           Essential only
         </button>
         <button
           type="button"
           onClick={() => choose(true)}
-          className="min-h-10 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted"
+          className="min-h-10 rounded border border-border uppercase tracking-wide px-3 text-sm font-medium hover:bg-muted"
         >
           Allow map background
         </button>
