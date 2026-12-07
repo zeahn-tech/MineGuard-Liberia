@@ -181,6 +181,6 @@ describe("Sheet instantClose", () => {
   const sheet = read("src/components/ui/sheet.tsx");
   test("removes the exit animation from both the content and the overlay", () => {
     expect(sheet).toContain("instantClose = false");
-    expect(sheet.match(/data-\[state=closed\]:animate-none/g)?.length).toBe(2);
+    expect(sheet.match(/data-\[state=closed\]:animate-none!/g)?.length).toBe(2);
   });
 });
