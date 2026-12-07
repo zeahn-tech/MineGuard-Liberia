@@ -64,7 +64,7 @@ function SheetContent({
   return (
     <SheetPortal>
       <SheetOverlay
-        className={instantClose ? "data-[state=closed]:animate-none" : undefined}
+        className={instantClose ? "data-[state=closed]:animate-none!" : undefined}
       />
       <SheetPrimitive.Content
         data-slot="sheet-content"
@@ -78,7 +78,7 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
-          instantClose && "data-[state=closed]:animate-none",
+          instantClose && "data-[state=closed]:animate-none!",
           className
         )}
         {...props}

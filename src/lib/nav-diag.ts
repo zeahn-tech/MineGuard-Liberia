@@ -12,7 +12,7 @@
 // reads the page only; it never changes what the app does.
 // ---------------------------------------------------------------------------
 const KEY = "mg-navdiag";
-const BUILD = "navdiag-2+instantClose";
+const BUILD = "navdiag-3+instantClose-important";
 
 function enabled(): boolean {
   try {
