@@ -1,4 +1,4 @@
--- Rollback for 0076. Loses ONLY reporter-sent files' records (report_attachments + the open log).
+-- Rollback for 0077. Loses ONLY reporter-sent files' records (report_attachments + the open log).
 -- The files in the `report-uploads` bucket must be emptied in the Storage dashboard first (SQL cannot delete bucket bytes);
 -- community reports, staff evidence and every other table are untouched.
 begin;

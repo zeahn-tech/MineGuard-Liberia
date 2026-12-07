@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence upload: the REAL Edge Function code running in the Deno runtime (migration 0076).
+// Reporter evidence upload: the REAL Edge Function code running in the Deno runtime (migration 0077).
 // A local stand-in for Supabase answers the function's database and storage calls, so this proves the parts the pure
 // handler tests cannot: multipart parsing, CORS, size refusal, network-key hashing and the wiring in index.ts.
 // It does NOT prove anything about the real Supabase platform. Skipped where Deno is not installed.

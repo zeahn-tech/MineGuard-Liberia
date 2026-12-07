@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence safety checks (migration 0076). These are content checks, NOT an antivirus, and the tests pin
+// Reporter evidence safety checks (migration 0077). These are content checks, NOT an antivirus, and the tests pin
 // that honesty: what is refused, what is "clean", what is only "unscanned", and what an external engine can change.
 // ---------------------------------------------------------------------------
 import { afterEach, describe, expect, test } from "bun:test";

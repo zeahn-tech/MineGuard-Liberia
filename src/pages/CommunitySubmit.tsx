@@ -70,7 +70,7 @@ export default function CommunitySubmit() {
   const [result, setResult] = useState<{ trackingCode: string; linked: boolean } | null>(null);
   const [errors, setErrors] = useState<FieldErrors<CommunityField>>({});
   const [attempted, setAttempted] = useState(false);
-  // Optional supporting files (migration 0076). The report is sent FIRST and gets its tracking code; the files follow,
+  // Optional supporting files (migration 0077). The report is sent FIRST and gets its tracking code; the files follow,
   // one at a time, so a slow connection can never lose the report itself.
   const [files, setFiles] = useState<ChosenFile[]>([]);
   const [fileProblems, setFileProblems] = useState<string[]>([]);

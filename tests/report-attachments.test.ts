@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Migration 0076 — reporter evidence for community reports.
+// Migration 0077 — reporter evidence for community reports.
 // Real Postgres (PGlite) with the production migrations; every session rolls back.
 // ---------------------------------------------------------------------------
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -13,7 +13,7 @@ beforeAll(async () => {
   f = await getFixture();
   const db = await getDb();
   // other files re-apply older migrations on the shared DB: assert the real end state
-  await db.exec(readFileSync(join(ROOT, "supabase", "migrations", "0076_report_attachments.sql"), "utf8"));
+  await db.exec(readFileSync(join(ROOT, "supabase", "migrations", "0077_report_attachments.sql"), "utf8"));
 }, 120000);
 
 const SHA = "a".repeat(64);
@@ -47,7 +47,7 @@ const addRow = (run: Runner, reportId: string, n: number, size = 1000) =>
   run(`insert into public.report_attachments (report_id, storage_path, kind, file_label, mime_type, size_bytes, sha256)
        values ('${reportId}', 'public-reports/${reportId}/${n}-${Math.random()}.jpg', 'photo', 'photo-${n}.jpg', 'image/jpeg', ${size}, '${SHA}')`);
 
-describe("0076: claiming an upload slot (service role only)", () => {
+describe("0077: claiming an upload slot (service role only)", () => {
   test("neither the public nor signed-in accounts can call it; the service role can", async () => {
     await withRole("postgres", null, async (run) => {
       const r = await newReport(run);
@@ -128,7 +128,7 @@ describe("0076: claiming an upload slot (service role only)", () => {
   });
 });
 
-describe("0076: who can see and open reporter files", () => {
+describe("0077: who can see and open reporter files", () => {
   test("staff can list and open (and every open is logged); operators and the public cannot", async () => {
     await withRole("postgres", null, async (run) => {
       const r = await newReport(run);

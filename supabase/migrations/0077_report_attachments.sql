@@ -1,5 +1,5 @@
 -- ============================================================================
--- MINEGUARD LIBERIA — migration 0076: reporter evidence for community reports
+-- MINEGUARD LIBERIA — migration 0077: reporter evidence for community reports
 --
 -- WHY
 --   A community report could carry no evidence from the person who made it: only signed-in Ministry staff could attach
@@ -29,7 +29,7 @@
 --     scan_status/scan_engine record exactly what was checked. Files are always download-only, never rendered inline.
 --   * Operators and the public can never read these files (staff only).
 --
--- Idempotent. One transaction. Rollback: supabase/maintenance/rollback_0076_report_attachments.sql
+-- Idempotent. One transaction. Rollback: supabase/maintenance/rollback_0077_report_attachments.sql
 -- ============================================================================
 
 begin;

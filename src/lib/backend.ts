@@ -6115,7 +6115,7 @@ export const api = {
       }, ["evidence"]),
   },
 
-  // ------------------------------------------------- reporter evidence (0076)
+  // ------------------------------------------------- reporter evidence (0077)
   // Files the PERSON WHO MADE a community report sent with it. Unverified claims, kept apart from staff verification
   // evidence (api.evidence, parentType "community_report"). Staff only: RLS + a storage policy + the open RPC all re-check.
   reporterEvidence: {
@@ -6128,7 +6128,7 @@ export const api = {
           .select("id, kind, file_label, mime_type, size_bytes, metadata_stripped, scan_status, scan_engine, created_at")
           .eq("report_id", args.reportId)
           .order("created_at", { ascending: true });
-        // Until migration 0076 is applied to this project the table does not exist: show "no files" instead of an
+        // Until migration 0077 is applied to this project the table does not exist: show "no files" instead of an
         // error, so the triage screen behaves exactly as before.
         if (error && ["42P01", "PGRST205"].includes(String((error as { code?: string }).code))) return [];
         if (error) throw backendError(error);

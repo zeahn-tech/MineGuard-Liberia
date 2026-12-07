@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence upload (migration 0076). Pure logic over injected dependencies so it is testable without Deno.
+// Reporter evidence upload (migration 0077). Pure logic over injected dependencies so it is testable without Deno.
 //
 // Order is the whole safety story:
 //   1. cheap refusals first: size, then what the bytes really are (allow-list), before the database is touched;

@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
-// report-evidence-upload — Supabase Edge Function (migration 0076). Lets the person who made a community report
+// report-evidence-upload — Supabase Edge Function (migration 0077). Lets the person who made a community report
 // add supporting files, using the tracking code they were given. There is NO login, so deploy WITHOUT JWT checks:
 //     supabase functions deploy report-evidence-upload --no-verify-jwt --use-api
-// DO NOT deploy until migration 0076 is applied to that project (the function calls its database functions).
+// DO NOT deploy until migration 0077 is applied to that project (the function calls its database functions).
 // Request: multipart/form-data with fields  code  (tracking code)  and  file  (one file, max 10 MB).
 // CORS uses the same origin secret as the other public-facing functions (INVITE_ALLOWED_ORIGIN).
 // Optional antivirus: REPORT_SCAN_URL (https) + REPORT_SCAN_TOKEN; REPORT_SCAN_REQUIRED=true refuses uploads while the engine

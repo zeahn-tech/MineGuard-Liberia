@@ -148,7 +148,7 @@ export default function Community() {
                   </p>
                 )}
 
-                {/* 0076: files the REPORTER sent (unverified, download-only). Kept apart from staff evidence below. */}
+                {/* 0077: files the REPORTER sent (unverified, download-only). Kept apart from staff evidence below. */}
                 <div className="mt-3 border-t border-border pt-3">
                   <ReporterEvidenceSection reportId={r._id} />
                 </div>

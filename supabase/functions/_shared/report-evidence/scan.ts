@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Safety checks for reporter files (migration 0076). READ THIS BEFORE TRUSTING THE WORD "CLEAN".
+// Safety checks for reporter files (migration 0077). READ THIS BEFORE TRUSTING THE WORD "CLEAN".
 //
 // This is NOT an antivirus. It cannot recognise a known virus. It is a built-in, dependency-free CONTENT CHECK that
 // refuses the commonest ways a harmless-looking upload is turned into a weapon, and that is honest about what it could

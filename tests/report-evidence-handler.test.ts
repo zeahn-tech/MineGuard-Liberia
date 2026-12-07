@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence upload (migration 0076): file type detection, metadata removal, and the handler's ordering.
+// Reporter evidence upload (migration 0077): file type detection, metadata removal, and the handler's ordering.
 // ---------------------------------------------------------------------------
 import { describe, expect, test } from "bun:test";
 import { detectFile, sanitizeFile, stripJpeg, stripPng, stripWebp, sha256Hex } from "../supabase/functions/_shared/report-evidence/files";

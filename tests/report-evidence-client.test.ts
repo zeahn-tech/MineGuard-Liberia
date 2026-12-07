@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence, browser side (migration 0076): choosing files, and sending one.
+// Reporter evidence, browser side (migration 0077): choosing files, and sending one.
 // ---------------------------------------------------------------------------
 import { afterEach, describe, expect, test } from "bun:test";
 import { checkChosenFiles, fitWithin, formatBytes, uploadReportFile, MAX_REPORT_FILES } from "../src/lib/report-evidence";

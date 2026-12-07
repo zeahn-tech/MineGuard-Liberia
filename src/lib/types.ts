@@ -606,7 +606,7 @@ export interface Evidence {
   sha256?: string;
 }
 
-/** A file sent by the person who made a community report (migration 0076). Unverified; staff-only. No original file
+/** A file sent by the person who made a community report (migration 0077). Unverified; staff-only. No original file
  *  name or uploader identity exists: `label` is a generic server-made name such as "photo-1.jpg". */
 export interface ReporterFile {
   _id: string;

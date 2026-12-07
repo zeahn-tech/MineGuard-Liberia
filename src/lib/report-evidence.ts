@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Reporter evidence (migration 0076): what the public report form checks and how it sends files.
+// Reporter evidence (migration 0077): what the public report form checks and how it sends files.
 //
 // The browser checks are a courtesy (clear messages before a slow upload). The SERVER decides: it re-detects the file
 // type from its bytes, removes photo metadata, and enforces the limits in the database.
