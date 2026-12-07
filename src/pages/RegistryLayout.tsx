@@ -206,7 +206,7 @@ export default function RegistryLayout() {
       {/* Mobile navigation drawer — slides in from the left, mirrors the
           desktop sidebar. Tapping a link navigates and slides it back. */}
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="left" className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
+        <SheetContent side="left" instantClose className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
           <SheetHeader className="shrink-0 border-b border-border py-5 pr-14 pl-4 text-left">
             <SheetTitle className="flex items-center gap-2 text-sm">
               <BrandMark className="size-5" />

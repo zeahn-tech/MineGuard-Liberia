@@ -46,13 +46,26 @@ function SheetContent({
   className,
   children,
   side = "right",
+  instantClose = false,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
+  /**
+   * Unmount at once on close instead of playing the exit animation. Used by the
+   * navigation drawers: a drawer that closes because a tab was tapped is
+   * replaced by a freshly rendering page. If that render keeps the main thread
+   * busy when the 300 ms exit animation finishes, the browser shows the drawer
+   * and its dark overlay again for a few frames before React unmounts them (a
+   * flicker on low-end phones). With no exit animation there is nothing to
+   * snap back.
+   */
+  instantClose?: boolean
 }) {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay
+        className={instantClose ? "data-[state=closed]:animate-none" : undefined}
+      />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
@@ -65,6 +78,7 @@ function SheetContent({
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
             "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
+          instantClose && "data-[state=closed]:animate-none",
           className
         )}
         {...props}
