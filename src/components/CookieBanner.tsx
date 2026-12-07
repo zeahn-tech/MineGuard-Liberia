@@ -53,14 +53,14 @@ export function CookieBanner() {
         <button
           type="button"
           onClick={() => choose(false)}
-          className="min-h-10 rounded-sm border border-border px-3 text-sm font-medium hover:bg-muted"
+          className="min-h-10 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted"
         >
           Essential only
         </button>
         <button
           type="button"
           onClick={() => choose(true)}
-          className="min-h-10 rounded-sm border border-border px-3 text-sm font-medium hover:bg-muted"
+          className="min-h-10 rounded-full border border-border px-3 text-sm font-medium hover:bg-muted"
         >
           Allow map background
         </button>

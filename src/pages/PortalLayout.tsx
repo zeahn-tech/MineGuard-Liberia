@@ -100,7 +100,6 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/map", label: "National Map", icon: Map },
   { to: "/portal/companies", label: "Companies", icon: Building2, adminOnly: true },
   { to: "/portal/site-requests", label: "Site Requests", icon: MapPinPlus, adminOnly: true },
-  { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/boundaries", label: "Map Boundaries", icon: Layers, adminOnly: true },
   { to: "/portal/inspections", label: "Field Inspections", icon: FileCheck2 },
   { to: "/portal/corrective-actions", label: "Corrective Actions", icon: ShieldCheck },
@@ -118,6 +117,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/risk-config", label: "Risk Model", icon: Scale },
   { to: "/portal/templates", label: "Templates", icon: ClipboardList },
   { to: "/portal/profile", label: "My Profile", icon: UserRound },
+  { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
 ];
 
