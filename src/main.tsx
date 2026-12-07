@@ -10,6 +10,7 @@ import { RequirePublicAccount, RequireRegistrar, RequireStaff } from "@/componen
 import "./index.css";
 import { installChunkRecovery } from "@/lib/chunk-recovery";
 import { startInstallPrompt } from "@/lib/install-prompt";
+import { startNavDiag } from "@/lib/nav-diag";
 import { CookieBanner } from "@/components/CookieBanner";
 import { InstallBanner } from "@/components/InstallBanner";
 
@@ -129,6 +130,8 @@ if ("serviceWorker" in navigator) {
     }
   }
 }
+
+window.addEventListener("load", () => startNavDiag());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
