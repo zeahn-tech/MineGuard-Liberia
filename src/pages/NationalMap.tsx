@@ -343,7 +343,7 @@ export default function NationalMap() {
               type="button"
               aria-pressed={filters.levels.includes(l)}
               onClick={() => toggleLevel(l)}
-              className={`rounded border px-2.5 py-0.5 ${
+              className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                 filters.levels.includes(l) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
               }`}
             >
@@ -357,7 +357,7 @@ export default function NationalMap() {
               type="button"
               aria-pressed={filters.counties.includes(c)}
               onClick={() => toggleCounty(c)}
-              className={`rounded border px-2.5 py-0.5 ${
+              className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                 filters.counties.includes(c) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
               }`}
             >
@@ -388,7 +388,7 @@ export default function NationalMap() {
                   type="button"
                   aria-pressed={registryShown.includes(k)}
                   onClick={() => toggleRegistry(k)}
-                  className={`rounded border px-2.5 py-0.5 ${
+                  className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                     registryShown.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
                   }`}
                 >
@@ -412,7 +412,7 @@ export default function NationalMap() {
                 type="button"
                 aria-pressed={statusFilter.includes(k)}
                 onClick={() => toggleStatus(k)}
-                className={`rounded border px-2.5 py-0.5 ${
+                className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                   statusFilter.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
                 }`}
                 title={STATUS_META[k].description}
