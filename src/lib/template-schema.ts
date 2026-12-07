@@ -114,3 +114,40 @@ export function describeTemplateError(token: string | null): string | null {
       return null;
   }
 }
+
+/** Keys (`sectionIndex:questionIndex`) of required questions that have no
+ *  usable answer. The same rule runs in the database (migration 0078,
+ *  mg_count_missing_required) so the form, the queue and a direct API call all
+ *  agree: boolean = any true/false; number = a number; text = non-blank;
+ *  select = one of the options. */
+export function findMissingRequiredAnswers(
+  sections: TemplateSection[],
+  answers: Record<string, unknown> | undefined,
+): string[] {
+  const missing: string[] = [];
+  sections.forEach((sec, si) => {
+    sec.questions.forEach((q, qi) => {
+      if (!q.required) return;
+      const a = answers?.[`${si}:${qi}`];
+      let ok: boolean;
+      switch (q.answerType) {
+        case "boolean":
+          ok = typeof a === "boolean";
+          break;
+        case "number":
+          ok = typeof a === "number" && Number.isFinite(a);
+          break;
+        case "select":
+          ok = typeof a === "string" && (q.options ?? []).includes(a);
+          break;
+        case "text":
+          ok = typeof a === "string" && a.trim() !== "";
+          break;
+        default:
+          ok = a !== undefined && a !== null; // unknown type: any answer
+      }
+      if (!ok) missing.push(`${si}:${qi}`);
+    });
+  });
+  return missing;
+}

@@ -395,8 +395,18 @@ export interface InspectionTemplate {
   description?: string;
   active: boolean;
   sections: TemplateSection[];
+  /** Bumped by the server whenever `sections` changes (migration 0078). */
+  version: number;
   createdBy: string;
   createdAt: number;
+}
+
+/** One immutable layout of a template — what an inspection was answered on. */
+export interface InspectionTemplateVersion {
+  templateId: string;
+  version: number;
+  name: string;
+  sections: TemplateSection[];
 }
 
 export type InspectionStatus =
@@ -410,6 +420,8 @@ export interface Inspection {
   _id: string;
   siteId: string;
   templateId: string;
+  /** The template layout this inspection was started on; never changes. */
+  templateVersion?: number;
   inspectorId: string;
   status: InspectionStatus;
   answers?: Record<string, unknown>;

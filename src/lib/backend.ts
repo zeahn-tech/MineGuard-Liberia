@@ -97,6 +97,7 @@ import {
   type Incident,
   type Inspection,
   type InspectionTemplate,
+  type InspectionTemplateVersion,
   type MapFeature,
   type MapLayerConfig,
   type Role,
@@ -244,6 +245,7 @@ function mapTemplate(r: AnyRow): InspectionTemplate {
     description: r.description ?? undefined,
     active: r.active === true,
     sections: (r.sections ?? []) as InspectionTemplate["sections"],
+    version: typeof r.version === "number" ? r.version : 1,
     createdBy: r.created_by,
     createdAt: toMs(r.created_at),
   };
@@ -254,6 +256,7 @@ function mapInspection(r: AnyRow): Inspection {
     _id: r.id as string,
     siteId: r.site_id,
     templateId: r.template_id,
+    templateVersion: typeof r.template_version === "number" ? r.template_version : undefined,
     inspectorId: r.inspector_id,
     status: r.status,
     answers: (r.answers ?? undefined) as Inspection["answers"],
@@ -4209,6 +4212,29 @@ export const api = {
         return data ? mapTemplate(data) : null;
       }, ["inspection_templates"]),
 
+    /** One recorded layout of a template. An inspection is always read
+     *  against the version it was started on (answers are keyed by position,
+     *  so a later edit must never re-interpret them). RLS: staff only. */
+    getTemplateVersion: (args: { templateId: string; version: number }) =>
+      live<InspectionTemplateVersion | null>(async () => {
+        await requireAuthed();
+        const { data, error } = await supabase
+          .from("inspection_template_versions")
+          .select("*")
+          .eq("template_id", args.templateId)
+          .eq("version", args.version)
+          .maybeSingle();
+        if (error) throw backendError(error);
+        return data
+          ? {
+              templateId: data.template_id as string,
+              version: data.version as number,
+              name: data.name as string,
+              sections: (data.sections ?? []) as InspectionTemplate["sections"],
+            }
+          : null;
+      }, ["inspection_template_versions", "inspection_templates"]),
+
     /** ALL templates regardless of active flag — the template editor's list
      *  (§11: inspection design configurable without a code change). */
     listTemplatesAll: () =>
@@ -4432,6 +4458,8 @@ export const api = {
     createDraft: async (args: {
       siteId: string;
       templateId: string;
+      /** The layout the inspector filled in; omitted = the current version. */
+      templateVersion?: number;
       clientRef?: string;
     }) => {
       const user = await requireStaffUser();
@@ -4453,6 +4481,7 @@ export const api = {
       const id = await insertReturningId("inspections", {
         site_id: args.siteId,
         template_id: args.templateId,
+        template_version: args.templateVersion ?? null,
         inspector_id: user.uid,
         status: "draft",
         client_ref: args.clientRef ?? null,

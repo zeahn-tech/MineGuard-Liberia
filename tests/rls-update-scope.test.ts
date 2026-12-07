@@ -170,6 +170,9 @@ describe("E1: legitimate work is NOT broken", () => {
   test("an inspector still updates their OWN inspection in scope; not their own at an out-of-scope site", async () => {
     await withRole("postgres", null, async (run) => {
       await seed(run, IDS.county, IDS.county);
+      // 0078: submission requires the template's required questions answered;
+      // this test is about SCOPE, so give both drafts a complete answer set.
+      await run(`update public.inspections set answers='{"0:0":true}'::jsonb where id in ('${INSP_A}','${INSP_B}')`);
       await become(run, IDS.county);
       await attempt(run, [
         `update public.inspections set status='submitted' where id='${INSP_A}'`,

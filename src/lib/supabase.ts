@@ -374,6 +374,8 @@ export function backendError(err: unknown): Error {
     // them instead of JSON-round-tripping the whole object at the caller.
     if (message.includes("NOT_REVIEWABLE")) return new Error("NOT_REVIEWABLE");
     if (message.includes("NOT_EDITABLE")) return new Error("NOT_EDITABLE");
+    if (message.includes("REQUIRED_ANSWERS_MISSING")) return new Error(message);
+    if (message.includes("TEMPLATE_VERSION_UNKNOWN")) return new Error("TEMPLATE_VERSION_UNKNOWN");
     if (
       message.includes("FORBIDDEN_ROLE_CHANGE") ||
       message.includes("FORBIDDEN") ||

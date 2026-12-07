@@ -48,6 +48,16 @@ export default function InspectionDetail() {
     api.inspections.getTemplate,
     inspectionTemplateId ? { templateId: inspectionTemplateId as string } : "skip",
   );
+  // Answers are keyed by position, so they are laid out against the exact
+  // template version the inspection was started on (0078), not today's.
+  const pinnedVersion = inspection?.templateVersion;
+  const versionLayout = useQuery(
+    api.inspections.getTemplateVersion,
+    inspectionTemplateId && pinnedVersion !== undefined
+      ? { templateId: inspectionTemplateId as string, version: pinnedVersion }
+      : "skip",
+  );
+  const layoutSections = versionLayout?.sections ?? template?.sections ?? [];
   const review = useMutation(api.inspections.review);
   const addFinding = useMutation(api.inspections.addFinding);
   const updateFindingStatus = useMutation(api.inspections.updateFindingStatus);
@@ -185,7 +195,7 @@ export default function InspectionDetail() {
               individual answers cannot be laid out.
             </p>
           )}
-          {(template?.sections ?? []).map((sec, si) => (
+          {layoutSections.map((sec, si) => (
             <div key={si}>
               <h3 className="text-sm font-semibold">{sec.title}</h3>
               <dl className="mt-2 divide-y divide-border">

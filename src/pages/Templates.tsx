@@ -582,7 +582,8 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
       </div>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Templates already used by submitted inspections can only be
+        Changing a template&apos;s questions creates a new version; inspections already
+        started keep the version they began with. Templates already used by submitted inspections can only be
         unpublished, never archived or deleted (history keeps its shape).
         Archiving is this app&apos;s delete: the row, its history and its audit
         trail stay server-side — rows are never removed. Every change is

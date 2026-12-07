@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
-import { isStaffRole } from "@/lib/types";
+import { isStaffRole, type TemplateSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +51,7 @@ import { toastError, toastSuccess } from "@/lib/feedback";
 import { describeGeolocationError } from "@/lib/site-position";
 import { FormField, invalidControlClass } from "@/components/FormField";
 import { chooseProblem, focusField } from "@/lib/validation";
+import { findMissingRequiredAnswers } from "@/lib/template-schema";
 import { EmptyState } from "@/components/EmptyState";
 
 type TemplateDoc = Doc<"inspectionTemplates">;
@@ -320,6 +321,9 @@ function NewInspectionDialog({
         siteId,
         siteCode: site?.code ?? "site",
         templateId,
+        // Pin the layout this inspection is answered on, so a later template
+        // edit cannot re-interpret the answers (positional keys).
+        templateVersion: templates.find((t) => t._id === templateId)?.version,
         answers: {},
         updatedAt: Date.now(),
       });
@@ -441,6 +445,24 @@ export function LocalInspectionForm() {
       : "skip",
   );
   const template = publishedTemplate ?? fetchedTemplate ?? undefined;
+  // The draft keeps the layout it was started on even if the template has
+  // been edited since (answers are keyed by position).
+  const pinnedVersion = draft?.templateVersion;
+  const versionDiffers =
+    pinnedVersion !== undefined && template !== undefined && template.version !== pinnedVersion;
+  const pinnedLayout = useQuery(
+    api.inspections.getTemplateVersion,
+    draftTemplateId && versionDiffers
+      ? { templateId: draftTemplateId as string, version: pinnedVersion as number }
+      : "skip",
+  );
+  const sections: TemplateSection[] = versionDiffers
+    ? pinnedLayout === null
+      ? (template?.sections ?? [])
+      : (pinnedLayout?.sections ?? [])
+    : (template?.sections ?? []);
+  const [showRequired, setShowRequired] = useState(false);
+  const missingKeys = new Set(findMissingRequiredAnswers(sections, draft?.answers));
   const site = sites?.find((s) => s._id === draft?.siteId);
 
   const saveDraft = (patch: Partial<LocalDraft>) => {
@@ -483,6 +505,21 @@ export function LocalInspectionForm() {
 
   const submit = async () => {
     if (!draft || !clientRef) return;
+    // Required questions are enforced here AND in the database (0078); check
+    // first so the inspector is shown exactly which ones are left.
+    const missing = findMissingRequiredAnswers(sections, draft.answers);
+    if (missing.length > 0) {
+      setShowRequired(true);
+      toast.error(
+        missing.length === 1
+          ? "One required question is still unanswered."
+          : `${missing.length} required questions are still unanswered.`,
+      );
+      document
+        .getElementById(`qwrap-${missing[0]}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     setSaving(true);
     try {
       // 1. Enqueue FIRST — persisted before any network attempt. Awaited so
@@ -492,6 +529,7 @@ export function LocalInspectionForm() {
         siteId: draft.siteId,
         siteCode: draft.siteCode,
         templateId: draft.templateId,
+        templateVersion: draft.templateVersion ?? template?.version,
         answers: draft.answers,
         notes: draft.notes,
         latitude: draft.latitude,
@@ -561,6 +599,12 @@ export function LocalInspectionForm() {
           <p className="text-xs text-muted-foreground">
             {template?.name} · autosaves locally as you type
           </p>
+          {versionDiffers && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              This template was updated after you started. You are finishing the version you
+              began with.
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:items-end">
           <div className="flex gap-2">
@@ -617,7 +661,7 @@ export function LocalInspectionForm() {
 
       {/* Sections */}
       <div className="space-y-8">
-        {(template?.sections ?? []).map((sec, si) => (
+        {sections.map((sec, si) => (
           <section key={si}>
             <h2 className="display border-b border-border pb-2 text-lg">{sec.title}</h2>
             <div className="mt-4 space-y-5">
@@ -625,11 +669,16 @@ export function LocalInspectionForm() {
                 const key = `${si}:${qi}`;
                 const val = draft.answers[key];
                 return (
-                  <div key={key} className="space-y-1.5">
+                  <div key={key} id={`qwrap-${key}`} className="space-y-1.5">
                     <Label htmlFor={`q-${key}`}>
                       {q.label}
                       {q.required && <span className="text-destructive"> *</span>}
                     </Label>
+                    {showRequired && missingKeys.has(key) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        This question is required.
+                      </p>
+                    )}
                     {q.answerType === "boolean" && (
                       <div className="flex gap-2">
                         {[
