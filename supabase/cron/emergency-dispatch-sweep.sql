@@ -1,17 +1,28 @@
 -- OPTIONAL scheduled retry for queued emergency push messages (not applied by migrations).
 -- Requires the pg_cron and pg_net extensions (Supabase: Database -> Extensions) and the
--- edge function secret EMERGENCY_SWEEP_SECRET. Replace the two placeholders, then run once
+-- edge function secret EMERGENCY_SWEEP_SECRET. Replace the THREE placeholders, then run once
 -- in the SQL editor. Runs every minute; it only touches undelivered rows younger than 6 hours.
+--
+-- WHY THE Authorization HEADER: emergency-dispatch is deployed WITH JWT verification (users call it with their own session),
+-- so Supabase's gateway rejects a request that carries no valid JWT before the function ever runs. The project's public
+-- "anon" key (Settings -> API Keys -> Legacy API keys -> anon, the one already shipped in the web app) is a valid JWT, so it
+-- passes the gateway; the function then sees x-sweep-secret and takes the sweep path, ignoring the anon key. The anon key is
+-- public by design; the real protection is x-sweep-secret. (worker-voice-push and notify-push are deployed without JWT
+-- verification, which is why their jobs need no Authorization header.)
+--
+-- BEFORE creating anything, look at what exists:  select jobid, jobname, schedule, active from cron.job order by jobid;
 --
 -- select cron.schedule(
 --   'mineguard-emergency-push-sweep',
 --   '* * * * *',
 --   $$ select net.http_post(
 --        url     := 'https://<PROJECT-REF>.supabase.co/functions/v1/emergency-dispatch',
---        headers := jsonb_build_object('Content-Type','application/json','x-sweep-secret','<EMERGENCY_SWEEP_SECRET>'),
+--        headers := jsonb_build_object('Content-Type','application/json','Authorization','Bearer <ANON_KEY>','x-sweep-secret','<EMERGENCY_SWEEP_SECRET>'),
 --        body    := '{"sweep": true}'::jsonb,
 --        timeout_milliseconds := 20000) $$);
 --
+-- Check it:  select status, count(*) from cron.job_run_details where jobid = (select jobid from cron.job where jobname = 'mineguard-emergency-push-sweep') group by 1;
+--            select status_code, count(*) from net._http_response where created > now() - interval '10 minutes' group by 1;   (200 = accepted; 401 = wrong secret or missing Authorization)
 -- Stop it:  select cron.unschedule('mineguard-emergency-push-sweep');
 -- NOTE: this sends push messages only. If pg_cron/pg_net are unavailable, queued rows stay
 -- queued until a manager presses "Retry push delivery". The secret is stored in cron.job —

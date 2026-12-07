@@ -149,7 +149,7 @@ export default function RegistryLayout() {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(true)}
-                className="rounded-sm border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
+                className="rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="size-5" strokeWidth={1.5} />
@@ -170,7 +170,7 @@ export default function RegistryLayout() {
                   onClick={handleRefresh}
                   aria-label="Refresh — reload data"
                   title="Refresh — reload data"
-                  className="flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+                  className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                 >
                   <RefreshCw className="size-3.5" />
                   {/* icon-only on phones: a label overflows 320px */}

@@ -245,7 +245,7 @@ export default function OperatorTeam() {
     <div className="min-w-0 space-y-8 p-4 md:p-6">
       <header className="min-w-0">
         <p className="kicker">{me.organizationName}</p>
-        <h1 className="display mt-1 text-2xl break-words sm:text-3xl">Team</h1>
+        <h1 className="display mt-1 text-2xl break-words sm:text-3xl">Manage Team</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Invite workers, decide join requests, assign roles, and suspend, remove or block people. You manage only {me.organizationName};
           the Ministry appoints company administrators.

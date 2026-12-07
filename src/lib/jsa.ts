@@ -3,7 +3,8 @@
 // every function here calls a self-authorizing RPC or a row-level-secured read. Hiding a
 // button is a courtesy; the server refuses an unauthorized call regardless. AI is not a
 // principal anywhere: suggestions are inputs a person chooses to keep, and approval is a
-// separate act by a DIFFERENT authorised person.
+// separate act by a DIFFERENT authorised person (except JSAs prepared by a site manager or safety
+// officer, which are approved automatically on submit — migration 0076).
 // ---------------------------------------------------------------------------
 import { supabase } from "./supabase";
 
@@ -33,6 +34,8 @@ export interface Jsa {
   reviewed_by: string | null;
   reviewed_at: string | null;
   review_note: string | null;
+  /** true when a site manager / safety officer prepared it and it was approved on submit (migration 0076) */
+  auto_approved?: boolean;
   created_at: string;
 }
 export interface JsaSite { id: string; name: string; code: string }

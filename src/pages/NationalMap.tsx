@@ -323,7 +323,7 @@ export default function NationalMap() {
                 key={cfg.id}
                 type="button"
                 aria-pressed={on}
-                className={`layer-toggle rounded-full border px-3 py-1 text-xs transition ${
+                className={`layer-toggle rounded uppercase tracking-wide border px-3 py-1 text-xs transition ${
                   on ? "bg-background border-border shadow-sm" : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-accent"
                 }`}
                 onClick={() => toggleLayer(cfg.id, on)}
@@ -343,7 +343,7 @@ export default function NationalMap() {
               type="button"
               aria-pressed={filters.levels.includes(l)}
               onClick={() => toggleLevel(l)}
-              className={`rounded-full border px-2.5 py-0.5 ${
+              className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                 filters.levels.includes(l) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
               }`}
             >
@@ -357,7 +357,7 @@ export default function NationalMap() {
               type="button"
               aria-pressed={filters.counties.includes(c)}
               onClick={() => toggleCounty(c)}
-              className={`rounded-full border px-2.5 py-0.5 ${
+              className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                 filters.counties.includes(c) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
               }`}
             >
@@ -388,7 +388,7 @@ export default function NationalMap() {
                   type="button"
                   aria-pressed={registryShown.includes(k)}
                   onClick={() => toggleRegistry(k)}
-                  className={`rounded-full border px-2.5 py-0.5 ${
+                  className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                     registryShown.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
                   }`}
                 >
@@ -412,7 +412,7 @@ export default function NationalMap() {
                 type="button"
                 aria-pressed={statusFilter.includes(k)}
                 onClick={() => toggleStatus(k)}
-                className={`rounded-full border px-2.5 py-0.5 ${
+                className={`rounded uppercase tracking-wide border px-2.5 py-0.5 ${
                   statusFilter.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
                 }`}
                 title={STATUS_META[k].description}

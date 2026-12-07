@@ -640,7 +640,7 @@ export function LocalInspectionForm() {
                             key={String(o.v)}
                             type="button"
                             onClick={() => saveDraft({ answers: { ...draft.answers, [key]: o.v } })}
-                            className={`rounded-sm border px-4 py-1.5 text-sm transition-colors ${
+                            className={`rounded uppercase tracking-wide border px-4 py-1.5 text-sm transition-colors ${
                               val === o.v
                                 ? "border-foreground bg-foreground text-background"
                                 : "border-border bg-card hover:bg-accent"

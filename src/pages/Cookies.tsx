@@ -121,7 +121,7 @@ function CookieSettingsButton() {
       <button
         type="button"
         onClick={reopenConsent}
-        className="min-h-10 shrink-0 rounded-sm border border-border px-3 text-sm font-medium hover:bg-muted"
+        className="min-h-10 shrink-0 rounded uppercase tracking-wide border border-border px-3 text-sm font-medium hover:bg-muted"
       >
         Change settings
       </button>
