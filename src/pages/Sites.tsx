@@ -383,7 +383,7 @@ function RegisterSiteDialog({
               {new Date(restoredAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. The map position
               isn't kept in drafts — set it again.
             </span>
-            <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={discardDraft}>
+            <button type="button" className="font-normal text-foreground underline underline-offset-2" onClick={discardDraft}>
               Start over
             </button>
           </p>

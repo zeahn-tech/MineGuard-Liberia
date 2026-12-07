@@ -5,6 +5,7 @@
 // operator does with a finding is respond to its corrective action.
 // ---------------------------------------------------------------------------
 
+import { levelChipClass } from "@/lib/severity";
 import {
   Card,
   CardContent,
@@ -21,16 +22,7 @@ import { FileCheck2 } from "lucide-react";
 import { FindingsCharts } from "@/components/OperatorMiniCharts";
 
 function severityClasses(sev: Severity): string {
-  switch (sev) {
-    case "critical":
-      return "bg-destructive/15 text-destructive border-destructive/30";
-    case "high":
-      return "bg-destructive/10 text-destructive border-destructive/25";
-    case "medium":
-      return "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30";
-    default:
-      return "bg-muted text-muted-foreground border-border";
-  }
+  return levelChipClass(sev);
 }
 
 export default function OperatorFindings() {
