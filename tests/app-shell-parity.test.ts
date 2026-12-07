@@ -39,9 +39,9 @@ describe.each(SHELLS)("app shell parity — $name", ({ file }) => {
     expect(src).not.toMatch(/\{mobileNavOpen && \(/);
   });
 
-  test("the menu button uses the shared bordered-square style", () => {
+  test("the menu button uses the shared bordered rounded style", () => {
     expect(src).toContain(
-      "rounded-sm border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden",
+      "rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden",
     );
   });
 
