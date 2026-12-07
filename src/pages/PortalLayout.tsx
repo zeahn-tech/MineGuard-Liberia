@@ -100,7 +100,6 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/map", label: "National Map", icon: Map },
   { to: "/portal/companies", label: "Companies", icon: Building2, adminOnly: true },
   { to: "/portal/site-requests", label: "Site Requests", icon: MapPinPlus, adminOnly: true },
-  { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/boundaries", label: "Map Boundaries", icon: Layers, adminOnly: true },
   { to: "/portal/inspections", label: "Field Inspections", icon: FileCheck2 },
   { to: "/portal/corrective-actions", label: "Corrective Actions", icon: ShieldCheck },
@@ -118,6 +117,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/risk-config", label: "Risk Model", icon: Scale },
   { to: "/portal/templates", label: "Templates", icon: ClipboardList },
   { to: "/portal/profile", label: "My Profile", icon: UserRound },
+  { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
 ];
 
@@ -388,7 +388,7 @@ export default function PortalLayout() {
             <div className="flex items-center gap-3 px-4 py-3 md:px-6">
               <button
                 onClick={() => setMobileNavOpen(true)}
-                className="rounded-sm border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
+                className="rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="size-5" strokeWidth={1.5} />
@@ -410,7 +410,7 @@ export default function PortalLayout() {
                   <button
                     onClick={handleSyncNow}
                     disabled={syncing}
-                    className="flex items-center gap-1.5 rounded-sm border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+                    className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
                   >
                     <CloudOff className="size-3.5" />
                     {/* Keep the label compact on phones so the bell beside it
@@ -429,7 +429,7 @@ export default function PortalLayout() {
                     disabled={syncing}
                     aria-label="Refresh — sync queue and reload data"
                     title="Refresh — sync queue and reload data"
-                    className="flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+                    className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                   >
                     <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
                     {/* icon-only on phones: the full label overflowed 320px */}
@@ -689,7 +689,7 @@ function SeedButton({ onSeed }: { onSeed: () => void }) {
   return (
     <button
       onClick={onSeed}
-      className="fixed bottom-4 right-4 z-30 flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-2 text-xs text-muted-foreground shadow-sm transition-colors hover:bg-accent"
+      className="fixed bottom-4 right-4 z-30 flex items-center gap-1.5 rounded uppercase tracking-wide border border-border bg-card px-3 py-2 text-xs text-muted-foreground shadow-sm transition-colors hover:bg-accent"
     >
       <Command className="size-3.5" /> Load demo data
     </button>

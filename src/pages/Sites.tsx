@@ -140,7 +140,7 @@ export default function Sites() {
           {canScrollLeft && (
             <button
               type="button"
-              className="absolute left-1 top-1/2 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur transition-colors hover:bg-accent"
+              className="absolute left-1 top-1/2 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded border border-border bg-background/90 shadow-sm backdrop-blur transition-colors hover:bg-accent"
               onClick={() => pan(-1)}
               aria-label="Scroll table left"
             >
@@ -150,7 +150,7 @@ export default function Sites() {
           {canScrollRight && (
             <button
               type="button"
-              className="absolute right-1 top-1/2 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background/90 shadow-sm backdrop-blur transition-colors hover:bg-accent"
+              className="absolute right-1 top-1/2 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded border border-border bg-background/90 shadow-sm backdrop-blur transition-colors hover:bg-accent"
               onClick={() => pan(1)}
               aria-label="Scroll table right"
             >

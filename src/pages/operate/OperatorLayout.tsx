@@ -98,7 +98,7 @@ const OPERATOR_NAV = [
   { to: "/operate/voice", label: "Worker Voice", icon: Megaphone },
   { to: "/operate/voice-review", label: "Voice review", icon: Inbox, voiceReviewOnly: true },
   { to: "/operate/ministry-requests", label: "Ministry requests", icon: Landmark, voiceReviewOnly: true },
-  { to: "/operate/team", label: "Team", icon: Users, adminOnly: true },
+  { to: "/operate/team", label: "Manage Team", icon: Users, adminOnly: true },
   { to: "/operate/site-requests", label: "Site requests", icon: MapPinPlus, adminOnly: true },
   { to: "/operate/analytics", label: "Safety analytics", icon: BarChart3 },
   { to: "/operate/activity", label: "Activity", icon: History, adminOnly: true },
@@ -330,7 +330,7 @@ export default function OperatorLayout() {
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(true)}
-                  className="rounded-sm border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
+                  className="rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
                   aria-label="Open navigation menu"
                 >
                   <Menu className="size-5" strokeWidth={1.5} />
@@ -356,7 +356,7 @@ export default function OperatorLayout() {
                       type="button"
                       onClick={() => void handleSyncNow()}
                       disabled={syncing}
-                      className="flex items-center gap-1.5 rounded-sm border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+                      className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-destructive/40 bg-destructive/5 px-2.5 py-1.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
                     >
                       <CloudOff className="size-3.5" />
                       {/* Keep the label compact on phones so the bell beside it
@@ -376,7 +376,7 @@ export default function OperatorLayout() {
                       disabled={syncing}
                       aria-label="Refresh — sync queue and reload data"
                       title="Refresh — sync queue and reload data"
-                      className="flex items-center gap-1.5 rounded-sm border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+                      className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                     >
                       <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
                       {/* icon-only on phones: the full label overflowed 320px */}
