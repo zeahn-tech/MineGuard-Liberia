@@ -23,6 +23,7 @@
 //    the caller's scope and the upload path re-derives site visibility.
 // ---------------------------------------------------------------------------
 
+import { RefreshButton } from "@/components/RefreshButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -51,7 +52,6 @@ import {
   ImageIcon,
   Loader2,
   Paperclip,
-  RefreshCw,
   Upload,
 } from "lucide-react";
 import { isStaffRole, type Evidence } from "@/lib/types";
@@ -581,15 +581,13 @@ function ListLoading({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="py-4 text-sm text-muted-foreground" role="alert">
       <p>Evidence is taking too long to load. Check your connection.</p>
-      <Button
+      <RefreshButton
         type="button"
         variant="outline"
         size="sm"
         className="mt-2"
         onClick={onRetry}
-      >
-        <RefreshCw className="size-3.5" /> Try again
-      </Button>
+      >Try again</RefreshButton>
     </div>
   );
 }
@@ -757,14 +755,12 @@ function EvidenceCard({ ev }: { ev: Evidence }) {
                   {typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev"}
                 </span>
               </span>
-              <Button
+              <RefreshButton
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => retry()}
-              >
-                <RefreshCw className="size-3.5" /> Try again
-              </Button>
+              >Try again</RefreshButton>
             </div>
           )}
           {state === "ready" && url && !mediaFailed && isImage && (
@@ -801,14 +797,12 @@ function EvidenceCard({ ev }: { ev: Evidence }) {
               role="alert"
             >
               <span>This file can&apos;t be previewed here.</span>
-              <Button
+              <RefreshButton
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => retry()}
-              >
-                <RefreshCw className="size-3.5" /> Reload
-              </Button>
+              >Reload</RefreshButton>
             </div>
           )}
         </div>
