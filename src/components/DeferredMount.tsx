@@ -17,6 +17,7 @@ export function DeferredMount({
   minHeight = 320,
   rootMargin = "600px",
   label = "section",
+  when = "visible",
 }: {
   children: ReactNode;
   /** Height reserved for the placeholder, in px. */
@@ -24,15 +25,35 @@ export function DeferredMount({
   /** How far before it enters the screen the content is mounted. */
   rootMargin?: string;
   label?: string;
+  /**
+   * "visible": build it when the reader nears it (default).
+   * "idle": build it shortly after the page is on screen, in its own idle slot. For content that matters
+   * when printed or exported, where waiting for a scroll would leave it out.
+   */
+  when?: "visible" | "idle";
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState(() => typeof IntersectionObserver === "undefined");
 
   useEffect(() => {
     if (show) return;
+    const reveal = () => setShow(true);
+    if (when === "idle") {
+      // Each instance takes its own idle slot, so several heavy blocks do not land in one long task.
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+        cancelIdleCallback?: (h: number) => void;
+      };
+      window.addEventListener("beforeprint", reveal);
+      if (w.requestIdleCallback) {
+        const h = w.requestIdleCallback(reveal, { timeout: 1500 });
+        return () => { w.cancelIdleCallback?.(h); window.removeEventListener("beforeprint", reveal); };
+      }
+      const t = window.setTimeout(reveal, 120);
+      return () => { window.clearTimeout(t); window.removeEventListener("beforeprint", reveal); };
+    }
     const el = ref.current;
     if (!el) return;
-    const reveal = () => setShow(true);
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) reveal();
@@ -46,7 +67,7 @@ export function DeferredMount({
       io.disconnect();
       window.removeEventListener("beforeprint", reveal);
     };
-  }, [show, rootMargin]);
+  }, [show, rootMargin, when]);
 
   if (show) return <>{children}</>;
   return (
