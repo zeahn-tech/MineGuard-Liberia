@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { askAiAssistant, type AiAssistResponse } from "@/lib/ai-assist";
 import { AiFooter, AiHeader, KindBadge, aiFailure } from "@/components/AiOutputNotice";
-import { canReview, explainJsaError, jsaSites, listJsas, newKey, RISK_LEVELS, reviewJsa, saveJsa, submitJsa, type Jsa, type JsaHazard, type JsaSite } from "@/lib/jsa";
+import { canReview, explainJsaError, newKey, RISK_LEVELS, reviewJsa, saveJsa, submitJsa, type Jsa, type JsaHazard, type JsaSite } from "@/lib/jsa";
+import { loadJsaOverview } from "@/lib/jsa-warm";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoading } from "@/components/PageLoading";
 import { PPE } from "@/data/safety-reference";
@@ -174,25 +175,41 @@ export default function JsaPage() {
   const [loadErr, setLoadErr] = useState<string | null>(null);
 
   const [tick, setTick] = useState(0);
+
+  // 1. The list and the sites: shared with route-preload, so on a tab tap they are usually already here.
+  //    The page appears as soon as these two arrive — nothing else blocks it.
   useEffect(() => {
     let live = true;
-    void (async () => {
-      let sitesFailed = false;
-      const [list, s] = await Promise.all([
-        listJsas(),
-        jsaSites().catch(() => { sitesFailed = true; return [] as JsaSite[]; }),
-      ]);
-      const { supabase } = await import("@/lib/supabase");
-      const { data } = await supabase.auth.getUser();
-      const submittedSites = [...new Set(list.filter((j) => j.status === "submitted").map((j) => j.site_id))];
-      const ok = await Promise.all(submittedSites.map(async (id) => ((await canReview(id)) ? id : null)));
-      return { list, s, sitesFailed, uid: data.user?.id ?? null, ok: new Set(ok.filter((x): x is string => !!x)) };
-    })().then((r) => {
-      if (!live) return;
-      setMe(r.uid); setItems(r.list); setSites(r.s); setSitesFailed(r.sitesFailed); setReviewable(r.ok);
-    }, () => { if (live) setLoadErr("JSAs could not be loaded. Nothing has been changed."); });
+    loadJsaOverview(tick > 0).then(
+      (r) => {
+        if (!live) return;
+        setItems(r.list); setSites(r.sites); setSitesFailed(r.sitesFailed); setLoadErr(null);
+      },
+      () => { if (live) setLoadErr("JSAs could not be loaded. Nothing has been changed."); },
+    );
     return () => { live = false; };
   }, [tick]);
+
+  // 2. Who is signed in: read from the stored session (no network round trip).
+  useEffect(() => {
+    let live = true;
+    void import("@/lib/supabase").then(async ({ supabase }) => {
+      const { data } = await supabase.auth.getSession();
+      if (live) setMe(data.session?.user?.id ?? null);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  // 3. Which submitted JSAs this person may review: fills in after the page is already on screen.
+  useEffect(() => {
+    if (!items) return;
+    let live = true;
+    const submittedSites = [...new Set(items.filter((j) => j.status === "submitted").map((j) => j.site_id))];
+    void Promise.all(submittedSites.map(async (id) => ((await canReview(id)) ? id : null))).then((ok) => {
+      if (live) setReviewable(new Set(ok.filter((x): x is string => !!x)));
+    });
+    return () => { live = false; };
+  }, [items]);
 
   const done = () => { setMode("list"); setTick((t) => t + 1); };
   if (loadErr) return <p role="alert" className="p-4 text-sm">{loadErr}</p>;
