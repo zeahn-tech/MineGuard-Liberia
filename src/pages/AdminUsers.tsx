@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
+import { takeOrLoad } from "@/lib/warm-cache";
 import type { AdminUserRow } from "@/lib/types";
 import { Loader2, Search, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -56,8 +57,10 @@ export default function AdminUsers() {
   useEffect(() => {
     if (user?.role !== "admin") return;
     let live = true;
-    api.adminUsers
-      .search({ query: term, offset: 0 })
+    // The first, unfiltered page may already be on its way (started when the tab was touched).
+    const first = reload === 0 && term === "";
+    const load = () => api.adminUsers.search({ query: term, offset: 0 });
+    (first ? takeOrLoad("users.first", load) : load())
       .then((r) => {
         if (!live) return;
         setRows(r);
