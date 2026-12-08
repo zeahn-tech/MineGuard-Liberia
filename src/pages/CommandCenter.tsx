@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import TrendsPanel from "@/components/TrendsPanel";
 import SiteStatusBoard from "@/components/SiteStatusBoard";
 import CommandCenterCharts from "@/components/CommandCenterCharts";
+import { DeferredMount } from "@/components/DeferredMount";
 import { ArrowRight, ShieldAlert, TriangleAlert } from "lucide-react";
 import { PageLoading } from "@/components/PageLoading";
 
@@ -136,14 +137,20 @@ export default function CommandCenter() {
         <StatCell label="Inspection coverage" value={stats.inspectionCoveragePct} suffix="%" sub="sites with an approved inspection" />
       </div>
 
-      <CommandCenterCharts
-        stats={stats}
-        reports={communityReports}
-        observations={observations}
-        priority={priority.map((r) => ({ siteId: r.siteId, label: siteById.get(r.siteId)?.name ?? "Site", value: r.score }))}
-      />
+      {/* Heavy chart panels below the fold are built when the reader nears them, not all at once on open
+          (that was a 400+ ms stall on low-end phones). */}
+      <DeferredMount minHeight={520} label="command-center-charts">
+        <CommandCenterCharts
+          stats={stats}
+          reports={communityReports}
+          observations={observations}
+          priority={priority.map((r) => ({ siteId: r.siteId, label: siteById.get(r.siteId)?.name ?? "Site", value: r.score }))}
+        />
+      </DeferredMount>
 
-      <SiteStatusBoard />
+      <DeferredMount minHeight={420} label="site-status-board">
+        <SiteStatusBoard />
+      </DeferredMount>
 
       <div className="grid min-w-0 grid-cols-1 gap-8 lg:grid-cols-2">
         {/* Priority sites */}
