@@ -5,7 +5,6 @@ import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
 import { isStaffRole, type TemplateSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -51,7 +50,9 @@ import { toastError, toastSuccess } from "@/lib/feedback";
 import { describeGeolocationError } from "@/lib/site-position";
 import { FormField, invalidControlClass } from "@/components/FormField";
 import { chooseProblem, focusField } from "@/lib/validation";
-import { findMissingRequiredAnswers } from "@/lib/template-schema";
+import { findMissingRequiredAnswers, templateFitsMineral } from "@/lib/template-schema";
+import { QuestionControl } from "@/components/QuestionControl";
+import { InspectionAssignments } from "@/components/InspectionAssignments";
 import { EmptyState } from "@/components/EmptyState";
 
 type TemplateDoc = Doc<"inspectionTemplates">;
@@ -148,6 +149,8 @@ export default function Inspections() {
           <Download className="size-4" /> Export CSV
         </Button>
       </header>
+
+      {isStaff && <InspectionAssignments drafts={localDrafts} />}
 
       {feed.hasMore && (
         <div className="flex justify-center">
@@ -297,14 +300,22 @@ function NewInspectionDialog({
   const [templateId, setTemplateId] = useState<string>(templates[0]?._id ?? "");
   const [siteError, setSiteError] = useState<string | undefined>();
   const [templateError, setTemplateError] = useState<string | undefined>();
+  // A template can be limited to certain minerals; offer only those that fit
+  // the chosen site (the database enforces the same rule).
+  const chosenSite = sites.find((s) => s._id === siteId);
+  const available = chosenSite
+    ? templates.filter((t) => templateFitsMineral(t, chosenSite.mineralType))
+    : templates;
 
   const start = async () => {
     const siteIssue = chooseProblem(siteId, "the site you are inspecting");
-    const templateIssue = templateId
+    const templateIssue = available.some((t) => t._id === templateId)
       ? undefined
       : templates.length === 0
         ? "No inspection template is available yet. An administrator needs to publish one first."
-        : "Choose the inspection template from the list.";
+        : available.length === 0
+          ? "No published template is set up for this site's mineral. Ask an administrator."
+          : "Choose the inspection template from the list.";
     setSiteError(siteIssue);
     setTemplateError(templateIssue);
     if (siteIssue || templateIssue) {
@@ -359,6 +370,12 @@ function NewInspectionDialog({
                 onChange={(e) => {
                   setSiteId(e.target.value);
                   if (siteError) setSiteError(chooseProblem(e.target.value, "the site you are inspecting"));
+                  const next = sites.find((s) => s._id === e.target.value);
+                  const fit = next
+                    ? templates.filter((t) => templateFitsMineral(t, next.mineralType))
+                    : templates;
+                  if (!fit.some((t) => t._id === templateId)) setTemplateId(fit[0]?._id ?? "");
+                  setTemplateError(undefined);
                 }}
               >
                 <option value="">Select site…</option>
@@ -381,7 +398,7 @@ function NewInspectionDialog({
                   if (templateError) setTemplateError(undefined);
                 }}
               >
-                {templates.map((t) => (
+                {available.map((t) => (
                   <option key={t._id} value={t._id}>
                     {t.name}
                   </option>
@@ -679,65 +696,14 @@ export function LocalInspectionForm() {
                         This question is required.
                       </p>
                     )}
-                    {q.answerType === "boolean" && (
-                      <div className="flex gap-2">
-                        {[
-                          { v: true, l: "Yes" },
-                          { v: false, l: "No" },
-                        ].map((o) => (
-                          <button
-                            key={String(o.v)}
-                            type="button"
-                            onClick={() => saveDraft({ answers: { ...draft.answers, [key]: o.v } })}
-                            className={`rounded uppercase tracking-wide border px-4 py-1.5 text-sm transition-colors ${
-                              val === o.v
-                                ? "border-foreground bg-foreground text-background"
-                                : "border-border bg-card hover:bg-accent"
-                            }`}
-                          >
-                            {o.l}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {q.answerType === "select" && (
-                      <select
-                        id={`q-${key}`}
-                        className="w-full max-w-sm rounded-sm border border-input bg-card px-3 py-2 text-sm"
-                        value={typeof val === "string" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({ answers: { ...draft.answers, [key]: e.target.value } })
-                        }
-                      >
-                        <option value="">Select…</option>
-                        {(q.options ?? []).map((o) => (
-                          <option key={o} value={o}>{o}</option>
-                        ))}
-                      </select>
-                    )}
-                    {q.answerType === "number" && (
-                      <Input
-                        type="number"
-                        id={`q-${key}`}
-                        className="max-w-[180px]"
-                        value={typeof val === "number" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({
-                            answers: { ...draft.answers, [key]: e.target.value === "" ? undefined : Number(e.target.value) },
-                          })
-                        }
-                      />
-                    )}
-                    {q.answerType === "text" && (
-                      <Textarea
-                        rows={2}
-                        id={`q-${key}`}
-                        value={typeof val === "string" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({ answers: { ...draft.answers, [key]: e.target.value } })
-                        }
-                      />
-                    )}
+                    <QuestionControl
+                      q={q}
+                      id={`q-${key}`}
+                      value={val}
+                      onChange={(next) =>
+                        saveDraft({ answers: { ...draft.answers, [key]: next } })
+                      }
+                    />
                   </div>
                 );
               })}

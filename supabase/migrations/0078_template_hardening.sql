@@ -246,4 +246,14 @@ create trigger inspections_required_answers
   before update on public.inspections
   for each row execute function public.mg_guard_inspection_required();
 
+-- Posture: none of these is an RPC. Postgres grants EXECUTE to PUBLIC on new
+-- functions by default, which would expose them to the anonymous API role
+-- (supabase/checks/security_posture.sql rule 5). Triggers need no EXECUTE
+-- privilege at fire time, and the definer functions call each other as owner.
+revoke all on function public.mg_template_version_stamp()          from public, anon, authenticated;
+revoke all on function public.mg_template_version_record()         from public, anon, authenticated;
+revoke all on function public.mg_inspection_pin_template_version() from public, anon, authenticated;
+revoke all on function public.mg_guard_inspection_required()       from public, anon, authenticated;
+revoke all on function public.mg_count_missing_required(jsonb, jsonb) from public, anon, authenticated;
+
 commit;

@@ -376,6 +376,15 @@ export function backendError(err: unknown): Error {
     if (message.includes("NOT_EDITABLE")) return new Error("NOT_EDITABLE");
     if (message.includes("REQUIRED_ANSWERS_MISSING")) return new Error(message);
     if (message.includes("TEMPLATE_VERSION_UNKNOWN")) return new Error("TEMPLATE_VERSION_UNKNOWN");
+    for (const token of [
+      "TEMPLATE_NOT_FOR_SITE",
+      "ASSIGNMENT_MISMATCH",
+      "ASSIGNMENT_CLOSED",
+      "ASSIGNEE_NOT_STAFF",
+      "ASSIGNMENT_TEMPLATE_UNAVAILABLE",
+    ]) {
+      if (message.includes(token)) return new Error(token);
+    }
     if (
       message.includes("FORBIDDEN_ROLE_CHANGE") ||
       message.includes("FORBIDDEN") ||

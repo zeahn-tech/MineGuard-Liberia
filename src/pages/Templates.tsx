@@ -42,13 +42,23 @@ import {
 } from "@/components/ui/select";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api, validateTemplateSections } from "@/lib/backend";
-import { describeTemplateError } from "@/lib/template-schema";
+import { describeTemplateError, normalizeMineralTypes } from "@/lib/template-schema";
+import { QuestionControl } from "@/components/QuestionControl";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { InspectionTemplate, TemplateSection } from "@/lib/types";
 import {
   Archive,
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Eye,
   FileCheck2,
   Loader2,
   Plus,
@@ -95,6 +105,8 @@ export function TemplateList() {
   const templatesQ = useQuery(api.inspections.listTemplatesAll);
   const setActive = useMutation(api.inspections.setTemplateActive);
   const archive = useMutation(api.inspections.archiveTemplate);
+  const saveCopy = useMutation(api.inspections.saveTemplate);
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState<InspectionTemplate | null>(null);
 
@@ -108,6 +120,26 @@ export function TemplateList() {
     } catch (err) {
       toast.error(friendlyError(err, "Could not change the template."));
     } finally {
+      setBusy(false);
+    }
+  };
+
+  // Start a new template from an existing one: same questions, unpublished,
+  // opened straight in the editor. The original is untouched.
+  const duplicate = async (t: InspectionTemplate) => {
+    setBusy(true);
+    try {
+      const id = await saveCopy({
+        name: `Copy of ${t.name}`.slice(0, 120),
+        description: t.description,
+        active: false,
+        sections: JSON.parse(JSON.stringify(t.sections)),
+        mineralTypes: t.mineralTypes,
+      });
+      toast.success("Copied — it's unpublished until you publish it.");
+      navigate(`/portal/templates/${id}`);
+    } catch (err) {
+      toast.error(friendlyError(err, "Could not copy the template."));
       setBusy(false);
     }
   };
@@ -178,6 +210,7 @@ export function TemplateList() {
                   </p>
                   <p className="text-xs break-words text-muted-foreground">
                     {t.sections.length} section{t.sections.length === 1 ? "" : "s"} · {qCount} question{qCount === 1 ? "" : "s"}
+                    {t.mineralTypes && t.mineralTypes.length > 0 ? ` · ${t.mineralTypes.join(", ")} sites only` : ""}
                     {t.description ? ` · ${t.description}` : ""}
                   </p>
                 </div>
@@ -187,6 +220,16 @@ export function TemplateList() {
                       Edit
                     </Button>
                   </Link>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`Duplicate template ${t.name}`}
+                    title="Duplicate (starts unpublished)"
+                    onClick={() => void duplicate(t)}
+                  >
+                    <Copy className="size-3.5" />
+                  </Button>
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => void toggleActive(t)}>
                     {t.active ? "Unpublish" : "Publish"}
                   </Button>
@@ -252,6 +295,9 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [active, setActive] = useState(existing?.active ?? false);
+  const [mineralText, setMineralText] = useState((existing?.mineralTypes ?? []).join(", "));
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const mineralList = useMemo(() => normalizeMineralTypes(mineralText.split(",")), [mineralText]);
   const [sections, setSections] = useState<TemplateSection[]>(
     existing ? JSON.parse(JSON.stringify(existing.sections)) : [blankSection()],
   );
@@ -266,6 +312,7 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
     name !== existing.name ||
     description !== (existing.description ?? "") ||
     active !== existing.active ||
+    JSON.stringify(mineralList) !== JSON.stringify(normalizeMineralTypes(existing.mineralTypes)) ||
     JSON.stringify(sections) !== JSON.stringify(existing.sections);
 
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -276,6 +323,7 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
     ? dirty
     : name.trim() !== "" ||
       description.trim() !== "" ||
+      mineralText.trim() !== "" ||
       JSON.stringify(sections) !== JSON.stringify([blankSection()]);
   useEffect(() => {
     if (!hasUnsaved || busy) return;
@@ -328,6 +376,7 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
         description: description || undefined,
         active,
         sections,
+        mineralTypes: mineralList,
       });
       toastSuccess(
         existing
@@ -369,11 +418,28 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
             {existing ? `Edit: ${existing.name}` : "New inspection template"}
           </h1>
         </div>
-        <Button disabled={busy || !dirty || validationError !== null || !name.trim()} onClick={() => void doSave()}>
-          {busy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Save className="mr-1.5 size-4" strokeWidth={1.5} />}
-          {existing ? "Save changes" : "Create template"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={busy || validationError !== null}
+            onClick={() => setPreviewOpen(true)}
+            title="See the form exactly as an inspector will, using your unsaved changes"
+          >
+            <Eye className="mr-1.5 size-4" strokeWidth={1.5} /> Preview
+          </Button>
+          <Button disabled={busy || !dirty || validationError !== null || !name.trim()} onClick={() => void doSave()}>
+            {busy ? <Loader2 className="mr-1.5 size-4 animate-spin" /> : <Save className="mr-1.5 size-4" strokeWidth={1.5} />}
+            {existing ? "Save changes" : "Create template"}
+          </Button>
+        </div>
       </div>
+
+      <TemplatePreviewDialog
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+        name={name}
+        sections={sections}
+      />
 
       {/* Identity */}
       <Card className="paper min-w-0 rounded-none border-border shadow-none">
@@ -414,6 +480,20 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
               placeholder="What this inspection covers"
               disabled={busy}
             />
+          </div>
+          <div className="min-w-0 space-y-1.5 sm:col-span-2">
+            <Label htmlFor="tpl-minerals">Only for these minerals (optional)</Label>
+            <Input
+              id="tpl-minerals"
+              value={mineralText}
+              onChange={(e) => setMineralText(e.target.value)}
+              placeholder="e.g. Gold, Diamond — leave empty to use at every site"
+              disabled={busy}
+            />
+            <p className="text-xs text-muted-foreground">
+              Comma-separated. Inspectors only see this template, and it can only be assigned,
+              for sites whose mineral matches. Sites with no mineral recorded won&apos;t match.
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -521,12 +601,14 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
                               <SelectItem value="boolean">Yes / No</SelectItem>
                               <SelectItem value="text">Text</SelectItem>
                               <SelectItem value="number">Number</SelectItem>
-                              <SelectItem value="select">Choice list</SelectItem>
+                              <SelectItem value="select">Choice list (pick one)</SelectItem>
+                              <SelectItem value="multiselect">Choice list (pick several)</SelectItem>
+                              <SelectItem value="date">Date</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
                       </div>
-                      {q.answerType === "select" && (
+                      {(q.answerType === "select" || q.answerType === "multiselect") && (
                         <div className="mt-2 min-w-0 space-y-1.5">
                           <Label htmlFor={`q-opts-${si}-${qi}`}>Choices (comma-separated)</Label>
                           <Input
@@ -610,6 +692,68 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** The form exactly as an inspector sees it (same controls), with the editor's
+ *  UNSAVED changes. Answers are local to the dialog and never stored. */
+function TemplatePreviewDialog({
+  open,
+  onOpenChange,
+  name,
+  sections,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  name: string;
+  sections: TemplateSection[];
+}) {
+  const [answers, setAnswers] = useState<Record<string, unknown>>({});
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) setAnswers({});
+      }}
+    >
+      <DialogContent className="paper max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Preview: {name.trim() || "Untitled template"}</DialogTitle>
+          <DialogDescription>
+            This is what an inspector will see. Try it out — nothing here is saved.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-6">
+          {sections.map((sec, si) => (
+            <section key={si}>
+              <h3 className="display border-b border-border pb-2 text-base">
+                {sec.title.trim() || `Section ${si + 1}`}
+              </h3>
+              <div className="mt-3 space-y-4">
+                {sec.questions.map((q, qi) => {
+                  const key = `${si}:${qi}`;
+                  return (
+                    <div key={key} className="space-y-1.5">
+                      <Label htmlFor={`pv-${key}`}>
+                        {q.label.trim() || `Question ${qi + 1}`}
+                        {q.required && <span className="text-destructive"> *</span>}
+                      </Label>
+                      <QuestionControl
+                        q={q}
+                        id={`pv-${key}`}
+                        value={answers[key]}
+                        onChange={(next) => setAnswers((a) => ({ ...a, [key]: next }))}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

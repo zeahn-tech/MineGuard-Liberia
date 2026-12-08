@@ -67,6 +67,8 @@ export type QueueItem = {
   siteCode: string;
   templateId?: string;
   templateVersion?: number;
+  /** Assignment this inspection fulfils (migration 0079); optional. */
+  assignmentId?: string;
   answers?: Record<string, unknown>;
   notes?: string;
   latitude?: number;
@@ -110,6 +112,8 @@ export type LocalDraft = {
   templateId: string;
   /** Layout this draft's answers are keyed against (migration 0078). */
   templateVersion?: number;
+  /** Assignment this inspection fulfils (migration 0079); optional. */
+  assignmentId?: string;
   answers: Record<string, unknown>;
   notes?: string;
   latitude?: number;
@@ -279,6 +283,8 @@ export function enqueueInspectionSubmission(item: {
   siteCode: string;
   templateId: string;
   templateVersion?: number;
+  /** Assignment this inspection fulfils (migration 0079); optional. */
+  assignmentId?: string;
   answers: Record<string, unknown>;
   notes?: string;
   latitude?: number;
@@ -500,6 +506,7 @@ type Api = {
     siteId: string;
     templateId: string;
     templateVersion?: number;
+    assignmentId?: string;
     clientRef: string;
   }) => Promise<string>;
   updateDraft?: (args: {
@@ -559,6 +566,7 @@ async function runItem(item: QueueItem, api: Api): Promise<string | null> {
       siteId: item.siteId,
       templateId: item.templateId,
       templateVersion: item.templateVersion,
+      assignmentId: item.assignmentId,
       clientRef: item.clientRef,
     });
     await api.updateDraft({

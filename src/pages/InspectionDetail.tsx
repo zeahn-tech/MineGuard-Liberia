@@ -23,6 +23,7 @@ import { isStaffRole } from "@/lib/types";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
+import { formatAnswer } from "@/lib/answer-format";
 
 const SEV_STYLES: Record<string, string> = {
   low: levelTextClass("low"),
@@ -206,13 +207,7 @@ export default function InspectionDetail() {
                     <div key={key} className="grid grid-cols-2 gap-4 py-2 text-sm">
                       <dt className="text-muted-foreground">{q.label}</dt>
                       <dd>
-                        {v === undefined || v === "" ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : typeof v === "boolean" ? (
-                          v ? "Yes" : "No"
-                        ) : (
-                          String(v)
-                        )}
+                        {formatAnswer(v) ?? <span className="text-muted-foreground">—</span>}
                       </dd>
                     </div>
                   );

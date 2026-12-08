@@ -25,7 +25,7 @@ import {
 } from "./supabase";
 import { clearRecovery } from "./recovery";
 import { markDeliberateSignOut, setSignedOutNotice } from "./session-expiry";
-import { validateTemplateSections } from "./template-schema";
+import { normalizeMineralTypes, validateTemplateSections } from "./template-schema";
 import {
   validateRiskSettings,
   type RiskConfigVersion,
@@ -98,6 +98,8 @@ import {
   type Inspection,
   type InspectionTemplate,
   type InspectionTemplateVersion,
+  type InspectionAssignment,
+  type AssignableStaff,
   type MapFeature,
   type MapLayerConfig,
   type Role,
@@ -246,7 +248,24 @@ function mapTemplate(r: AnyRow): InspectionTemplate {
     active: r.active === true,
     sections: (r.sections ?? []) as InspectionTemplate["sections"],
     version: typeof r.version === "number" ? r.version : 1,
+    mineralTypes: Array.isArray(r.mineral_types) ? (r.mineral_types as string[]) : undefined,
     createdBy: r.created_by,
+    createdAt: toMs(r.created_at),
+  };
+}
+
+function mapAssignment(r: AnyRow): InspectionAssignment {
+  return {
+    _id: r.id as string,
+    siteId: r.site_id,
+    templateId: r.template_id,
+    assigneeId: r.assignee_id,
+    assignedBy: r.assigned_by,
+    dueAt: toMs(r.due_at),
+    note: r.note ?? undefined,
+    status: r.status,
+    completedAt: toMsOrNull(r.completed_at) ?? undefined,
+    cancelledAt: toMsOrNull(r.cancelled_at) ?? undefined,
     createdAt: toMs(r.created_at),
   };
 }
@@ -257,6 +276,7 @@ function mapInspection(r: AnyRow): Inspection {
     siteId: r.site_id,
     templateId: r.template_id,
     templateVersion: typeof r.template_version === "number" ? r.template_version : undefined,
+    assignmentId: r.assignment_id ?? undefined,
     inspectorId: r.inspector_id,
     status: r.status,
     answers: (r.answers ?? undefined) as Inspection["answers"],
@@ -1233,6 +1253,7 @@ const ALL_LIVE_TABLES = [
   "evidence",
   "findings",
   "incidents",
+  "inspection_assignments",
   "inspection_templates",
   "inspections",
   "notifications",
@@ -4177,6 +4198,95 @@ export const api = {
 
   // ----------------------------------------------------------- inspections
   inspections: {
+    // ------------------------------------------------------- assignments (0079)
+
+    /** Assignments the caller can see: their own, plus — for administrators and
+     *  supervisors — those at sites in their scope (row-level security). */
+    listAssignments: () =>
+      live<InspectionAssignment[]>(async () => {
+        await requireStaffUser();
+        const rows = await allRows<AnyRow>("inspection_assignments");
+        return rows.map(mapAssignment).sort((a, b) => a.dueAt - b.dueAt);
+      }, ["inspection_assignments"]),
+
+    /** Staff an administrator/supervisor can assign an inspection to. */
+    listAssignableStaff: () =>
+      live<AssignableStaff[]>(async () => {
+        await requireReviewerUser();
+        const { data, error } = await supabase.rpc("mg_assignable_staff");
+        if (error) throw backendError(error);
+        return ((data ?? []) as AnyRow[]).map((r) => ({
+          id: r.id as string,
+          name: r.name ?? undefined,
+          email: r.email ?? undefined,
+          role: r.role,
+          scope: r.scope ?? undefined,
+          county: r.county ?? undefined,
+        }));
+      }, ["profiles"]),
+
+    /** Ask a staff member to inspect a site with a template by a date. Only
+     *  administrators and supervisors, only at sites in their scope; the
+     *  database re-checks all of it (and that the template suits the site). */
+    createAssignment: async (args: {
+      siteId: string;
+      templateId: string;
+      assigneeId: string;
+      dueAt: number;
+      note?: string;
+    }) => {
+      const user = await requireReviewerUser();
+      const site = await getSite(args.siteId);
+      if (!site || !canAccessSite(user, site)) throw new Error("FORBIDDEN");
+      if (!Number.isFinite(args.dueAt)) throw new Error("ASSIGNMENT_DUE_REQUIRED");
+      const note = args.note?.trim() || null;
+      if (note && note.length > 500) throw new Error("ASSIGNMENT_NOTE_TOO_LONG");
+      const id = await insertReturningId("inspection_assignments", {
+        site_id: args.siteId,
+        template_id: args.templateId,
+        assignee_id: args.assigneeId,
+        assigned_by: user.uid,
+        due_at: iso(args.dueAt),
+        note,
+      });
+      notifyLocalWrite("inspection_assignments");
+      return id;
+    },
+
+    /** Move the due date and/or edit the note of an OPEN assignment. */
+    updateAssignment: async (args: { assignmentId: string; dueAt?: number; note?: string }) => {
+      await requireReviewerUser();
+      const patch: AnyRow = {};
+      if (args.dueAt !== undefined) {
+        if (!Number.isFinite(args.dueAt)) throw new Error("ASSIGNMENT_DUE_REQUIRED");
+        patch.due_at = iso(args.dueAt);
+      }
+      if (args.note !== undefined) {
+        const note = args.note.trim() || null;
+        if (note && note.length > 500) throw new Error("ASSIGNMENT_NOTE_TOO_LONG");
+        patch.note = note;
+      }
+      if (Object.keys(patch).length === 0) return;
+      const { error } = await supabase
+        .from("inspection_assignments")
+        .update(patch)
+        .eq("id", args.assignmentId);
+      if (error) throw backendError(error);
+      notifyLocalWrite("inspection_assignments");
+    },
+
+    /** Cancel an open assignment. An inspection already started from it is
+     *  kept and still syncs — it just is not linked. */
+    cancelAssignment: async (args: { assignmentId: string }) => {
+      await requireReviewerUser();
+      const { error } = await supabase
+        .from("inspection_assignments")
+        .update({ status: "cancelled" })
+        .eq("id", args.assignmentId);
+      if (error) throw backendError(error);
+      notifyLocalWrite("inspection_assignments");
+    },
+
     listTemplates: () =>
       live<InspectionTemplate[]>(async () => {
         await requireAuthed();
@@ -4262,6 +4372,8 @@ export const api = {
       description?: string;
       active: boolean;
       sections: InspectionTemplate["sections"];
+      /** Limit the template to these minerals; empty/omitted = every site. */
+      mineralTypes?: string[];
     }) => {
       const user = await requireAdminUser();
       const name = args.name.trim();
@@ -4275,6 +4387,10 @@ export const api = {
         description: args.description?.trim() || null,
         active: args.active === true,
         sections: args.sections,
+        mineral_types: (() => {
+          const m = normalizeMineralTypes(args.mineralTypes);
+          return m.length > 0 ? m : null;
+        })(),
       };
       if (args.templateId) {
         const { error } = await supabase
@@ -4460,6 +4576,8 @@ export const api = {
       templateId: string;
       /** The layout the inspector filled in; omitted = the current version. */
       templateVersion?: number;
+      /** The assignment being fulfilled (0079); ignored if it is no longer open. */
+      assignmentId?: string;
       clientRef?: string;
     }) => {
       const user = await requireStaffUser();
@@ -4482,6 +4600,7 @@ export const api = {
         site_id: args.siteId,
         template_id: args.templateId,
         template_version: args.templateVersion ?? null,
+        assignment_id: args.assignmentId ?? null,
         inspector_id: user.uid,
         status: "draft",
         client_ref: args.clientRef ?? null,
