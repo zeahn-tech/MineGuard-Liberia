@@ -6145,9 +6145,9 @@ export const api = {
         }));
       }, ["report_attachments"]),
 
-    /** Short-lived link (30-300 s, 120 s asked for). The open is logged server-side. The link downloads the file; the
-     *  app never renders a reporter file inline, because it has not been scanned. */
-    getUrl: async (attachmentId: string, fileLabel: string): Promise<string | null> => {
+    /** Short-lived link (30-300 s, 120 s asked for). Every link made is logged server-side as an open.
+     *  mode "view" (default for images / opening in a tab) serves the file as stored; "download" forces a download. */
+    getUrl: async (attachmentId: string, fileLabel: string, mode: "view" | "download" = "download"): Promise<string | null> => {
       await requireAuthed(true);
       const TTL_SECONDS = 120;
       const { data: path, error } = await supabase.rpc("mg_report_attachment_url", {
@@ -6158,7 +6158,7 @@ export const api = {
       if (!path) throw new Error("NOT_FOUND");
       const { data: signed, error: sErr } = await supabase.storage
         .from("report-uploads")
-        .createSignedUrl(path as string, TTL_SECONDS, { download: fileLabel });
+        .createSignedUrl(path as string, TTL_SECONDS, mode === "download" ? { download: fileLabel } : undefined);
       if (sErr || !signed) throw new Error(`STORAGE: ${describeError(sErr ?? "no link returned")}`);
       return signed.signedUrl;
     },
