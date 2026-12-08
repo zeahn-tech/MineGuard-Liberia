@@ -27,6 +27,7 @@ import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react"
 import { useNavigate } from "react-router";
 import { api } from "./backend";
 import { prefetchQuery } from "./backend-react";
+import { warmLoad } from "./warm-cache";
 
 type Loader = () => Promise<unknown>;
 
@@ -40,6 +41,34 @@ interface RouteEntry {
   data?: () => Promise<unknown>;
 }
 
+// Page data that is not in the shared query cache is warmed through warm-cache. The modules below are loaded
+// on demand so they stay out of the entry bundle.
+async function warmEmergency(): Promise<void> {
+  const m = await import("./emergency");
+  await Promise.all([warmLoad("emergency.alerts", m.listAlerts), warmLoad("emergency.sites", m.manageableSites)]);
+}
+async function warmMinistryVoice(): Promise<void> {
+  const m = await import("./ministry-voice-review");
+  await warmLoad("voice-ministry.list", () =>
+    Promise.all([m.listMinistryReports(), m.ministrySummary(), m.ministryPhotoCounts().catch(() => [])]),
+  );
+}
+async function warmIncidents(): Promise<void> {
+  await Promise.all([
+    prefetchQuery(api.sites.list),
+    warmLoad("incidents.first", () => api.records.incidentsPage({ before: null as never, limit: 500 })),
+  ]);
+}
+async function warmCompanies(): Promise<void> {
+  await Promise.all([
+    prefetchQuery(api.companies.list),
+    prefetchQuery(api.companies.licences),
+    prefetchQuery(api.companies.missingLicence),
+    prefetchQuery(api.companies.licenceGraceUntil),
+    prefetchQuery(api.companies.graceStatus),
+  ]);
+}
+
 const ROUTES: RouteEntry[] = [
   // ---- staff portal ----
   { test: /^\/portal\/?$/, load: [() => import("../pages/CommandCenter.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.stats.commandCenter), prefetchQuery(api.sites.list), prefetchQuery(api.sites.riskScores), prefetchQuery(api.records.listCommunityReports)]) },
@@ -48,30 +77,30 @@ const ROUTES: RouteEntry[] = [
   { test: /^\/portal\/oversight/, load: [() => import("../pages/Oversight.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.oversight.list), prefetchQuery(api.siteRequests.list)]) },
   { test: /^\/portal\/map/, load: [() => import("../pages/NationalMap.tsx")] , data: () => Promise.all([prefetchQuery(api.mapFeatures), prefetchQuery(api.stats.siteStatusFeed)]) },
   { test: /^\/portal\/companies\/[^/]+/, load: [() => import("../pages/CompanyDetail.tsx")] },
-  { test: /^\/portal\/companies\/?$/, load: [() => import("../pages/Companies.tsx")] , data: () => Promise.all([prefetchQuery(api.companies.list)]) },
-  { test: /^\/portal\/site-requests/, load: [() => import("../pages/SiteRequests.tsx")] },
-  { test: /^\/portal\/users/, load: [() => import("../pages/AdminUsers.tsx")] },
+  { test: /^\/portal\/companies\/?$/, load: [() => import("../pages/Companies.tsx")] , data: warmCompanies },
+  { test: /^\/portal\/site-requests/, load: [() => import("../pages/SiteRequests.tsx")], data: () => Promise.all([prefetchQuery(api.siteRequests.list)]) },
+  { test: /^\/portal\/users/, load: [() => import("../pages/AdminUsers.tsx")], data: () => warmLoad("users.first", () => api.adminUsers.search({ query: "", offset: 0 })) },
   { test: /^\/portal\/boundaries/, load: [() => import("../pages/Boundaries.tsx")] },
   { test: /^\/portal\/inspections\/[^/]+/, load: [() => import("../pages/InspectionDetail.tsx")] },
   { test: /^\/portal\/inspections\/?$/, load: [() => import("../pages/Inspections.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.sites.list), prefetchQuery(api.inspections.listTemplates)]) },
   { test: /^\/portal\/corrective-actions/, load: [() => import("../pages/CorrectiveActions.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.inspections.listMyCorrectiveActions)]) },
   { test: /^\/portal\/incidents\/[^/]+/, load: [() => import("../pages/IncidentDetail.tsx")] },
-  { test: /^\/portal\/incidents\/?$/, load: [() => import("../pages/Incidents.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.sites.list)]) },
+  { test: /^\/portal\/incidents\/?$/, load: [() => import("../pages/Incidents.tsx")], idle: true , data: warmIncidents },
   { test: /^\/portal\/emergency\/[^/]+/, load: [() => import("../pages/emergency/EmergencyAlertPage.tsx")] },
-  { test: /^\/portal\/emergency\/?$/, load: [() => import("../pages/emergency/EmergencyConsole.tsx")] },
+  { test: /^\/portal\/emergency\/?$/, load: [() => import("../pages/emergency/EmergencyConsole.tsx")], data: warmEmergency },
   { test: /^\/portal\/safety/, load: [() => import("../pages/safety/SafetyGuidance.tsx")] },
   { test: /^\/portal\/jsa/, load: [() => import("../pages/safety/JsaPage.tsx")] },
   { test: /^\/portal\/environment\/[^/]+/, load: [() => import("../pages/ObservationDetail.tsx")] },
   { test: /^\/portal\/environment\/?$/, load: [() => import("../pages/Environment.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.records.listObservations), prefetchQuery(api.sites.list)]) },
   { test: /^\/portal\/community/, load: [() => import("../pages/Community.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.records.listCommunityReports)]) },
-  { test: /^\/portal\/feedback/, load: [() => import("../pages/FeedbackInbox.tsx")] },
-  { test: /^\/portal\/content/, load: [() => import("../pages/ContentAdmin.tsx")] },
-  { test: /^\/portal\/voice-ministry/, load: [() => import("../pages/voice/MinistryVoiceReview.tsx")] },
+  { test: /^\/portal\/feedback/, load: [() => import("../pages/FeedbackInbox.tsx")], data: () => Promise.all([prefetchQuery(api.records.feedbackQueue)]) },
+  { test: /^\/portal\/content/, load: [() => import("../pages/ContentAdmin.tsx")], data: () => Promise.all([prefetchQuery(api.content.list, {})]) },
+  { test: /^\/portal\/voice-ministry/, load: [() => import("../pages/voice/MinistryVoiceReview.tsx")], data: warmMinistryVoice },
   { test: /^\/portal\/reports/, load: [() => import("../pages/Reports.tsx")] },
-  { test: /^\/portal\/audit/, load: [() => import("../pages/Audit.tsx")] },
+  { test: /^\/portal\/audit/, load: [() => import("../pages/Audit.tsx")], data: () => Promise.all([prefetchQuery(api.stats.recentAuditLog, {})]) },
   { test: /^\/portal\/risk-config/, load: [() => import("../pages/RiskConfig.tsx")] },
   { test: /^\/portal\/templates/, load: [() => import("../pages/Templates.tsx")] },
-  { test: /^\/portal\/profile/, load: [() => import("../pages/ProfileSettings.tsx")] },
+  { test: /^\/portal\/profile/, load: [() => import("../pages/ProfileSettings.tsx")], data: () => Promise.all([prefetchQuery(api.workforce.myMembership)]) },
   { test: /^\/portal\/security/, load: [() => import("../pages/Security.tsx")] },
 
   // ---- company (operator) section ----
@@ -81,7 +110,7 @@ const ROUTES: RouteEntry[] = [
   { test: /^\/operate\/corrective-actions/, load: [() => import("../pages/operate/OperatorCorrectiveActions.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.inspections.listMyCorrectiveActions)]) },
   { test: /^\/operate\/incidents/, load: [() => import("../pages/operate/OperatorIncidents.tsx")], idle: true , data: () => Promise.all([prefetchQuery(api.sites.list), prefetchQuery(api.records.listIncidents)]) },
   { test: /^\/operate\/emergency\/[^/]+/, load: [() => import("../pages/emergency/EmergencyAlertPage.tsx")] },
-  { test: /^\/operate\/emergency\/?$/, load: [() => import("../pages/emergency/EmergencyConsole.tsx")] },
+  { test: /^\/operate\/emergency\/?$/, load: [() => import("../pages/emergency/EmergencyConsole.tsx")], data: warmEmergency },
   { test: /^\/operate\/safety/, load: [() => import("../pages/safety/SafetyGuidance.tsx")] },
   { test: /^\/operate\/jsa/, load: [() => import("../pages/safety/JsaPage.tsx")] },
   { test: /^\/operate\/voice-review/, load: [() => import("../pages/voice/VoiceReview.tsx")] },
@@ -93,13 +122,13 @@ const ROUTES: RouteEntry[] = [
   { test: /^\/operate\/analytics/, load: [() => import("../pages/operate/OperatorAnalytics.tsx")] },
   { test: /^\/operate\/site-requests/, load: [() => import("../pages/operate/OperatorSiteRequests.tsx")] },
   { test: /^\/operate\/import/, load: [() => import("../pages/operate/OperatorImport.tsx")] },
-  { test: /^\/operate\/profile/, load: [() => import("../pages/ProfileSettings.tsx")] },
+  { test: /^\/operate\/profile/, load: [() => import("../pages/ProfileSettings.tsx")], data: () => Promise.all([prefetchQuery(api.workforce.myMembership)]) },
   { test: /^\/operate\/security/, load: [() => import("../pages/operate/OperatorSecurity.tsx")] },
 
   // ---- registry ----
   { test: /^\/registry\/?$/, load: [() => import("../pages/Companies.tsx")] },
   { test: /^\/registry\/security/, load: [() => import("../pages/operate/OperatorSecurity.tsx")] },
-  { test: /^\/registry\/profile/, load: [() => import("../pages/ProfileSettings.tsx")] },
+  { test: /^\/registry\/profile/, load: [() => import("../pages/ProfileSettings.tsx")], data: () => Promise.all([prefetchQuery(api.workforce.myMembership)]) },
 ];
 
 const started = new Map<Loader, Promise<unknown>>();

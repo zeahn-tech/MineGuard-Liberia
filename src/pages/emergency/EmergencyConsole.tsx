@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Loader2, Siren } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { takeOrLoad } from "@/lib/warm-cache";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,8 +47,8 @@ export default function EmergencyConsole() {
   });
 
   useEffect(() => {
-    void listAlerts().then(setAlerts).catch((e) => setLoadErr(explainEmergencyError(e)));
-    void manageableSites().then(setSites).catch(() => setSites([])); // on any doubt: no create controls
+    void takeOrLoad("emergency.alerts", listAlerts).then(setAlerts).catch((e) => setLoadErr(explainEmergencyError(e)));
+    void takeOrLoad("emergency.sites", manageableSites).then(setSites).catch(() => setSites([])); // on any doubt: no create controls
   }, []);
 
   const submit = async (e: React.FormEvent) => {
