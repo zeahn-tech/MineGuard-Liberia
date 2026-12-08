@@ -21,6 +21,7 @@ import {
 import { CloudOff, HeartPulse, Plus } from "lucide-react";
 import { enqueueIncidentReport, newClientRef, syncQueue } from "@/lib/offline-queue";
 import { PageLoading } from "@/components/PageLoading";
+import { takeOrLoad } from "@/lib/warm-cache";
 import { IncidentInsightsPanel } from "@/components/IncidentInsightsPanel";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField, invalidControlClass } from "@/components/FormField";
@@ -51,7 +52,10 @@ export default function Incidents() {
   // at pilot scale.
   const feed = useKeysetPage(
     (before) =>
-      api.records.incidentsPage({ before: before as never, limit: 500 }),
+      // The first window may already be on its way (started when the tab was touched).
+      before === null
+        ? takeOrLoad("incidents.first", () => api.records.incidentsPage({ before: before as never, limit: 500 }))
+        : api.records.incidentsPage({ before: before as never, limit: 500 }),
     1,
   );
   const incidents = feed.rows;

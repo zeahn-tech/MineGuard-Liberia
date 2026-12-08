@@ -17,6 +17,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { CodesPanel, RequestsPanel, TrendsPanel } from "@/components/voice/MinistryExtras";
 import { HoldControl, Photos, RetentionPanel, Thread } from "@/components/voice/VoiceBits";
+import { takeOrLoad } from "@/lib/warm-cache";
 import { listMinistryMessages, ministryDispose, ministryPhotoCounts, ministryPhotos, ministrySetHold, retentionPolicy, setRetention, type MinistryMessage } from "@/lib/ministry-voice-review";
 import { StaffOnly } from "@/components/StaffOnly";
 import { useAuth } from "@/hooks/use-auth";
@@ -184,7 +185,8 @@ function Inner() {
   useEffect(() => {
     if (!isReviewer) return;
     let live = true;
-    void Promise.all([listMinistryReports(), ministrySummary(), ministryPhotoCounts().catch(() => [])]).then(
+    const loadAll = () => Promise.all([listMinistryReports(), ministrySummary(), ministryPhotoCounts().catch(() => [])]);
+    void (tick === 0 ? takeOrLoad("voice-ministry.list", loadAll) : loadAll()).then(
       ([r, s, c]) => { if (live) { setRows(r); setSummary(s); setCounts(Object.fromEntries(c.map((x) => [x.report_id, x.n]))); } },
       () => { if (live) setFailed(true); },
     );
