@@ -48,4 +48,12 @@ describe("DeferredMount", () => {
     await act(async () => { window.dispatchEvent(new Event("beforeprint")); });
     expect(host.querySelector("#heavy2")).not.toBeNull();
   });
+
+  test("idle mode builds the content on its own after the page is up, without any scrolling", async () => {
+    await act(async () => {
+      root.render(createElement(DeferredMount, { label: "i", key: "i", when: "idle" }, createElement("p", { id: "heavy3" }, "x")));
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(host.querySelector("#heavy3")).not.toBeNull();
+  });
 });
