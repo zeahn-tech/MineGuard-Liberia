@@ -2158,7 +2158,9 @@ type DerivedNotification = {
     | "org_role"
     | "org_status"
     | "org_site_request"
-    | "worker_voice";
+    | "worker_voice"
+    // created by the database when an inspection is assigned (migration 0082)
+    | "inspection_assignment";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -4239,10 +4241,13 @@ export const api = {
       }, ["inspection_assignments"]),
 
     /** Staff an administrator/supervisor can assign an inspection to. */
-    listAssignableStaff: () =>
+    listAssignableStaff: (args?: { siteId?: string }) =>
       live<AssignableStaff[]>(async () => {
         await requireReviewerUser();
-        const { data, error } = await supabase.rpc("mg_assignable_staff");
+        const { data, error } = await supabase.rpc(
+          "mg_assignable_staff",
+          args?.siteId ? { p_site: args.siteId } : {},
+        );
         if (error) throw backendError(error);
         return ((data ?? []) as AnyRow[]).map((r) => ({
           id: r.id as string,

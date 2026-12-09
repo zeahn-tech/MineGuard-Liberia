@@ -1,5 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PhotoAnswer } from "@/components/PhotoAnswer";
+import { SignaturePad } from "@/components/SignaturePad";
 import type { TemplateSection } from "@/lib/types";
 
 type Question = TemplateSection["questions"][number];
@@ -15,14 +17,34 @@ export function QuestionControl({
   value,
   onChange,
   disabled,
+  photo,
 }: {
   q: Question;
   id: string;
   value: unknown;
   onChange: (next: unknown) => void;
   disabled?: boolean;
+  /** Where photos for this inspection are stored; absent in the editor preview. */
+  photo?: { clientRef: string; siteId: string; questionKey: string };
 }) {
   switch (q.answerType) {
+    case "photo":
+      return photo ? (
+        <PhotoAnswer
+          questionKey={photo.questionKey}
+          value={value}
+          onChange={onChange}
+          clientRef={photo.clientRef}
+          siteId={photo.siteId}
+          disabled={disabled}
+        />
+      ) : (
+        <p className="rounded-sm border border-dashed border-border p-3 text-sm text-muted-foreground">
+          Inspectors take or choose photos here. (Not available in the preview.)
+        </p>
+      );
+    case "signature":
+      return <SignaturePad id={id} value={value} onChange={onChange} disabled={disabled} />;
     case "boolean":
       return (
         <div className="flex gap-2">

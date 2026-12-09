@@ -20,7 +20,9 @@ import {
 } from "@/components/ui/dialog";
 import type { Doc, Id } from "@/lib/entity-types";
 import { isStaffRole } from "@/lib/types";
-import EvidenceSection from "@/components/EvidenceSection";
+import EvidenceSection, { EvidenceCard } from "@/components/EvidenceSection";
+import { SignatureView } from "@/components/SignaturePad";
+import { photoCaption } from "@/lib/photo-answer";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
 import { formatAnswer } from "@/lib/answer-format";
@@ -207,7 +209,17 @@ export default function InspectionDetail() {
                     <div key={key} className="grid grid-cols-2 gap-4 py-2 text-sm">
                       <dt className="text-muted-foreground">{q.label}</dt>
                       <dd>
-                        {formatAnswer(v) ?? <span className="text-muted-foreground">—</span>}
+                        {q.answerType === "signature" && v ? (
+                          <SignatureView value={v} />
+                        ) : q.answerType === "photo" ? (
+                          <QuestionPhotos
+                            inspectionId={inspection._id}
+                            questionKey={key}
+                            expected={Array.isArray(v) ? v.length : 0}
+                          />
+                        ) : (
+                          (formatAnswer(v) ?? <span className="text-muted-foreground">—</span>)
+                        )}
                       </dd>
                     </div>
                   );
@@ -413,6 +425,42 @@ export default function InspectionDetail() {
           </DialogContent>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+/** The photos attached to one photo question (their evidence rows carry the
+ *  question's caption). They upload after the inspection syncs, so a photo the
+ *  inspector took may still be on their device for a short while. */
+function QuestionPhotos({
+  inspectionId,
+  questionKey,
+  expected,
+}: {
+  inspectionId: string;
+  questionKey: string;
+  expected: number;
+}) {
+  const evidence = useQuery(api.evidence.listForParent, {
+    parentType: "inspection",
+    parentId: inspectionId,
+  });
+  const mine = (evidence ?? []).filter((e) => e.caption === photoCaption(questionKey));
+  if (evidence === undefined) return <span className="text-muted-foreground">Loading photos…</span>;
+  if (mine.length === 0) {
+    return (
+      <span className="text-muted-foreground">
+        {expected > 0
+          ? `${expected} photo${expected === 1 ? "" : "s"} still uploading from the inspector's device`
+          : "—"}
+      </span>
+    );
+  }
+  return (
+    <div className="grid gap-2">
+      {mine.map((e) => (
+        <EvidenceCard key={e._id} ev={e} />
+      ))}
     </div>
   );
 }

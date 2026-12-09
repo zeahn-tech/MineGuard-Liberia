@@ -640,7 +640,7 @@ function friendlyReason(e: unknown): string {
 
 type Minted = { url: string; at: number };
 
-function EvidenceCard({ ev }: { ev: Evidence }) {
+export function EvidenceCard({ ev }: { ev: Evidence }) {
   const getUrl = useMutation(api.evidence.getUrl);
   const getUrlRef = useLatest(getUrl);
   const [minted, setMinted] = useState<Minted | null>(null);

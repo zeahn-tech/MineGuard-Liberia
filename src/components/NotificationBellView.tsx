@@ -23,6 +23,7 @@ import {
   ClipboardList,
   Info,
   CheckCheck,
+  ClipboardCheck,
   Loader2,
   X,
   MessageSquareWarning,
@@ -47,6 +48,8 @@ const KIND_ICON = {
   org_role: UserCog,
   org_status: Building2,
   org_site_request: MapPin,
+  // inspection assignments (migration 0082)
+  inspection_assignment: ClipboardCheck,
 } as const;
 
 export interface BellNotification {

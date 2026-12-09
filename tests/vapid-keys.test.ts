@@ -7,7 +7,11 @@ import { checkVapidKeys, describeVapidProblem, normalizeVapidKey, resolveVapidCo
 function pair() {
   const e = createECDH("prime256v1");
   e.generateKeys();
-  return { pub: e.getPublicKey().toString("base64url"), priv: e.getPrivateKey().toString("base64url").padStart(43, "A") };
+  // OpenSSL drops a leading zero byte (1 key in 256), so the raw private key can be 31 bytes. Left-pad the BYTES to 32;
+  // padding the base64url text instead shifts every bit and yields a different key (a ~0.4% flaky KEY_PAIR_MISMATCH).
+  const raw = e.getPrivateKey();
+  const priv = Buffer.concat([Buffer.alloc(32 - raw.length), raw]).toString("base64url");
+  return { pub: e.getPublicKey().toString("base64url"), priv };
 }
 const SUBJECT = "mailto:ops@example.test";
 
