@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
-import { isStaffRole, type TemplateSection } from "@/lib/types";
+import { isStaffRole, ROLES, type TemplateSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -229,7 +229,9 @@ export default function Inspections() {
                 ? undefined
                 : templates && templates.length > 0
                   ? { label: "Start an inspection", onClick: () => setOpen(true) }
-                  : { label: "Go to Templates", to: "/portal/templates" }
+                  : user?.role === ROLES.ADMIN
+                    ? { label: "Go to Templates", to: "/portal/templates" }
+                    : undefined
             }
           />
         ) : (
