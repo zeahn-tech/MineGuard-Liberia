@@ -115,6 +115,7 @@ import {
   type ImportOutcome,
   type ImportStatus,
   type MyMembership,
+  type SiteImpact,
   type SiteRosterMember,
   type WorkforceMember,
   type CompanyBlock,
@@ -2350,6 +2351,7 @@ export type GraceStatusResult = { state: "ok"; status: GraceStatus } | { state: 
 
 const INVITE_ERRORS: Record<string, string> = {
   FORBIDDEN: "You do not have permission to do that.",
+  CONFLICT: "The person is not assigned to that site any more. Refresh and try again.",
   INVALID_EMAIL: "Enter a valid email address.",
   INVALID_NAME: "Enter a company name of 2–200 characters.",
   DUPLICATE_ORGANIZATION: "A company with this name already exists.",
@@ -2394,7 +2396,7 @@ function friendlyInviteError(raw: string): Error {
   const reason = code === "FORBIDDEN" ? /FORBIDDEN:\s*([^\n]{3,120})/.exec(raw)?.[1] : undefined;
   if (reason) return new Error(reason.charAt(0).toUpperCase() + reason.slice(1) + ".");
   // 0065: these carry a server-authored explanation (which company holds the number, what is wrong with it)
-  if (code === "INVALID_LICENCE" || code === "DUPLICATE_LICENCE" || code === "DUPLICATE_ORGANIZATION" || code === "LICENCE_REQUIRED" || code === "REASON_REQUIRED" || code === "PAST_DATE" || code === "MAX_GRACE_EXCEEDED") {
+  if (code === "INVALID_LICENCE" || code === "DUPLICATE_LICENCE" || code === "DUPLICATE_ORGANIZATION" || code === "LICENCE_REQUIRED" || code === "REASON_REQUIRED" || code === "LAST_SITE" || code === "PAST_DATE" || code === "MAX_GRACE_EXCEEDED") {
     const why = new RegExp(`${code}:\\s*([^\\n]{3,260})`).exec(raw)?.[1];
     if (why) return new Error(why.charAt(0).toUpperCase() + why.slice(1).replace(/\.?$/, "."));
   }
@@ -3530,15 +3532,42 @@ export const api = {
         },
         ["site_assignments", "organization_members"],
       ),
-    assignSite: async (args: { memberId: string; siteId: string }) => {
+    /** Migration 0077: every site change carries a written reason (5-500 characters). */
+    assignSite: async (args: { memberId: string; siteId: string; reason: string }) => {
       await requireAuthed();
-      const { error } = await supabase.rpc("mg_assign_member_site", { p_member_id: args.memberId, p_site_id: args.siteId });
+      const { error } = await supabase.rpc("mg_assign_member_site", { p_member_id: args.memberId, p_site_id: args.siteId, p_reason: args.reason });
       if (error) throw friendlyInviteError(error.message);
     },
-    unassignSite: async (args: { memberId: string; siteId: string }) => {
+    /** `allowCompanyWide` is for company administrators only: remove a person's LAST site on purpose. */
+    unassignSite: async (args: { memberId: string; siteId: string; reason: string; allowCompanyWide?: boolean }) => {
       await requireAuthed();
-      const { error } = await supabase.rpc("mg_unassign_member_site", { p_member_id: args.memberId, p_site_id: args.siteId });
+      const { error } = await supabase.rpc("mg_unassign_member_site", {
+        p_member_id: args.memberId, p_site_id: args.siteId, p_reason: args.reason, p_allow_company_wide: args.allowCompanyWide === true,
+      });
       if (error) throw friendlyInviteError(error.message);
+    },
+    /** Remove from one site and assign to another in a single transaction. */
+    moveSite: async (args: { memberId: string; fromSiteId: string; toSiteId: string; reason: string }) => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_move_member_site", {
+        p_member_id: args.memberId, p_from_site: args.fromSiteId, p_to_site: args.toSiteId, p_reason: args.reason,
+      });
+      if (error) throw friendlyInviteError(error.message);
+    },
+    /** Read-only facts for the warning dialog. */
+    siteImpact: async (args: { memberId: string; siteId: string }): Promise<SiteImpact> => {
+      await requireAuthed();
+      const { data, error } = await supabase.rpc("mg_member_site_impact", { p_member_id: args.memberId, p_site_id: args.siteId });
+      if (error) throw friendlyInviteError(error.message);
+      const r = (data ?? {}) as Record<string, unknown>;
+      return {
+        role: String(r.role ?? ""),
+        otherSites: Number(r.other_sites ?? 0),
+        lastSite: Boolean(r.last_site),
+        draftJsas: Number(r.draft_jsas ?? 0),
+        pendingJsas: Number(r.pending_jsas ?? 0),
+        losesAutoApproval: Boolean(r.loses_auto_approval),
+      };
     },
 
     // ---- Bulk workforce import (migration 0029). The server validates every row; the

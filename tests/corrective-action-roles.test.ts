@@ -53,7 +53,7 @@ async function world<T>(fn: (run: Runner) => Promise<T>) {
     const mSm = (await run(`select id from public.organization_members where user_id = '${SM}'`))[0].id;
     await run("set local role authenticated");
     await as(run, XA);
-    await run(`select public.mg_assign_member_site('${mSm}', '${site2}')`);
+    await run(`select public.mg_assign_member_site('${mSm}', '${site2}', 'test fixture reason')`);
     await run("reset role");
     // finding on site2, and four actions in different states (owner inserts)
     await run(`insert into public.findings (id, inspection_id, site_id, title, severity, created_by_id) values

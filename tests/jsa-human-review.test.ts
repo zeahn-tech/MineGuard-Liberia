@@ -62,7 +62,7 @@ async function world<T>(fn: (run: Runner, c: { siteA: string; siteB: string }) =
     await as(run, XA);
     for (const u of [SM, WK]) {
       const m = (await run(`select id from public.organization_members where user_id = '${u}'`))[0].id;
-      await run(`select public.mg_assign_member_site('${m}', '${f.siteA}')`);
+      await run(`select public.mg_assign_member_site('${m}', '${f.siteA}', 'test fixture reason')`);
     }
     await as(run, f.admin);
     return fn(run, { siteA: f.siteA, siteB: f.siteB });

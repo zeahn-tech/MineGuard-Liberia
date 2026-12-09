@@ -14,7 +14,7 @@ export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
   { id: "company_join_request", label: "Join requests", help: "A person has asked to join a company you administer." },
   { id: "join_decision", label: "Join request decisions", help: "Your request to join a company was approved or declined." },
   { id: "membership_decision", label: "Membership changes", help: "Your company membership was suspended, restored or ended." },
-  { id: "role_change", label: "Role changes", help: "Your role in a company changed." },
+  { id: "role_change", label: "Role changes", help: "Your role or site assignment in a company changed." },
   { id: "company_status", label: "Company status changes", help: "The status of a company you work with changed." },
   { id: "site_status", label: "Site status changes", help: "The status of a site you work with changed." },
   { id: "ca_deadline", label: "Corrective-action deadlines", help: "A corrective action is due soon or overdue." },

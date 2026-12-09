@@ -109,7 +109,7 @@ describe("site manager is scoped to assigned sites", () => {
       expect((await run("select id from public.findings")).length).toBe(0);
       expect((await run("select id from public.inspections")).length).toBe(0);
       await as(run, XA);
-      await run(`select public.mg_assign_member_site('${await memberId(run, SM)}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${await memberId(run, SM)}', '${site2}', 'test fixture reason')`);
       await as(run, SM);
       expect(await codes(run)).toEqual(["MGL-BOMI-0002"]); // not the company's other site, not OreCo's
       expect((await run("select title from public.findings")).map((r) => r.title)).toEqual(["Loose bench edge"]);
@@ -129,19 +129,19 @@ describe("site manager is scoped to assigned sites", () => {
       const mSM = await memberId(run, SM);
       const mSM2 = await memberId(run, SM2);
       const mWK = await memberId(run, WK);
-      await run(`select public.mg_assign_member_site('${mSM}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${mSM}', '${site2}', 'test fixture reason')`);
       await as(run, SM);
       // own site: may scope a worker, may read the roster
-      await run(`select public.mg_assign_member_site('${mWK}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${mWK}', '${site2}', 'test fixture reason')`);
       const roster = await run(`select email, assigned from public.mg_site_roster('${site2}') order by email`);
       expect(roster).toContainEqual({ email: "wk@agrilib.test", assigned: true });
       expect(roster.some((r) => r.email === "xa@agrilib.test")).toBe(false); // administrators are implicit
       // a site they do NOT manage
-      expect(await fails(run(`select public.mg_assign_member_site('${mWK}', '${siteA}')`))).toMatch(/FORBIDDEN/);
+      expect(await fails(run(`select public.mg_assign_member_site('${mWK}', '${siteA}', 'test fixture reason')`))).toMatch(/FORBIDDEN/);
       expect(await fails(run(`select * from public.mg_site_roster('${siteA}')`))).toMatch(/FORBIDDEN/);
       // other site managers / themselves are a company administrator's call
-      expect(await fails(run(`select public.mg_assign_member_site('${mSM2}', '${site2}')`))).toMatch(/FORBIDDEN/);
-      expect(await fails(run(`select public.mg_unassign_member_site('${mSM}', '${site2}')`))).toMatch(/FORBIDDEN/);
+      expect(await fails(run(`select public.mg_assign_member_site('${mSM2}', '${site2}', 'test fixture reason')`))).toMatch(/FORBIDDEN/);
+      expect(await fails(run(`select public.mg_unassign_member_site('${mSM}', '${site2}', 'test fixture reason')`))).toMatch(/FORBIDDEN/);
       // direct table writes are closed
       expect(await fails(run(`insert into public.site_assignments (user_id, site_id) values ('${SM}', '${siteA}')`))).toMatch(/permission denied|row-level security/i);
       // RLS hides every row from the update (no update policy applies): nothing changes.
@@ -156,11 +156,11 @@ describe("site manager is scoped to assigned sites", () => {
       const mWK = await memberId(run, WK);
       await as(run, YA);
       for (const sql of [
-        `select public.mg_assign_member_site('${mWK}', '${site2}')`,
-        `select public.mg_unassign_member_site('${mWK}', '${site2}')`,
+        `select public.mg_assign_member_site('${mWK}', '${site2}', 'test fixture reason')`,
+        `select public.mg_unassign_member_site('${mWK}', '${site2}', 'test fixture reason')`,
         `select * from public.mg_site_roster('${site2}')`,
-        `select public.mg_assign_member_site('${mWK}', '${siteB}')`, // own site, foreign member
-        `select public.mg_assign_member_site(gen_random_uuid(), gen_random_uuid())`,
+        `select public.mg_assign_member_site('${mWK}', '${siteB}', 'test fixture reason')`, // own site, foreign member
+        `select public.mg_assign_member_site(gen_random_uuid(), gen_random_uuid(), 'test fixture reason')`,
       ]) expect(await fails(run(sql))).toMatch(/FORBIDDEN/);
     });
   });
@@ -173,11 +173,11 @@ describe("workers: company-wide until scoped", () => {
       await as(run, WK);
       expect(await codes(run)).toEqual(["MGL-BOMI-0001", "MGL-BOMI-0002"]);
       await as(run, XA);
-      await run(`select public.mg_assign_member_site('${mWK}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${mWK}', '${site2}', 'test fixture reason')`);
       await as(run, WK);
       expect(await codes(run)).toEqual(["MGL-BOMI-0002"]);
       await as(run, XA);
-      await run(`select public.mg_unassign_member_site('${mWK}', '${site2}')`);
+      await run(`select public.mg_unassign_member_site('${mWK}', '${site2}', 'test fixture reason', true)`);
       await as(run, WK);
       expect(await codes(run)).toEqual(["MGL-BOMI-0001", "MGL-BOMI-0002"]);
     });
@@ -187,7 +187,7 @@ describe("workers: company-wide until scoped", () => {
     await world(async (run, { site2 }) => {
       const mSM = await memberId(run, SM);
       await as(run, WK);
-      expect(await fails(run(`select public.mg_assign_member_site('${mSM}', '${site2}')`))).toMatch(/FORBIDDEN/);
+      expect(await fails(run(`select public.mg_assign_member_site('${mSM}', '${site2}', 'test fixture reason')`))).toMatch(/FORBIDDEN/);
       expect(await fails(run(`select * from public.mg_site_roster('${site2}')`))).toMatch(/FORBIDDEN/);
     });
   });
@@ -197,7 +197,7 @@ describe("lifecycle and invariants", () => {
   test("removing a member ends their assignments for good; a returning member starts unscoped", async () => {
     await world(async (run, { site2, orgA }) => {
       const mWK = await memberId(run, WK);
-      await run(`select public.mg_assign_member_site('${mWK}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${mWK}', '${site2}', 'test fixture reason')`);
       await run(`select public.mg_revoke_member('${mWK}')`);
       const rows = await owner(run, `select revoked_at is not null as revoked from public.site_assignments where user_id = '${WK}'`);
       expect(rows).toEqual([{ revoked: true }]);
@@ -214,8 +214,8 @@ describe("lifecycle and invariants", () => {
   test("assignment changes are audit-trailed with the acting user", async () => {
     await world(async (run, { site2 }) => {
       const mWK = await memberId(run, WK);
-      await run(`select public.mg_assign_member_site('${mWK}', '${site2}')`);
-      await run(`select public.mg_unassign_member_site('${mWK}', '${site2}')`);
+      await run(`select public.mg_assign_member_site('${mWK}', '${site2}', 'test fixture reason')`);
+      await run(`select public.mg_unassign_member_site('${mWK}', '${site2}', 'test fixture reason', true)`);
       const audit = await owner(run, `select action from public.audit_log where entity_type = 'site_assignments'`);
       // Both calls run in ONE transaction, so every audit row has the same created_at (now() is the
       // transaction start) and the id is a random uuid: row order is undefined. Assert the set of

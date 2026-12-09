@@ -19,12 +19,11 @@ import { useNow } from "@/hooks/use-now";
 import { useCaAccess } from "@/hooks/use-ca-access";
 import { SiteComparisonCharts } from "@/components/OperatorMiniCharts";
 import { api } from "@/lib/backend";
-import { Building2, FileCheck2, Loader2, MapPin } from "lucide-react";
+import { Building2, FileCheck2, MapPin } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { toast } from "sonner";
 import { PageLoading } from "@/components/PageLoading";
-import { toastError } from "@/lib/feedback";
+import { SiteChangeDialog, type SiteChangeTarget } from "@/components/SiteChangeDialog";
 import { EmptyState } from "@/components/EmptyState";
 
 export function OperatorSites() {
@@ -109,21 +108,14 @@ function SiteTeam({ siteId }: { siteId: string }) {
   const me = useQuery(api.workforce.myMembership);
   const eligible = me?.memberStatus === "active" && (me.orgRole === "company_admin" || me.orgRole === "site_manager");
   const roster = useQuery(api.workforce.siteRoster, eligible ? { siteId } : "skip");
-  const [busy, setBusy] = useState<string | null>(null);
+  const sitesQ = useQuery(api.sites.list);
+  const [change, setChange] = useState<SiteChangeTarget | null>(null);
   if (!eligible || roster === undefined) return null;
 
-  async function toggle(memberId: string, assigned: boolean) {
-    setBusy(memberId);
-    try {
-      if (assigned) await api.workforce.unassignSite({ memberId, siteId });
-      else await api.workforce.assignSite({ memberId, siteId });
-      toast.success(assigned ? "Removed from this site." : "Assigned to this site.");
-    } catch (e) {
-      toastError(e, { action: "update the assignment" });
-    } finally {
-      setBusy(null);
-    }
-  }
+  const thisSite = (sitesQ ?? []).find((x) => x._id === siteId);
+  const otherSites = (sitesQ ?? []).filter((x) => x._id !== siteId).map((x) => ({ id: x._id, name: x.name }));
+  const open = (m: { memberId: string; name: string | null; email: string | null }, mode: SiteChangeTarget["mode"]) =>
+    setChange({ memberId: m.memberId, name: m.name ?? m.email ?? "this person", mode });
 
   const canTouch = (role: string) => me.orgRole === "company_admin" || role === "worker" || role === "safety_officer" || role === "supervisor";
 
@@ -150,21 +142,39 @@ function SiteTeam({ siteId }: { siteId: string }) {
                     {m.email} · {SITE_ROLE_LABEL[m.orgRole] ?? m.orgRole}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {m.assigned && <Badge variant="secondary">Assigned</Badge>}
-                  {canTouch(m.orgRole) && (
-                    <Button size="sm" variant={m.assigned ? "ghost" : "outline"} disabled={busy !== null}
-                      onClick={() => void toggle(m.memberId, m.assigned)}
-                      aria-label={`${m.assigned ? "Remove" : "Assign"} ${m.email ?? "member"} ${m.assigned ? "from" : "to"} this site`}>
-                      {busy === m.memberId && <Loader2 className="size-3.5 animate-spin" />}
-                      {m.assigned ? "Remove" : "Assign"}
+                  {canTouch(m.orgRole) && !m.assigned && (
+                    <Button size="sm" variant="outline" onClick={() => open(m, "assign")}
+                      aria-label={`Assign ${m.email ?? "member"} to this site`}>
+                      Assign
                     </Button>
+                  )}
+                  {canTouch(m.orgRole) && m.assigned && (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => open(m, "move")}
+                        aria-label={`Move ${m.email ?? "member"} to another site`}>
+                        Move
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => open(m, "remove")}
+                        aria-label={`Remove ${m.email ?? "member"} from this site`}>
+                        Remove
+                      </Button>
+                    </>
                   )}
                 </div>
               </li>
             ))}
           </ul>
         )}
+        <SiteChangeDialog
+          target={change}
+          siteId={siteId}
+          siteName={thisSite?.name ?? "this site"}
+          otherSites={otherSites}
+          isCompanyAdmin={me.orgRole === "company_admin"}
+          onClose={() => setChange(null)}
+        />
       </CardContent>
     </Card>
   );

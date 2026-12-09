@@ -62,7 +62,7 @@ async function world<T>(fn: (run: Runner, c: { orgA: string; orgB: string; siteA
       await as(run, XA);
     }
     const mSm = (await run("reset role").then(() => run(`select id from public.organization_members where user_id = '${SM}'`)).then(async (r) => (await run("set local role authenticated"), r)))[0].id;
-    await run(`select public.mg_assign_member_site('${mSm}', '${site2}')`);
+    await run(`select public.mg_assign_member_site('${mSm}', '${site2}', 'test fixture reason')`);
     return fn(run, { orgA, orgB, siteA, site2, siteB });
   });
 }
