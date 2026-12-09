@@ -151,19 +151,37 @@ jobs:
           path: pre-apply-capture.tsv
           retention-days: 90
       - name: Apply the pending migrations
+        id: push
         # --yes: the CLI prompts for confirmation and CI is non-interactive. The human decision is the
         # `production` environment approval, and the exact migrations were shown by the dry run above.
         run: supabase db push --linked --yes
       - name: Verify the migration history afterwards (nothing may remain pending)
+        id: after
         run: |
           supabase migration list --linked | tee after.txt
           node scripts/db/cli.mjs compare after.txt --expect-none
       - name: Verify security posture and an administrator exists
+        id: posture
         run: |
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/checks/security_posture.sql
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/checks/admin_present.sql
       - name: Summary
-        run: echo "Applied ${{ needs.plan.outputs.pending }}" >> "$GITHUB_STEP_SUMMARY"
+        # Always written, even when a check above failed: a red run must still say what reached production.
+        # (A failed posture check does NOT undo the migrations: `db push` has already committed them and the
+        # history check above has already confirmed nothing is pending. Fix forward with a new migration.)
+        if: always()
+        run: |
+          {
+            echo "### Production apply result"
+            echo "Planned: \`${{ needs.plan.outputs.pending }}\`"
+            echo "- Apply (db push): **${{ steps.push.outcome }}**"
+            echo "- History afterwards (nothing pending): **${{ steps.after.outcome }}**"
+            echo "- Security posture + administrator present: **${{ steps.posture.outcome }}**"
+            if [ "${{ steps.push.outcome }}" = "success" ] && [ "${{ steps.posture.outcome }}" = "failure" ]; then
+              echo ""
+              echo "> The migrations ARE applied. Only the post-deployment check failed, so production is ahead of the checks: fix forward with a new migration; the rerun will show nothing pending."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   functions:
     name: Deploy Edge Functions
