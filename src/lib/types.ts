@@ -232,7 +232,7 @@ export interface SiteRosterMember {
   assigned: boolean;
 }
 
-/** What removing or moving a person from a site would affect (migration 0080). */
+/** What removing or moving a person from a site would affect (migration 0082). */
 export interface SiteImpact {
   role: string;
   /** their other active sites in this company */
@@ -392,7 +392,7 @@ export interface SiteBoundary {
 
 export interface TemplateQuestion {
   label: string;
-  answerType: "boolean" | "text" | "select" | "number" | "date" | "multiselect";
+  answerType: "boolean" | "text" | "select" | "number" | "date" | "multiselect" | "photo" | "signature";
   options?: string[];
   required: boolean;
 }

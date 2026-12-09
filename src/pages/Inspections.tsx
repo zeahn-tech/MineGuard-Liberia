@@ -53,6 +53,7 @@ import { chooseProblem, focusField } from "@/lib/validation";
 import { findMissingRequiredAnswers, templateFitsMineral } from "@/lib/template-schema";
 import { QuestionControl } from "@/components/QuestionControl";
 import { InspectionAssignments } from "@/components/InspectionAssignments";
+import { readPendingEvidenceForParentRef, removePendingEvidence } from "@/lib/offline-evidence";
 import { EmptyState } from "@/components/EmptyState";
 
 type TemplateDoc = Doc<"inspectionTemplates">;
@@ -184,7 +185,11 @@ export default function Inspections() {
                     onClick={() => {
                       // A discard that cannot be persisted must say so —
                       // the draft stays listed instead of vanishing.
-                      deleteDraft(d.clientRef)
+                      // Photos taken for this draft live in the evidence queue;
+                      // discarding the draft discards them too.
+                      readPendingEvidenceForParentRef(d.clientRef)
+                        .then((ph) => Promise.all(ph.map((x) => removePendingEvidence(x.id))))
+                        .then(() => deleteDraft(d.clientRef))
                         .then(() => setLocalDrafts(readDrafts()))
                         .catch((e) =>
                           toast.error(
@@ -699,6 +704,7 @@ export function LocalInspectionForm() {
                     <QuestionControl
                       q={q}
                       id={`q-${key}`}
+                      photo={{ clientRef: clientRef as string, siteId: draft.siteId, questionKey: key }}
                       value={val}
                       onChange={(next) =>
                         saveDraft({ answers: { ...draft.answers, [key]: next } })

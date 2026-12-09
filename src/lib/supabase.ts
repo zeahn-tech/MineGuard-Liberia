@@ -381,6 +381,7 @@ export function backendError(err: unknown): Error {
       "ASSIGNMENT_MISMATCH",
       "ASSIGNMENT_CLOSED",
       "ASSIGNEE_NOT_STAFF",
+      "ASSIGNEE_NO_ACCESS",
       "ASSIGNMENT_TEMPLATE_UNAVAILABLE",
     ]) {
       if (message.includes(token)) return new Error(token);
