@@ -3557,7 +3557,7 @@ export const api = {
         },
         ["site_assignments", "organization_members"],
       ),
-    /** Migration 0077: every site change carries a written reason (5-500 characters). */
+    /** Migration 0080: every site change carries a written reason (5-500 characters). */
     assignSite: async (args: { memberId: string; siteId: string; reason: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_assign_member_site", { p_member_id: args.memberId, p_site_id: args.siteId, p_reason: args.reason });

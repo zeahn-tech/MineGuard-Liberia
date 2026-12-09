@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// SITE CHANGE DIALOG (migration 0077) — assign, remove or move a person between sites.
+// SITE CHANGE DIALOG (migration 0080) — assign, remove or move a person between sites.
 // Every change needs a written reason. Before a removal or move the dialog shows what the
 // change affects (last site, open JSAs, JSA auto-approval). The server re-checks everything;
 // this dialog is guidance, not the gate.

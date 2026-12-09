@@ -119,7 +119,7 @@ describe("company supervisor role (0053)", () => {
       expect(ok[0].ok).toBe(true);
       const other = await owner(run, `select public.mg_operator_site_ok('${WK}', '${c.siteB}', '${c.orgB}') as ok`);
       expect(other[0].ok).toBe(false);
-      // 0077: a site manager cannot remove a person's only site (it would open every site to them)
+      // 0080: a site manager cannot remove a person's only site (it would open every site to them)
       expect(await fails(run(`select public.mg_unassign_member_site('${wk}', '${c.siteA}', 'test fixture reason')`))).toMatch(/LAST_SITE/);
     });
   });

@@ -1,5 +1,5 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0077: site assignment changes need a reason, can be moved in one
+-- MINEGUARD LIBERIA — migration 0080: site assignment changes need a reason, can be moved in one
 --                                      step, protect a person's last site, and notify people.
 --
 -- WHAT

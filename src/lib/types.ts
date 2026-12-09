@@ -232,7 +232,7 @@ export interface SiteRosterMember {
   assigned: boolean;
 }
 
-/** What removing or moving a person from a site would affect (migration 0077). */
+/** What removing or moving a person from a site would affect (migration 0080). */
 export interface SiteImpact {
   role: string;
   /** their other active sites in this company */

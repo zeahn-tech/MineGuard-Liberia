@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Migration 0077 — site assignment changes: a reason is required, a move is one transaction,
+// Migration 0080 — site assignment changes: a reason is required, a move is one transaction,
 // a person's last site is protected, and the people involved are notified. Every case rolls back.
 // ---------------------------------------------------------------------------
 import { beforeAll, describe, expect, test } from "bun:test";
