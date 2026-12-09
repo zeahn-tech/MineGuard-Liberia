@@ -6,7 +6,7 @@ import { RouteLoading } from "@/components/RouteLoading";
 import React, { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Route, Routes } from "react-router";
-import { RequirePublicAccount, RequireRegistrar, RequireStaff } from "@/components/RequireAuth";
+import { RequireAdmin, RequirePublicAccount, RequireRegistrar, RequireStaff } from "@/components/RequireAuth";
 import "./index.css";
 import { installChunkRecovery } from "@/lib/chunk-recovery";
 import { startInstallPrompt } from "@/lib/install-prompt";
@@ -280,9 +280,9 @@ createRoot(document.getElementById("root")!).render(
               <Route path="reports" element={<Reports />} />
               <Route path="risk-config" element={<RiskConfig />} />
               <Route path="boundaries" element={<Boundaries />} />
-              <Route path="templates" element={<TemplateList />} />
-              <Route path="templates/new" element={<TemplateEditor />} />
-              <Route path="templates/:templateId" element={<TemplateEditor />} />
+              <Route path="templates" element={<RequireAdmin><TemplateList /></RequireAdmin>} />
+              <Route path="templates/new" element={<RequireAdmin><TemplateEditor /></RequireAdmin>} />
+              <Route path="templates/:templateId" element={<RequireAdmin><TemplateEditor /></RequireAdmin>} />
               <Route path="security" element={<Security />} />
               <Route path="profile" element={<ProfileSettings />} />
             </Route>

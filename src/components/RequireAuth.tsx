@@ -302,6 +302,24 @@ export function RequireStaff({ children }: { children: ReactNode }) {
   return children;
 }
 
+/** ADMIN-ONLY PAGE GATE — for staff-portal pages that only an administrator manages
+ *  (e.g. the inspection template editor). Supervisors and inspectors are sent back to
+ *  the portal home. Routing convenience only: the database already refuses every
+ *  template write from a non-admin (migration 0078), so this never decides access. */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { isLoading, user } = useAuth();
+
+  if (isLoading) {
+    return <AuthLoading />;
+  }
+
+  if (user?.role !== ROLES.ADMIN) {
+    return <Navigate to="/portal" replace />;
+  }
+
+  return children;
+}
+
 /** OPERATOR SECTION GATE — operator role only. Any other authenticated
  *  identity (staff, unassigned) cannot render the operator section: staff
  *  are sent to the staff portal, unassigned to the no-role notice. */

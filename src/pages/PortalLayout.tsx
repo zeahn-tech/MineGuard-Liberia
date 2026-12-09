@@ -116,7 +116,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/reports", label: "Summary Report", icon: FileText },
   { to: "/portal/audit", label: "Audit Log", icon: ScrollText },
   { to: "/portal/risk-config", label: "Risk Model", icon: Scale },
-  { to: "/portal/templates", label: "Templates", icon: ClipboardList },
+  { to: "/portal/templates", label: "Templates", icon: ClipboardList, adminOnly: true },
   { to: "/portal/profile", label: "My Profile", icon: UserRound },
   { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
