@@ -1,5 +1,5 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0081: close the client privileges on the two tables 0078 / 0079 created.
+-- MINEGUARD LIBERIA — migration 0084: close the client privileges on the two tables 0078 / 0079 created.
 --
 -- supabase/checks/security_posture.sql (run after every production deploy) failed with
 --   "excess client privileges: inspection_template_versions:authenticated/anon,
