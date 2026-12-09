@@ -222,7 +222,7 @@ function EmergencyReference() {
         <ul className="space-y-2">
           {FIRST_AID.map((f) => (
             <li key={f.id} className="border border-border">
-              <button type="button" className="flex w-full items-center justify-between p-3 text-left text-sm font-medium" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)}>
+              <button type="button" className="flex w-full items-center justify-between p-3 text-left text-sm font-normal" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)}>
                 <span><span aria-hidden="true">{f.emoji} </span>{f.title}</span>
                 <ChevronDown className={`size-4 transition-transform ${open === f.id ? "rotate-180" : ""}`} />
               </button>

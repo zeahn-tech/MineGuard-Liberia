@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { ShieldAlert } from "lucide-react";
 import EvidenceSection from "@/components/EvidenceSection";
+import ReporterEvidenceSection from "@/components/ReporterEvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
 import { EmptyState } from "@/components/EmptyState";
@@ -147,6 +148,11 @@ export default function Community() {
                   </p>
                 )}
 
+                {/* 0077: files the REPORTER sent (unverified, download-only). Kept apart from staff evidence below. */}
+                <div className="mt-3 border-t border-border pt-3">
+                  <ReporterEvidenceSection reportId={r._id} />
+                </div>
+
                 {/* EVD-1: staff attach supporting files directly to the
                     community report (site-less parent — the 0013 policies
                     scope these rows to staff accounts). */}
@@ -154,6 +160,8 @@ export default function Community() {
                   <EvidenceSection
                     parentType="community_report"
                     parentId={r._id}
+                    title="Staff verification evidence"
+                    hint="Files added by ministry staff while verifying this report — not sent by the reporter."
                   />
                 </div>
               </li>

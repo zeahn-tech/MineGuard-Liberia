@@ -1,4 +1,5 @@
 import { acknowledgeEmergency } from "@/lib/emergency";
+import { useSpin } from "@/hooks/use-spin";
 import { Siren,
   BookOpen,
   ClipboardCheck,
@@ -132,6 +133,8 @@ export default function PortalLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [manualSpin, spinSync] = useSpin();
+  const syncSpin = syncing || manualSpin;
 
   // Admin-only provisioning state
   const [targetEmail, setTargetEmail] = useState("");
@@ -241,6 +244,7 @@ export default function PortalLayout() {
   }, [announce, apiRef, uploadRef]);
 
   const handleSyncNow = async () => {
+    spinSync();
     const scheduler = schedulerRef.current;
     if (!scheduler) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -431,7 +435,7 @@ export default function PortalLayout() {
                     title="Refresh — sync queue and reload data"
                     className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                   >
-                    <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`size-3.5 ${syncSpin ? "animate-spin" : ""}`} />
                     {/* icon-only on phones: the full label overflowed 320px */}
                     <span className="hidden sm:inline">Queue synced</span>
                   </button>
@@ -492,6 +496,7 @@ export default function PortalLayout() {
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
         <SheetContent
           side="left"
+          instantClose
           className="w-72 bg-sidebar p-0 sm:max-w-[18rem]"
         >
           <SheetHeader className="shrink-0 border-b border-border py-5 pr-14 pl-4 text-left">

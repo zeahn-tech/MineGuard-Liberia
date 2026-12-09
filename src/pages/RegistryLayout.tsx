@@ -10,6 +10,7 @@
 // registrar sees two destinations, nothing else.
 // ---------------------------------------------------------------------------
 
+import { useSpin } from "@/hooks/use-spin";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { RouteBoundary } from "@/components/RouteBoundary";
@@ -82,7 +83,9 @@ export default function RegistryLayout() {
     navigate("/");
   };
 
+  const [refreshSpin, spinRefresh] = useSpin();
   const handleRefresh = () => {
+    spinRefresh();
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       toast.info("You're offline — data will refresh once you reconnect");
       return;
@@ -172,7 +175,7 @@ export default function RegistryLayout() {
                   title="Refresh — reload data"
                   className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className={`size-3.5 ${refreshSpin ? "animate-spin" : ""}`} />
                   {/* icon-only on phones: a label overflows 320px */}
                   <span className="hidden sm:inline">Refresh</span>
                 </button>
@@ -203,7 +206,7 @@ export default function RegistryLayout() {
       {/* Mobile navigation drawer — slides in from the left, mirrors the
           desktop sidebar. Tapping a link navigates and slides it back. */}
       <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-        <SheetContent side="left" className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
+        <SheetContent side="left" instantClose className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
           <SheetHeader className="shrink-0 border-b border-border py-5 pr-14 pl-4 text-left">
             <SheetTitle className="flex items-center gap-2 text-sm">
               <BrandMark className="size-5" />

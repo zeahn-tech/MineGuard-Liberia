@@ -49,6 +49,7 @@ interface CacheEntry {
   handle: AnyHandle | null;
   unsubHandle: (() => void) | null;
   epoch: number; // auth epoch this subscription was established under
+  identity: number; // who-is-signed-in generation the cached value belongs to
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -71,6 +72,7 @@ function getEntry(key: string): CacheEntry {
       handle: null,
       unsubHandle: null,
       epoch: -1,
+      identity: -1,
     };
     CACHE.set(key, e);
   }
@@ -97,14 +99,22 @@ function ensureSubscribed(
     if (!authBound || e.epoch === epoch) return;
     e.unsubHandle();
     e.unsubHandle = null;
-    // Auth changed underneath an auth-bound query: back to loading.
-    e.value = undefined;
-    e.hasValue = false;
+    if (e.identity !== identityEpoch) {
+      // A DIFFERENT person (or a sign-out) is now behind this query: never show the previous person's
+      // data, go back to loading.
+      e.value = undefined;
+      e.hasValue = false;
+    }
+    // Otherwise the same person's profile or role was refreshed. Keep what is on screen and re-derive
+    // underneath it: the fresh value replaces it when it arrives. Dropping it here put every page and the
+    // signed-in gate back into "loading", which replaced the whole app with a spinner after a profile,
+    // photo or role save.
   }
   // Resubscribing after keepalive teardown within the same epoch: keep the
   // cached value so consumers replay it instantly; the fetcher will deliver
   // a fresh copy momentarily.
   e.epoch = epoch;
+  e.identity = identityEpoch;
   e.handle = fn(args);
   e.unsubHandle = e.handle.subscribe((v) => {
     if (!e.hasValue && v === undefined) return; // remain "loading"
@@ -151,9 +161,17 @@ function lastActiveAt(key: string): number {
 // Backed by the Supabase auth store in ./supabase.ts.
 // ---------------------------------------------------------------------------
 
-let authEpoch = 0;
+let authEpoch = 0; // bumped on any change that must re-derive auth-bound queries
+let identityEpoch = 0; // bumped only when the signed-in PERSON changes (sign-in, sign-out, switch)
 let authReadySeen = false;
 const epochListeners = new Set<Listener>();
+
+// Tell mounted queries the epoch moved. Without this nothing woke them: the epoch counter changed silently
+// and each query only noticed at its NEXT unrelated render (for example the next tab tap), which is when the
+// old code dropped its data and flashed the app to "loading" at a random-looking moment.
+function announceEpoch() {
+  for (const l of [...epochListeners]) l();
+}
 
 onAuthStateChangedSupabase((uid) => {
   authReadySeen = isAuthReady();
@@ -161,14 +179,18 @@ onAuthStateChangedSupabase((uid) => {
   // auth-bound subscriptions; emits only fire on the supabase store's own
   // change events, so identical states don't loop.
   authEpoch++;
+  identityEpoch++;
+  announceEpoch();
   void uid;
 });
 
 // Profile writes (completeProfile, role assignment) change what auth-bound
 // queries are allowed to see; fold those into the same epoch so scope/role
-// changes re-derive without a sign-out/in cycle.
+// changes re-derive without a sign-out/in cycle. The person is the same, so
+// this does NOT bump identityEpoch: cached values stay visible while they refresh.
 onProfileVersionChanged(() => {
   authEpoch++;
+  announceEpoch();
 });
 
 function useAuthEpoch(): number {
@@ -231,7 +253,9 @@ export function useQuery<T = any, A = never>(
   const snapshot = useCallback(() => {
     if (!key) return undefined;
     const e = getEntry(key);
-    return e.hasValue ? e.value : undefined;
+    // A value cached for a DIFFERENT signed-in person is never handed out, even for the one render before
+    // the subscription effect has cleared it.
+    return e.hasValue && (e.handle?.authBound !== true || e.identity === identityEpoch) ? e.value : undefined;
   }, [key]);
 
   const value = useSyncExternalStore(subscribe, snapshot, snapshot);

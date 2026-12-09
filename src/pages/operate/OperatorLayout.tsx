@@ -13,6 +13,7 @@
 // inspection flow.
 // ---------------------------------------------------------------------------
 
+import { useSpin } from "@/hooks/use-spin";
 import { acknowledgeEmergency } from "@/lib/emergency";
 import { EmergencyBanner } from "@/components/emergency/EmergencyBanner";
 import { Siren,
@@ -174,6 +175,8 @@ export default function OperatorLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [manualSpin, spinSync] = useSpin();
+  const syncSpin = syncing || manualSpin;
 
   const syncReportIncident = useMutation(api.records.reportIncident);
   const syncRespondCa = useMutation(api.inspections.respondCorrectiveAction);
@@ -245,6 +248,7 @@ export default function OperatorLayout() {
   };
 
   const handleSyncNow = async () => {
+    spinSync();
     const scheduler = schedulerRef.current;
     if (!scheduler) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -378,7 +382,7 @@ export default function OperatorLayout() {
                       title="Refresh — sync queue and reload data"
                       className="flex items-center gap-1.5 rounded uppercase tracking-wide border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
                     >
-                      <RefreshCw className={`size-3.5 ${syncing ? "animate-spin" : ""}`} />
+                      <RefreshCw className={`size-3.5 ${syncSpin ? "animate-spin" : ""}`} />
                       {/* icon-only on phones: the full label overflowed 320px */}
                       <span className="hidden sm:inline">Queue synced</span>
                     </button>
@@ -426,7 +430,7 @@ export default function OperatorLayout() {
             desktop sidebar (same component as the staff portal and registry).
             Tapping a link navigates and slides it back. */}
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-          <SheetContent side="left" className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
+          <SheetContent side="left" instantClose className="w-72 bg-sidebar p-0 sm:max-w-[18rem]">
             <SheetHeader className="shrink-0 border-b border-border py-5 pr-14 pl-4 text-left">
               <SheetTitle className="flex items-center gap-2 text-sm">
                 <BrandMark className="size-5" />

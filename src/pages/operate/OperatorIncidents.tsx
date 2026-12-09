@@ -12,6 +12,7 @@
 // (documents are application/pdf and text/*, images become 'photo' etc).
 // ---------------------------------------------------------------------------
 
+import { levelChipClass } from "@/lib/severity";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -274,7 +275,7 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
                 {new Date(restoredAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Attached
                 files aren't kept in drafts — add them again.
               </span>
-              <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={discardDraft}>
+              <button type="button" className="font-normal text-foreground underline underline-offset-2" onClick={discardDraft}>
                 Start over
               </button>
             </p>
@@ -499,11 +500,7 @@ export default function OperatorIncidents() {
                 <span className="text-sm font-medium">{i.type.replace(/_/g, " ")}</span>
                 <span className="text-xs text-muted-foreground">· {i.siteCode} {i.siteName}</span>
                 <span
-                  className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${
-                    i.severity === "critical" || i.severity === "high"
-                      ? "border-destructive/30 bg-destructive/10 text-destructive"
-                      : "border-border bg-muted text-muted-foreground"
-                  }`}
+                  className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${levelChipClass(i.severity)}`}
                 >
                   {i.severity}
                 </span>

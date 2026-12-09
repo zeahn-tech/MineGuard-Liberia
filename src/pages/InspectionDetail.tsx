@@ -1,3 +1,4 @@
+import { levelTextClass } from "@/lib/severity";
 import { useParams, Link } from "react-router";
 import { useQuery, useMutation } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -24,10 +25,10 @@ import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
 
 const SEV_STYLES: Record<string, string> = {
-  low: "text-muted-foreground",
-  medium: "text-foreground",
-  high: "text-destructive",
-  critical: "text-destructive",
+  low: levelTextClass("low"),
+  medium: levelTextClass("medium"),
+  high: levelTextClass("high"),
+  critical: levelTextClass("critical"),
 };
 
 export default function InspectionDetail() {
