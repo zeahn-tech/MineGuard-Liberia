@@ -379,7 +379,7 @@ export interface SiteBoundary {
 
 export interface TemplateQuestion {
   label: string;
-  answerType: "boolean" | "text" | "select" | "number";
+  answerType: "boolean" | "text" | "select" | "number" | "date" | "multiselect";
   options?: string[];
   required: boolean;
 }
@@ -395,8 +395,20 @@ export interface InspectionTemplate {
   description?: string;
   active: boolean;
   sections: TemplateSection[];
+  /** Bumped by the server whenever `sections` changes (migration 0078). */
+  version: number;
+  /** Minerals this template may be used for; empty/absent = every site (0079). */
+  mineralTypes?: string[];
   createdBy: string;
   createdAt: number;
+}
+
+/** One immutable layout of a template — what an inspection was answered on. */
+export interface InspectionTemplateVersion {
+  templateId: string;
+  version: number;
+  name: string;
+  sections: TemplateSection[];
 }
 
 export type InspectionStatus =
@@ -410,6 +422,10 @@ export interface Inspection {
   _id: string;
   siteId: string;
   templateId: string;
+  /** The template layout this inspection was started on; never changes. */
+  templateVersion?: number;
+  /** The assignment this inspection fulfils, if it was started from one (0079). */
+  assignmentId?: string;
   inspectorId: string;
   status: InspectionStatus;
   answers?: Record<string, unknown>;
@@ -722,4 +738,35 @@ export function makeTrackingCode(): string {
       ? c.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase()
       : Math.random().toString(36).slice(2, 10).toUpperCase();
   return `CR-${t}${r}`;
+}
+
+export type AssignmentStatus = "open" | "completed" | "cancelled";
+
+/** A site + template a reviewer asked a named staff member to inspect by a date. */
+export interface InspectionAssignment {
+  _id: string;
+  siteId: string;
+  templateId: string;
+  assigneeId: string;
+  assignedBy: string;
+  dueAt: number;
+  note?: string;
+  status: AssignmentStatus;
+  completedAt?: number;
+  cancelledAt?: number;
+  createdAt: number;
+}
+
+/** Open and past its due date. Computed from the clock, never stored. */
+export function isAssignmentOverdue(a: Pick<InspectionAssignment, "status" | "dueAt">, now: number): boolean {
+  return a.status === "open" && a.dueAt < now;
+}
+
+export interface AssignableStaff {
+  id: string;
+  name?: string;
+  email?: string;
+  role: Role;
+  scope?: Scope;
+  county?: string;
 }

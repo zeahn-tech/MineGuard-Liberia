@@ -3,9 +3,8 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
-import { isStaffRole } from "@/lib/types";
+import { isStaffRole, type TemplateSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +50,9 @@ import { toastError, toastSuccess } from "@/lib/feedback";
 import { describeGeolocationError } from "@/lib/site-position";
 import { FormField, invalidControlClass } from "@/components/FormField";
 import { chooseProblem, focusField } from "@/lib/validation";
+import { findMissingRequiredAnswers, templateFitsMineral } from "@/lib/template-schema";
+import { QuestionControl } from "@/components/QuestionControl";
+import { InspectionAssignments } from "@/components/InspectionAssignments";
 import { EmptyState } from "@/components/EmptyState";
 
 type TemplateDoc = Doc<"inspectionTemplates">;
@@ -147,6 +149,8 @@ export default function Inspections() {
           <Download className="size-4" /> Export CSV
         </Button>
       </header>
+
+      {isStaff && <InspectionAssignments drafts={localDrafts} />}
 
       {feed.hasMore && (
         <div className="flex justify-center">
@@ -296,14 +300,22 @@ function NewInspectionDialog({
   const [templateId, setTemplateId] = useState<string>(templates[0]?._id ?? "");
   const [siteError, setSiteError] = useState<string | undefined>();
   const [templateError, setTemplateError] = useState<string | undefined>();
+  // A template can be limited to certain minerals; offer only those that fit
+  // the chosen site (the database enforces the same rule).
+  const chosenSite = sites.find((s) => s._id === siteId);
+  const available = chosenSite
+    ? templates.filter((t) => templateFitsMineral(t, chosenSite.mineralType))
+    : templates;
 
   const start = async () => {
     const siteIssue = chooseProblem(siteId, "the site you are inspecting");
-    const templateIssue = templateId
+    const templateIssue = available.some((t) => t._id === templateId)
       ? undefined
       : templates.length === 0
         ? "No inspection template is available yet. An administrator needs to publish one first."
-        : "Choose the inspection template from the list.";
+        : available.length === 0
+          ? "No published template is set up for this site's mineral. Ask an administrator."
+          : "Choose the inspection template from the list.";
     setSiteError(siteIssue);
     setTemplateError(templateIssue);
     if (siteIssue || templateIssue) {
@@ -320,6 +332,9 @@ function NewInspectionDialog({
         siteId,
         siteCode: site?.code ?? "site",
         templateId,
+        // Pin the layout this inspection is answered on, so a later template
+        // edit cannot re-interpret the answers (positional keys).
+        templateVersion: templates.find((t) => t._id === templateId)?.version,
         answers: {},
         updatedAt: Date.now(),
       });
@@ -355,6 +370,12 @@ function NewInspectionDialog({
                 onChange={(e) => {
                   setSiteId(e.target.value);
                   if (siteError) setSiteError(chooseProblem(e.target.value, "the site you are inspecting"));
+                  const next = sites.find((s) => s._id === e.target.value);
+                  const fit = next
+                    ? templates.filter((t) => templateFitsMineral(t, next.mineralType))
+                    : templates;
+                  if (!fit.some((t) => t._id === templateId)) setTemplateId(fit[0]?._id ?? "");
+                  setTemplateError(undefined);
                 }}
               >
                 <option value="">Select site…</option>
@@ -377,7 +398,7 @@ function NewInspectionDialog({
                   if (templateError) setTemplateError(undefined);
                 }}
               >
-                {templates.map((t) => (
+                {available.map((t) => (
                   <option key={t._id} value={t._id}>
                     {t.name}
                   </option>
@@ -441,6 +462,24 @@ export function LocalInspectionForm() {
       : "skip",
   );
   const template = publishedTemplate ?? fetchedTemplate ?? undefined;
+  // The draft keeps the layout it was started on even if the template has
+  // been edited since (answers are keyed by position).
+  const pinnedVersion = draft?.templateVersion;
+  const versionDiffers =
+    pinnedVersion !== undefined && template !== undefined && template.version !== pinnedVersion;
+  const pinnedLayout = useQuery(
+    api.inspections.getTemplateVersion,
+    draftTemplateId && versionDiffers
+      ? { templateId: draftTemplateId as string, version: pinnedVersion as number }
+      : "skip",
+  );
+  const sections: TemplateSection[] = versionDiffers
+    ? pinnedLayout === null
+      ? (template?.sections ?? [])
+      : (pinnedLayout?.sections ?? [])
+    : (template?.sections ?? []);
+  const [showRequired, setShowRequired] = useState(false);
+  const missingKeys = new Set(findMissingRequiredAnswers(sections, draft?.answers));
   const site = sites?.find((s) => s._id === draft?.siteId);
 
   const saveDraft = (patch: Partial<LocalDraft>) => {
@@ -483,6 +522,21 @@ export function LocalInspectionForm() {
 
   const submit = async () => {
     if (!draft || !clientRef) return;
+    // Required questions are enforced here AND in the database (0078); check
+    // first so the inspector is shown exactly which ones are left.
+    const missing = findMissingRequiredAnswers(sections, draft.answers);
+    if (missing.length > 0) {
+      setShowRequired(true);
+      toast.error(
+        missing.length === 1
+          ? "One required question is still unanswered."
+          : `${missing.length} required questions are still unanswered.`,
+      );
+      document
+        .getElementById(`qwrap-${missing[0]}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     setSaving(true);
     try {
       // 1. Enqueue FIRST — persisted before any network attempt. Awaited so
@@ -492,6 +546,7 @@ export function LocalInspectionForm() {
         siteId: draft.siteId,
         siteCode: draft.siteCode,
         templateId: draft.templateId,
+        templateVersion: draft.templateVersion ?? template?.version,
         answers: draft.answers,
         notes: draft.notes,
         latitude: draft.latitude,
@@ -561,6 +616,12 @@ export function LocalInspectionForm() {
           <p className="text-xs text-muted-foreground">
             {template?.name} · autosaves locally as you type
           </p>
+          {versionDiffers && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              This template was updated after you started. You are finishing the version you
+              began with.
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-stretch gap-2 sm:items-end">
           <div className="flex gap-2">
@@ -617,7 +678,7 @@ export function LocalInspectionForm() {
 
       {/* Sections */}
       <div className="space-y-8">
-        {(template?.sections ?? []).map((sec, si) => (
+        {sections.map((sec, si) => (
           <section key={si}>
             <h2 className="display border-b border-border pb-2 text-lg">{sec.title}</h2>
             <div className="mt-4 space-y-5">
@@ -625,70 +686,24 @@ export function LocalInspectionForm() {
                 const key = `${si}:${qi}`;
                 const val = draft.answers[key];
                 return (
-                  <div key={key} className="space-y-1.5">
+                  <div key={key} id={`qwrap-${key}`} className="space-y-1.5">
                     <Label htmlFor={`q-${key}`}>
                       {q.label}
                       {q.required && <span className="text-destructive"> *</span>}
                     </Label>
-                    {q.answerType === "boolean" && (
-                      <div className="flex gap-2">
-                        {[
-                          { v: true, l: "Yes" },
-                          { v: false, l: "No" },
-                        ].map((o) => (
-                          <button
-                            key={String(o.v)}
-                            type="button"
-                            onClick={() => saveDraft({ answers: { ...draft.answers, [key]: o.v } })}
-                            className={`rounded uppercase tracking-wide border px-4 py-1.5 text-sm transition-colors ${
-                              val === o.v
-                                ? "border-foreground bg-foreground text-background"
-                                : "border-border bg-card hover:bg-accent"
-                            }`}
-                          >
-                            {o.l}
-                          </button>
-                        ))}
-                      </div>
+                    {showRequired && missingKeys.has(key) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        This question is required.
+                      </p>
                     )}
-                    {q.answerType === "select" && (
-                      <select
-                        id={`q-${key}`}
-                        className="w-full max-w-sm rounded-sm border border-input bg-card px-3 py-2 text-sm"
-                        value={typeof val === "string" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({ answers: { ...draft.answers, [key]: e.target.value } })
-                        }
-                      >
-                        <option value="">Select…</option>
-                        {(q.options ?? []).map((o) => (
-                          <option key={o} value={o}>{o}</option>
-                        ))}
-                      </select>
-                    )}
-                    {q.answerType === "number" && (
-                      <Input
-                        type="number"
-                        id={`q-${key}`}
-                        className="max-w-[180px]"
-                        value={typeof val === "number" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({
-                            answers: { ...draft.answers, [key]: e.target.value === "" ? undefined : Number(e.target.value) },
-                          })
-                        }
-                      />
-                    )}
-                    {q.answerType === "text" && (
-                      <Textarea
-                        rows={2}
-                        id={`q-${key}`}
-                        value={typeof val === "string" ? val : ""}
-                        onChange={(e) =>
-                          saveDraft({ answers: { ...draft.answers, [key]: e.target.value } })
-                        }
-                      />
-                    )}
+                    <QuestionControl
+                      q={q}
+                      id={`q-${key}`}
+                      value={val}
+                      onChange={(next) =>
+                        saveDraft({ answers: { ...draft.answers, [key]: next } })
+                      }
+                    />
                   </div>
                 );
               })}

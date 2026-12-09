@@ -152,9 +152,11 @@ describe("documented, decision-pending behaviors (pinned so a change is delibera
     });
   });
 
-  test("staff (incl. county-scoped inspector) can update national inspection templates; operators cannot", async () => {
+  test("only an administrator can update inspection templates (0078); staff and operators cannot", async () => {
     await withRole("postgres", null, async (run) => {
-      expect(await updatable(run, "inspection_templates", IDS.county)).toBeGreaterThan(0);
+      expect(await updatable(run, "inspection_templates", IDS.admin)).toBeGreaterThan(0);
+      expect(await updatable(run, "inspection_templates", IDS.county)).toBe(0);
+      expect(await updatable(run, "inspection_templates", IDS.national)).toBe(0);
       expect(await updatable(run, "inspection_templates", IDS.opA)).toBe(0);
       expect(await updatable(run, "inspection_templates", IDS.guest)).toBe(0);
     });
@@ -171,6 +173,8 @@ describe("documented, decision-pending behaviors (pinned so a change is delibera
         "inspection_templates_audit",
         "inspection_templates_guard",
         "inspection_templates_touch",
+        "inspection_templates_version_record",
+        "inspection_templates_version_stamp",
       ]);
       const cols = (
         await run(
