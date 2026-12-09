@@ -106,7 +106,7 @@ export function NotificationBellView({
             <span
               className={`absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold ${
                 urgent > 0
-                  ? "bg-destructive text-destructive-foreground"
+                  ? "bg-red-600 text-white"
                   : "bg-primary text-primary-foreground"
               }`}
             >

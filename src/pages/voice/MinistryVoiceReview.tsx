@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CHIP_BASE, levelChipClass, statusChipClass } from "@/lib/severity";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/EmptyState";
@@ -16,6 +17,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { CodesPanel, RequestsPanel, TrendsPanel } from "@/components/voice/MinistryExtras";
 import { HoldControl, Photos, RetentionPanel, Thread } from "@/components/voice/VoiceBits";
+import { takeOrLoad } from "@/lib/warm-cache";
 import { listMinistryMessages, ministryDispose, ministryPhotoCounts, ministryPhotos, ministrySetHold, retentionPolicy, setRetention, type MinistryMessage } from "@/lib/ministry-voice-review";
 import { StaffOnly } from "@/components/StaffOnly";
 import { useAuth } from "@/hooks/use-auth";
@@ -98,9 +100,9 @@ function ReportCard({ r, canOpenIdentity, photoN, onChanged }: { r: MinistryRepo
     <li className="space-y-2 border border-border p-3">
       <button type="button" className="w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded border border-border px-2 py-0.5 font-medium uppercase tracking-wide">{MODE_LABEL[r.mode]}</span>
-          <span className="rounded border border-border px-2 py-0.5 uppercase tracking-wide">{r.urgency}</span>
-          <span className="rounded border border-border px-2 py-0.5 uppercase tracking-wide">{STATUS_LABEL[r.status]}</span>
+          <span className={`${CHIP_BASE} border-border`}>{MODE_LABEL[r.mode]}</span>
+          <span className={`${CHIP_BASE} ${levelChipClass(r.urgency)}`}>{r.urgency}</span>
+          <span className={`${CHIP_BASE} ${statusChipClass(r.status)}`}>{STATUS_LABEL[r.status]}</span>
           {r.duplicate_of && <span className="rounded border border-amber-500/60 px-2 py-0.5 text-amber-700 dark:text-amber-400">Similar report received earlier</span>}
           {r.small_site && <span className="rounded border border-amber-500/60 px-2 py-0.5 text-amber-700 dark:text-amber-400">Small site</span>}
           {r.legal_hold && <span className="rounded border border-primary/50 px-2 py-0.5 text-primary">Legal hold</span>}
@@ -183,7 +185,8 @@ function Inner() {
   useEffect(() => {
     if (!isReviewer) return;
     let live = true;
-    void Promise.all([listMinistryReports(), ministrySummary(), ministryPhotoCounts().catch(() => [])]).then(
+    const loadAll = () => Promise.all([listMinistryReports(), ministrySummary(), ministryPhotoCounts().catch(() => [])]);
+    void (tick === 0 ? takeOrLoad("voice-ministry.list", loadAll) : loadAll()).then(
       ([r, s, c]) => { if (live) { setRows(r); setSummary(s); setCounts(Object.fromEntries(c.map((x) => [x.report_id, x.n]))); } },
       () => { if (live) setFailed(true); },
     );

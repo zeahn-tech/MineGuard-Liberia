@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
+import { useSpin } from "@/hooks/use-spin";
 import { toast } from "sonner";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
   MapContainer,
   Marker,
@@ -25,7 +26,7 @@ import {
 } from "@/lib/site-status";
 import { api, refreshMapFeatures } from "@/lib/backend";
 import { Button } from "@/components/ui/button";
-import type { GeoLayer, GeoVerificationLevel, MapFeature } from "@/lib/types";
+import type { AdminBoundary, GeoLayer, GeoVerificationLevel, MapFeature, SiteBoundary } from "@/lib/types";
 import {
   LIBERIA_CENTER,
   NO_FILTERS,
@@ -62,6 +63,87 @@ function markerIcon(item: ClusterOrPoint, halo = false): L.DivIcon {
   });
 }
 
+// ---------------------------------------------------------------------------
+// BOUNDARY LAYERS — drawn without stalling the phone.
+//
+// The national map carries ~150 administrative outlines. Three things made opening it slow on a low-end
+// phone (a ~220 ms task right after the page appeared):
+//  1. every outline was parsed AND validated again on every render of the page (zoom, toggle, search...);
+//  2. all of them were created in one go;
+//  3. each became its own SVG element tree.
+// Now each stored outline is parsed once, they are added a few at a time so the map and its markers show
+// first, and the map draws vector shapes on a canvas (see preferCanvas on the MapContainer).
+// ---------------------------------------------------------------------------
+type BoundaryGeometry = ReturnType<typeof parseBoundaryGeometry>;
+const PARSED_BOUNDARIES = new Map<string, BoundaryGeometry>();
+function parsedBoundary(stored: string): BoundaryGeometry {
+  let g = PARSED_BOUNDARIES.get(stored);
+  if (g === undefined) {
+    g = parseBoundaryGeometry(stored);
+    PARSED_BOUNDARIES.set(stored, g);
+  }
+  return g;
+}
+
+const BOUNDARY_BATCH = 20;
+
+const BoundaryLayers = memo(function BoundaryLayers({
+  admin,
+  site,
+}: {
+  admin: AdminBoundary[];
+  site: SiteBoundary[];
+}) {
+  const total = admin.length + site.length;
+  const [drawn, setDrawn] = useState(BOUNDARY_BATCH);
+  useEffect(() => {
+    if (drawn >= total) return;
+    const t = window.setTimeout(() => setDrawn((n) => Math.min(n + BOUNDARY_BATCH, total)), 16);
+    return () => window.clearTimeout(t);
+  }, [drawn, total]);
+
+  // Administrative areas first, then site outlines: later layers sit on top, so site outlines stay above the
+  // county shapes and keep receiving clicks (one canvas serves every outline).
+  const adminNow = admin.slice(0, drawn);
+  const siteNow = site.slice(0, Math.max(0, drawn - admin.length));
+  return (
+    <>
+      {adminNow.map((b) => {
+        const geom = parsedBoundary(b.geometryGeoJson);
+        if (!geom) return null;
+        return (
+          <GeoJSON
+            key={`${b._id}:${b.geoVerified}`}
+            data={geom}
+            style={boundaryStyle("admin_boundaries", b.geoVerified, b.level === "national")}
+          >
+            <Popup>
+              <strong>{b.name}</strong> ({b.level})
+              <br />
+              {b.geoVerified ? "Verified boundary" : "Unverified boundary"} · source: {b.source}
+            </Popup>
+          </GeoJSON>
+        );
+      })}
+      {siteNow.map((b) => {
+        const geom = parsedBoundary(b.geometryGeoJson);
+        if (!geom) return null;
+        return (
+          <GeoJSON
+            key={`${b._id}:${b.geoVerified}`}
+            data={geom}
+            style={boundaryStyle("site_boundaries", b.geoVerified)}
+          >
+            <Popup>
+              Site outline — {b.geoVerified ? "verified" : "unverified"} · source: {b.source}
+            </Popup>
+          </GeoJSON>
+        );
+      })}
+    </>
+  );
+});
+
 /** Child of MapContainer: reports the zoom to the parent (clustering is
  *  zoom-aware) and flies to a feature chosen from the side index. */
 function MapBridge({
@@ -84,6 +166,7 @@ export default function NationalMap() {
   const satellite = useMemo(() => satelliteTileConfig(), []);
   const [mapStyle, setMapStyle] = useState<MapStyle>("streets");
   const loading = data === undefined;
+  const [mapSpin, spinMap] = useSpin();
   const layers = useMemo(() => data?.layers ?? [], [data]);
   const features = useMemo(() => data?.features ?? [], [data]);
   const excluded = useMemo(() => data?.excluded ?? {}, [data]);
@@ -280,6 +363,7 @@ export default function NationalMap() {
             variant="outline"
             size="sm"
             onClick={() => {
+              spinMap();
               if (typeof navigator !== "undefined" && navigator.onLine === false) {
                 toast.info("You're offline — showing the last loaded map data");
                 return;
@@ -289,7 +373,7 @@ export default function NationalMap() {
             }}
             title="Re-read sites, boundaries and records now"
           >
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className={`size-4 ${mapSpin ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -435,7 +519,7 @@ export default function NationalMap() {
             So: a fixed height, no flex growth in the column, and the map is
             positioned to fill the wrapper (it needs no resolved % height). */}
         <div className="relative h-[60vh] min-h-[420px] flex-none overflow-hidden rounded-sm border border-border lg:flex-1">
-          <MapContainer center={LIBERIA_CENTER} zoom={7} maxZoom={mapStyle === "satellite" && satellite ? satellite.maxZoom : 14} scrollWheelZoom className="absolute inset-0">
+          <MapContainer preferCanvas center={LIBERIA_CENTER} zoom={7} maxZoom={mapStyle === "satellite" && satellite ? satellite.maxZoom : 14} scrollWheelZoom className="absolute inset-0">
             {/* Offline tiles: see src/lib/map-tiles.ts + public/sw.js — viewed
              *  tiles inside Liberia are cached (bounded, no prefetch) per the
              *  provider's tile usage policy; VITE_TILE_URL swaps in a licensed
@@ -443,38 +527,7 @@ export default function NationalMap() {
             <ConsentTileLayer style={mapStyle} />
             <MapBridge onZoom={setZoom} target={focus} />
 
-            {shownAdminBoundaries.map((b) => {
-              const geom = parseBoundaryGeometry(b.geometryGeoJson);
-              if (!geom) return null;
-              return (
-                <GeoJSON
-                  key={`${b._id}:${b.geoVerified}`}
-                  data={geom}
-                  style={boundaryStyle("admin_boundaries", b.geoVerified, b.level === "national")}
-                >
-                  <Popup>
-                    <strong>{b.name}</strong> ({b.level})
-                    <br />
-                    {b.geoVerified ? "Verified boundary" : "Unverified boundary"} · source: {b.source}
-                  </Popup>
-                </GeoJSON>
-              );
-            })}
-            {shownSiteBoundaries.map((b) => {
-              const geom = parseBoundaryGeometry(b.geometryGeoJson);
-              if (!geom) return null;
-              return (
-                <GeoJSON
-                  key={`${b._id}:${b.geoVerified}`}
-                  data={geom}
-                  style={boundaryStyle("site_boundaries", b.geoVerified)}
-                >
-                  <Popup>
-                    Site outline — {b.geoVerified ? "verified" : "unverified"} · source: {b.source}
-                  </Popup>
-                </GeoJSON>
-              );
-            })}
+            <BoundaryLayers admin={shownAdminBoundaries} site={shownSiteBoundaries} />
 
             {items.map(({ layer, items: chunk }) => (
               <LayerGroup key={layer}>

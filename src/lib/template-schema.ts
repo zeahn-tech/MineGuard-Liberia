@@ -18,7 +18,7 @@
 
 import type { InspectionTemplate, TemplateSection } from "./types";
 
-const ANSWER_TYPES = ["boolean", "text", "select", "number"] as const;
+const ANSWER_TYPES = ["boolean", "text", "select", "number", "date", "multiselect"] as const;
 
 /** Returns null when valid, otherwise a stable error token describing the
  *  first problem found (UI shows these verbatim; tests assert them). */
@@ -47,7 +47,7 @@ export function validateTemplateSections(
       if (q.label.length > 300) return `TEMPLATE_Q_${si}_${qi}_LABEL_TOO_LONG`;
       if (!ANSWER_TYPES.includes(q.answerType as (typeof ANSWER_TYPES)[number]))
         return `TEMPLATE_Q_${si}_${qi}_ANSWER_TYPE_INVALID`;
-      if (q.answerType === "select") {
+      if (q.answerType === "select" || q.answerType === "multiselect") {
         if (!Array.isArray(q.options) || q.options.length === 0)
           return `TEMPLATE_Q_${si}_${qi}_OPTIONS_REQUIRED`;
         if (q.options.some((o) => typeof o !== "string" || !o.trim()))
@@ -113,4 +113,76 @@ export function describeTemplateError(token: string | null): string | null {
     default:
       return null;
   }
+}
+
+/** Keys (`sectionIndex:questionIndex`) of required questions that have no
+ *  usable answer. The same rule runs in the database (migration 0078,
+ *  mg_count_missing_required) so the form, the queue and a direct API call all
+ *  agree: boolean = any true/false; number = a number; text = non-blank;
+ *  select = one of the options. */
+export function findMissingRequiredAnswers(
+  sections: TemplateSection[],
+  answers: Record<string, unknown> | undefined,
+): string[] {
+  const missing: string[] = [];
+  sections.forEach((sec, si) => {
+    sec.questions.forEach((q, qi) => {
+      if (!q.required) return;
+      const a = answers?.[`${si}:${qi}`];
+      let ok: boolean;
+      switch (q.answerType) {
+        case "boolean":
+          ok = typeof a === "boolean";
+          break;
+        case "number":
+          ok = typeof a === "number" && Number.isFinite(a);
+          break;
+        case "select":
+          ok = typeof a === "string" && (q.options ?? []).includes(a);
+          break;
+        case "date":
+          ok = typeof a === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a);
+          break;
+        case "multiselect":
+          ok =
+            Array.isArray(a) &&
+            a.length > 0 &&
+            a.every((x) => typeof x === "string" && (q.options ?? []).includes(x));
+          break;
+        case "text":
+          ok = typeof a === "string" && a.trim() !== "";
+          break;
+        default:
+          ok = a !== undefined && a !== null; // unknown type: any answer
+      }
+      if (!ok) missing.push(`${si}:${qi}`);
+    });
+  });
+  return missing;
+}
+
+/** Normalises the mineral list a template is limited to: trimmed, de-duplicated
+ *  (case-insensitive), empties dropped. Empty result = every site. */
+export function normalizeMineralTypes(input: readonly string[] | undefined | null): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of input ?? []) {
+    const v = raw.trim();
+    if (!v || seen.has(v.toLowerCase())) continue;
+    seen.add(v.toLowerCase());
+    out.push(v);
+  }
+  return out;
+}
+
+/** True when a template may be used at a site with this mineral (mirrors the
+ *  database rule mg_template_fits_site). */
+export function templateFitsMineral(
+  template: { mineralTypes?: readonly string[] },
+  siteMineral: string | undefined | null,
+): boolean {
+  const list = template.mineralTypes ?? [];
+  if (list.length === 0) return true;
+  const m = (siteMineral ?? "").trim().toLowerCase();
+  return m !== "" && list.some((x) => x.trim().toLowerCase() === m);
 }

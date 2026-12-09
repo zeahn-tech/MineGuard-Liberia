@@ -1,3 +1,4 @@
+import { levelTextClass } from "@/lib/severity";
 import { useParams, Link } from "react-router";
 import { useQuery, useMutation } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -22,12 +23,13 @@ import { isStaffRole } from "@/lib/types";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
+import { formatAnswer } from "@/lib/answer-format";
 
 const SEV_STYLES: Record<string, string> = {
-  low: "text-muted-foreground",
-  medium: "text-foreground",
-  high: "text-destructive",
-  critical: "text-destructive",
+  low: levelTextClass("low"),
+  medium: levelTextClass("medium"),
+  high: levelTextClass("high"),
+  critical: levelTextClass("critical"),
 };
 
 export default function InspectionDetail() {
@@ -47,6 +49,16 @@ export default function InspectionDetail() {
     api.inspections.getTemplate,
     inspectionTemplateId ? { templateId: inspectionTemplateId as string } : "skip",
   );
+  // Answers are keyed by position, so they are laid out against the exact
+  // template version the inspection was started on (0078), not today's.
+  const pinnedVersion = inspection?.templateVersion;
+  const versionLayout = useQuery(
+    api.inspections.getTemplateVersion,
+    inspectionTemplateId && pinnedVersion !== undefined
+      ? { templateId: inspectionTemplateId as string, version: pinnedVersion }
+      : "skip",
+  );
+  const layoutSections = versionLayout?.sections ?? template?.sections ?? [];
   const review = useMutation(api.inspections.review);
   const addFinding = useMutation(api.inspections.addFinding);
   const updateFindingStatus = useMutation(api.inspections.updateFindingStatus);
@@ -184,7 +196,7 @@ export default function InspectionDetail() {
               individual answers cannot be laid out.
             </p>
           )}
-          {(template?.sections ?? []).map((sec, si) => (
+          {layoutSections.map((sec, si) => (
             <div key={si}>
               <h3 className="text-sm font-semibold">{sec.title}</h3>
               <dl className="mt-2 divide-y divide-border">
@@ -195,13 +207,7 @@ export default function InspectionDetail() {
                     <div key={key} className="grid grid-cols-2 gap-4 py-2 text-sm">
                       <dt className="text-muted-foreground">{q.label}</dt>
                       <dd>
-                        {v === undefined || v === "" ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : typeof v === "boolean" ? (
-                          v ? "Yes" : "No"
-                        ) : (
-                          String(v)
-                        )}
+                        {formatAnswer(v) ?? <span className="text-muted-foreground">—</span>}
                       </dd>
                     </div>
                   );

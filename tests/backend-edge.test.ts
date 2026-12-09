@@ -496,6 +496,7 @@ describe("inspections lifecycle", () => {
     // NOT_EDITABLE: a submitted inspection can't be draft-edited by its owner.
     asCounty();
     const draft = await api.inspections.createDraft({ siteId: f.siteA, templateId: f.template });
+    await api.inspections.updateDraft({ inspectionId: draft, answers: { "0:0": true } });
     await api.inspections.submit({ inspectionId: draft });
     await expectError(() => api.inspections.updateDraft({ inspectionId: draft, notes: "late edit" }), "NOT_EDITABLE");
 
