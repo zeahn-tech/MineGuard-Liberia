@@ -7,10 +7,8 @@ import { useMutation, useQuery } from "@/lib/backend-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useNow } from "@/hooks/use-now";
 import {
-  canAccessSite,
   isAssignmentOverdue,
   ROLES,
-  type AssignableStaff,
   type InspectionAssignment,
   type InspectionTemplate,
   type Site,
@@ -42,6 +40,7 @@ function assignmentError(err: unknown): string {
   if (msg.includes("ASSIGNMENT_TEMPLATE_UNAVAILABLE"))
     return "That template isn't published. Publish it first, or choose another.";
   if (msg.includes("ASSIGNEE_NOT_STAFF")) return "Inspections can only be assigned to staff.";
+  if (msg.includes("ASSIGNEE_NO_ACCESS")) return "That person can't work at this site. Choose someone whose area covers it.";
   if (msg.includes("ASSIGNMENT_CLOSED")) return "This assignment is already closed.";
   if (msg.includes("ASSIGNMENT_NOTE_TOO_LONG")) return "Keep the note under 500 characters.";
   if (msg.includes("ASSIGNMENT_DUE_REQUIRED")) return "Choose a due date.";
@@ -284,7 +283,6 @@ export function InspectionAssignments({ drafts }: { drafts: LocalDraft[] }) {
           onClose={() => setCreating(false)}
           sites={sites ?? []}
           templates={templates ?? []}
-          staff={staff ?? []}
         />
       )}
       {editing && <RescheduleDialog assignment={editing} onClose={() => setEditing(null)} />}
@@ -296,12 +294,10 @@ function AssignDialog({
   onClose,
   sites,
   templates,
-  staff,
 }: {
   onClose: () => void;
   sites: Site[];
   templates: InspectionTemplate[];
-  staff: AssignableStaff[];
 }) {
   const create = useMutation(api.inspections.createAssignment);
   const [siteId, setSiteId] = useState("");
@@ -315,7 +311,8 @@ function AssignDialog({
 
   const site = sites.find((s) => s._id === siteId);
   const fit = site ? templates.filter((t) => templateFitsMineral(t, site.mineralType)) : templates;
-  const people = site ? staff.filter((p) => canAccessSite(p, site)) : staff;
+  // The database lists only staff who can actually work at the chosen site.
+  const people = useQuery(api.inspections.listAssignableStaff, siteId ? { siteId } : "skip") ?? [];
 
   const submit = async () => {
     if (!siteId) return setError("Choose the site to inspect.");
@@ -398,6 +395,11 @@ function AssignDialog({
                 </option>
               ))}
             </select>
+            {siteId && people.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                No inspector or supervisor covers this site&apos;s area yet.
+              </p>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asg-due">Due by</Label>

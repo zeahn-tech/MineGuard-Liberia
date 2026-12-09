@@ -604,6 +604,8 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
                               <SelectItem value="select">Choice list (pick one)</SelectItem>
                               <SelectItem value="multiselect">Choice list (pick several)</SelectItem>
                               <SelectItem value="date">Date</SelectItem>
+                              <SelectItem value="photo">Photo (one or more)</SelectItem>
+                              <SelectItem value="signature">Signature</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>

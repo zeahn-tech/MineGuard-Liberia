@@ -18,7 +18,7 @@
 
 import type { InspectionTemplate, TemplateSection } from "./types";
 
-const ANSWER_TYPES = ["boolean", "text", "select", "number", "date", "multiselect"] as const;
+const ANSWER_TYPES = ["boolean", "text", "select", "number", "date", "multiselect", "photo", "signature"] as const;
 
 /** Returns null when valid, otherwise a stable error token describing the
  *  first problem found (UI shows these verbatim; tests assert them). */
@@ -152,6 +152,16 @@ export function findMissingRequiredAnswers(
         case "text":
           ok = typeof a === "string" && a.trim() !== "";
           break;
+        case "photo":
+          ok =
+            Array.isArray(a) &&
+            a.length >= 1 &&
+            a.length <= MAX_PHOTOS_PER_QUESTION &&
+            a.every((x) => typeof x === "string");
+          break;
+        case "signature":
+          ok = isSignatureAnswer(a);
+          break;
         default:
           ok = a !== undefined && a !== null; // unknown type: any answer
       }
@@ -185,4 +195,29 @@ export function templateFitsMineral(
   if (list.length === 0) return true;
   const m = (siteMineral ?? "").trim().toLowerCase();
   return m !== "" && list.some((x) => x.trim().toLowerCase() === m);
+}
+
+/** At most this many photos per photo question (mirrors the database rule). */
+export const MAX_PHOTOS_PER_QUESTION = 10;
+
+/** The pad keeps at most this many points per signature. Worst case (every
+ *  coordinate three digits) that is ~14 KB, safely inside the 20 KB the
+ *  database allows; 2500 points could reach 23 KB and be unsubmittable. */
+export const MAX_SIGNATURE_POINTS = 1500;
+
+/** A drawn signature: {w, h, strokes: [[ [x,y], ... ], ...]}. */
+export interface SignatureAnswer {
+  w: number;
+  h: number;
+  strokes: number[][][];
+}
+
+/** True when `a` is a signature with at least one stroke of two or more points
+ *  (the database additionally caps the stored size at 20 KB). */
+export function isSignatureAnswer(a: unknown): a is SignatureAnswer {
+  if (!a || typeof a !== "object") return false;
+  const strokes = (a as { strokes?: unknown }).strokes;
+  if (!Array.isArray(strokes)) return false;
+  if (JSON.stringify(a).length > 20000) return false;
+  return strokes.some((st) => Array.isArray(st) && st.length >= 2);
 }
