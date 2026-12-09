@@ -232,6 +232,19 @@ export interface SiteRosterMember {
   assigned: boolean;
 }
 
+/** What removing or moving a person from a site would affect (migration 0080). */
+export interface SiteImpact {
+  role: string;
+  /** their other active sites in this company */
+  otherSites: number;
+  /** removing this site would leave them with none (= company-wide access for workers) */
+  lastSite: boolean;
+  draftJsas: number;
+  pendingJsas: number;
+  /** site managers and safety officers lose JSA auto-approval at this site */
+  losesAutoApproval: boolean;
+}
+
 /** Server verdict for one imported row (migrations 0029). */
 export interface ImportOutcome {
   row: number;

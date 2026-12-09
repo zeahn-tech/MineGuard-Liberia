@@ -152,7 +152,7 @@ describe("what a registrar cannot do", () => {
         `select public.mg_set_member_role('${mXa}', 'worker')`,
         `select public.mg_revoke_member('${mXa}')`,
         `select public.mg_decide_membership_request('${mXa}', true, 'worker')`,
-        `select public.mg_assign_member_site('${mXa}', '${site[0].id}')`,
+        `select public.mg_assign_member_site('${mXa}', '${site[0].id}', 'test fixture reason')`,
         `select * from public.mg_site_roster('${site[0].id}')`,
         `select public.mg_import_start('${orgA}', gen_random_uuid(), 'x.csv', 1)`,
         `select public.mg_import_check('${orgA}', '[]'::jsonb)`,

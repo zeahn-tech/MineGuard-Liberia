@@ -70,7 +70,7 @@ async function world<T>(fn: (run: Runner, c: { orgA: string; orgB: string; siteA
     await accept(OTH, orgB, "oth@ore.test", null);
     await as(run, XA);
     const member = async (u: string) => (await owner(run, `select id from public.organization_members where user_id = '${u}'`))[0].id as string;
-    for (const u of [SM, SO, WK]) await run(`select public.mg_assign_member_site('${await member(u)}', '${f.siteA}')`);
+    for (const u of [SM, SO, WK]) await run(`select public.mg_assign_member_site('${await member(u)}', '${f.siteA}', 'test fixture reason')`);
     await as(run, f.admin);
     return fn(run, { orgA, orgB, siteA: f.siteA, siteB: f.siteB, member });
   });

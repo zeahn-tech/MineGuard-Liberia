@@ -36,7 +36,7 @@ afterEach(async () => {
     "0025_company_status_membership_invitations.sql",
     "0026_company_workforce.sql",
     "0027_site_scoped_access.sql",
-    "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql",
+    "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql", "0080_site_assignment_reason_move_notify.sql",
   ]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
@@ -778,7 +778,7 @@ describe("GAP-0: function execute surface (0011)", () => {
     // 0068: the Ministry approves a site request in ONE transaction (self-authorizes: sites.insert)
     "mg_approve_site_request(uuid, jsonb, text)",
     // 0027 (Phase D): site-scoped personnel
-    "mg_assign_member_site(uuid, uuid)",
+    "mg_assign_member_site(uuid, uuid, text)",
     "mg_can_access_site(uuid)",
     "mg_can_access_site_row(uuid, text, text, text, uuid)",
     // 0026 (Phase C): company workforce administration (each self-authorizes)
@@ -846,6 +846,9 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_licence_grace_status()",
     // 0065: the date the licence grace period ends (NULL = off) — signed-in callers only
     "mg_licence_grace_until()",
+    // 0080: site moves, impact facts for the warning dialog (each self-authorizes)
+    "mg_member_site_impact(uuid, uuid)",
+    "mg_move_member_site(uuid, uuid, uuid, text)",
     "mg_my_access_class()",
     // 0049: an account's own reports and feedback
     "mg_my_community_reports()",
@@ -890,7 +893,7 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_trend_events(text)",
     "mg_trend_geo(text, date, date)",
     "mg_trend_series(text, text, date, date)",
-    "mg_unassign_member_site(uuid, uuid)",
+    "mg_unassign_member_site(uuid, uuid, text, boolean)",
     "mg_unregister_push_subscription(text)",
     "mg_update_company_profile(uuid, text, text, text, text, text)",
     "mg_update_my_profile(text, text)",

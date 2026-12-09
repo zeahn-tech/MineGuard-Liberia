@@ -84,7 +84,7 @@ async function world<T>(fn: (run: Runner, c: { orgA: string; siteA: string; site
     await as(run, XA);
     for (const u of [SM, WK]) {
       const m = (await run(`select id from public.organization_members where user_id = '${u}'`))[0].id;
-      await run(`select public.mg_assign_member_site('${m}', '${f.siteA}')`);
+      await run(`select public.mg_assign_member_site('${m}', '${f.siteA}', 'test fixture reason')`);
     }
     await as(run, f.admin);
     return fn(run, { orgA, siteA: f.siteA, siteB: f.siteB });
@@ -157,7 +157,7 @@ describe("who may create / activate / update / cancel", () => {
     await world(async (run, c) => {
       await as(run, XA);
       const m = (await run(`select id from public.organization_members where user_id = '${SM}'`))[0].id;
-      await run(`select public.mg_unassign_member_site('${m}', '${c.siteA}')`);
+      await run(`select public.mg_unassign_member_site('${m}', '${c.siteA}', 'test fixture reason', true)`);
       await as(run, SM);
       expect(await fails(create(run, c.siteA))).toMatch(/FORBIDDEN/);
     });
@@ -217,7 +217,7 @@ describe("who may create / activate / update / cancel", () => {
       await activate(run, id);
       await as(run, XA);
       const m = (await run(`select id from public.organization_members where user_id = '${WK}'`))[0].id;
-      await run(`select public.mg_unassign_member_site('${m}', '${c.siteA}')`);
+      await run(`select public.mg_unassign_member_site('${m}', '${c.siteA}', 'test fixture reason', true)`);
       await as(run, WK);
       expect(await fails(create(run, c.siteA))).toMatch(/FORBIDDEN/);
     });

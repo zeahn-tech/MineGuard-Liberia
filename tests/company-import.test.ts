@@ -116,7 +116,7 @@ describe("the onboarding officer is least-privilege", () => {
         `select public.mg_decide_membership_request('${req}', true, 'worker')`,
         `select public.mg_set_member_role('${mWk}', 'safety_officer')`,
         `select public.mg_revoke_member('${mWk}')`,
-        `select public.mg_assign_member_site('${mWk}', '${site2}')`,
+        `select public.mg_assign_member_site('${mWk}', '${site2}', 'test fixture reason')`,
         `select * from public.mg_site_roster('${site2}')`,
       ]) expect(await fails(run(sql))).toMatch(/FORBIDDEN/);
       expect((await run("select id from public.sites")).length).toBe(0);

@@ -69,7 +69,7 @@ async function world<T>(fn: (run: Runner, c: { orgA: string; orgB: string; siteA
     await accept(OTH, orgB, "oth@ore.test", null);
     await as(run, XA);
     const member = async (u: string) => (await owner(run, `select id from public.organization_members where user_id = '${u}'`))[0].id as string;
-    for (const u of [SM, SO, WK]) await run(`select public.mg_assign_member_site('${await member(u)}', '${f.siteA}')`);
+    for (const u of [SM, SO, WK]) await run(`select public.mg_assign_member_site('${await member(u)}', '${f.siteA}', 'test fixture reason')`);
     await as(run, f.admin);
     return fn(run, { orgA, orgB, siteA: f.siteA, siteB: f.siteB, member });
   });
@@ -114,12 +114,13 @@ describe("company supervisor role (0053)", () => {
       await as(run, XA);
       await run(`select public.mg_set_member_role('${wk}', 'supervisor')`);
       await as(run, SM);
-      await run(`select public.mg_assign_member_site('${wk}', '${c.siteA}')`);
+      await run(`select public.mg_assign_member_site('${wk}', '${c.siteA}', 'test fixture reason')`);
       const ok = await owner(run, `select public.mg_operator_site_ok('${WK}', '${c.siteA}', '${c.orgA}') as ok`);
       expect(ok[0].ok).toBe(true);
       const other = await owner(run, `select public.mg_operator_site_ok('${WK}', '${c.siteB}', '${c.orgB}') as ok`);
       expect(other[0].ok).toBe(false);
-      await run(`select public.mg_unassign_member_site('${wk}', '${c.siteA}')`);
+      // 0080: a site manager cannot remove a person's only site (it would open every site to them)
+      expect(await fails(run(`select public.mg_unassign_member_site('${wk}', '${c.siteA}', 'test fixture reason')`))).toMatch(/LAST_SITE/);
     });
   });
 
