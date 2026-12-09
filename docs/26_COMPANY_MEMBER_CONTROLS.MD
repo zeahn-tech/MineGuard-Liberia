@@ -24,3 +24,15 @@ Apply `0055_company_member_discipline.sql` **before** the frontend. Until then t
 ## Known limits
 - A suspension has no automatic end date; an administrator must reinstate.
 - Account deletion (0039) revokes only pending/active memberships; a suspended membership of a deleted account is cleaned up by its existing delete step.
+
+## Who may remove whom (migration 0085)
+
+| Actor | Company's ordinary staff | Company administrators | Ministry accounts | Developer accounts |
+|---|---|---|---|---|
+| The company's own administrator | suspend / reinstate / remove / block | no | no | no |
+| Ministry administrator | **no** (oversight stays read and administer, not removal) | suspend / reinstate / remove / block | remove accounts | never visible, never removable |
+| Developer (allowlisted, verified email, active) | yes | yes | yes | yes |
+
+* A developer is a row in `platform_developers` (keyed by user id, written only by `supabase/maintenance/grant_developer.sql`, audited). It passes `mg_has_permission` and `mg_is_admin`; it does **not** open a confidential worker-voice identity.
+* The Ministry's account search and removal (`mg_admin_user_directory`, `mg_admin_account_deletion_blockers`, `mg_admin_prepare_account_deletion`) is limited to Ministry roles (admin, supervisor, inspector, registrar).
+* Rollback: `supabase/maintenance/rollback_0085_developer_role.sql`. Revoke one developer: `revoke_developer.sql`.

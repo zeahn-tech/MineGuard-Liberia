@@ -15,6 +15,9 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const FINGERPRINT = read("supabase/checks/schema_fingerprint.sql");
 const POSTURE = read("supabase/checks/security_posture.sql");
 const mig = read("supabase/migrations/0060_retire_legacy_layer.sql").replace(/^begin;$/m, "").replace(/^commit;$/m, "");
+// 0060 restores mg_is_admin() to its pre-0085 body; replaying it over a finished build must be followed by the later migration
+// that redefines that function, exactly as a real deployment orders them.
+const later = read("supabase/migrations/0085_developer_role_and_ministry_removal_scope.sql").replace(/^begin;$/m, "").replace(/^commit;$/m, "");
 const exec = async (sql: string) => void (await (await getDb()).exec(sql));
 const as = (run: Runner, uid: string) => run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
 let f: Awaited<ReturnType<typeof getFixture>>;
@@ -117,6 +120,7 @@ const rejects = async (sql: string) => {
 describe("0060 — retires the legacy layer production still carries", () => {
   test("production's legacy layer, then 0060, converges the whole schema fingerprint back to the clean build", async () => {
     await withRole("postgres", null, async () => {
+      await exec(later); // other test files replay older migrations onto the shared database; fix this one's baseline first
       const clean = await fp();
       await exec(PRODUCTION_LEGACY);
       const legacy = diff(clean, await fp());
@@ -127,6 +131,7 @@ describe("0060 — retires the legacy layer production still carries", () => {
       expect(legacy.added).toContain("column|inspections.county");
 
       await exec(mig);
+      await exec(later);
       const after = diff(clean, await fp());
       expect(after).toEqual({ changed: [], added: [], removed: [] });
     });
@@ -134,9 +139,11 @@ describe("0060 — retires the legacy layer production still carries", () => {
 
   test("0060 is idempotent on a database that is already clean", async () => {
     await withRole("postgres", null, async () => {
+      await exec(later);
       const clean = await fp();
       await exec(mig);
       await exec(mig);
+      await exec(later);
       expect(diff(clean, await fp())).toEqual({ changed: [], added: [], removed: [] });
     });
   });
