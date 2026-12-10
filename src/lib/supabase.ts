@@ -379,6 +379,7 @@ export function backendError(err: unknown): Error {
     for (const token of [
       "TEMPLATE_NOT_FOR_SITE",
       "ASSIGNMENT_MISMATCH",
+      "ASSIGNMENT_REQUIRED",
       "ASSIGNMENT_CLOSED",
       "ASSIGNEE_NOT_STAFF",
       "ASSIGNEE_NO_ACCESS",

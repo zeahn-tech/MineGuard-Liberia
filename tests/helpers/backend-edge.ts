@@ -1144,3 +1144,32 @@ export function createEdgeClient(): SupabaseClient {
     },
   } as unknown as SupabaseClient;
 }
+
+/**
+ * An open assignment for `assigneeId` (0088: an inspector starts an inspection
+ * from an assignment), filed the production way — by a supervisor through the
+ * data layer — with the caller's identity restored afterwards. Every inspection
+ * needs its own assignment (one inspection per assignment).
+ */
+export async function seedAssignment(
+  siteId: string,
+  templateId: string,
+  assigneeId: string = EDGE_IDS.county,
+): Promise<string> {
+  const { api } = await import("../../src/lib/backend");
+  const { __testSetAuthUserId } = await import("../../src/lib/supabase");
+  const previous = edgeIdentity.get();
+  __testSetAuthUserId(EDGE_IDS.national);
+  edgeIdentity.set(EDGE_IDS.national);
+  try {
+    return await api.inspections.createAssignment({
+      siteId,
+      templateId,
+      assigneeId,
+      dueAt: Date.now() + 24 * 60 * 60 * 1000,
+    });
+  } finally {
+    __testSetAuthUserId(previous);
+    edgeIdentity.set(previous);
+  }
+}
