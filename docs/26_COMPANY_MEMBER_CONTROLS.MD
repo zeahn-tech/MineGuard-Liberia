@@ -36,3 +36,6 @@ Apply `0055_company_member_discipline.sql` **before** the frontend. Until then t
 * A developer is a row in `platform_developers` (keyed by user id, written only by `supabase/maintenance/grant_developer.sql`, audited). It passes `mg_has_permission` and `mg_is_admin`; it does **not** open a confidential worker-voice identity.
 * The Ministry's account search and removal (`mg_admin_user_directory`, `mg_admin_account_deletion_blockers`, `mg_admin_prepare_account_deletion`) is limited to Ministry roles (admin, supervisor, inspector, registrar).
 * Rollback: `supabase/maintenance/rollback_0085_developer_role.sql`. Revoke one developer: `revoke_developer.sql`.
+* Site assignment (0086): `mg_assign_member_site`, `mg_unassign_member_site` and `mg_move_member_site` are for the company's own administrator, an assigned site manager (workers of their own site) and developers. The Ministry reads rosters and impact only. `site_assignments` has no client INSERT / UPDATE / DELETE (policies dropped, privileges revoked): every write is a definer function.
+* Developer profiles (0086): `mg_guard_profile_update` and `provision_user_by_email` refuse any change to a developer's profile from a non-developer (`mg_can_edit_profile`).
+* Rollback: `supabase/maintenance/rollback_0086_site_scope_and_developer_profile_guard.sql`.

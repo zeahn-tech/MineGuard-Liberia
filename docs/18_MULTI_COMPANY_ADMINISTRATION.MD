@@ -24,7 +24,7 @@ New tables (necessary because no equivalent existed): `organization_members`
 
 | Actor | Can | Cannot |
 |---|---|---|
-| Ministry `admin` (`organizations.write` + `workforce.oversee`) | register/approve a company; nominate company administrators; suspend/deactivate/reactivate with reason; manage any company's workforce; see all sites | — |
+| Ministry `admin` (`organizations.write` + `workforce.oversee`) | register/approve a company; nominate company administrators; suspend/deactivate/reactivate with reason; oversee any company's workforce (read rosters and site impact, decide join requests); remove a company *administrator*; see all sites. **Not** (migrations 0085 / 0086): remove, role-change, invite or assign a company's ordinary staff to sites — those are the company administrator's acts | — |
 | Company administrator (active, company **approved**) | invite worker / safety officer / site manager; decide join requests; change roles; remove members; assign people to sites; see all company sites | appoint administrators; touch another company; change own role / remove self; act while company is suspended |
 | Site manager | see only assigned sites; assign **workers/safety officers** to **their** sites; read that site's roster | see unassigned sites; assign site managers or themselves; invite; change roles |
 | Worker / safety officer | company-wide access until assigned; once assigned, only assigned sites | any administration |
