@@ -919,18 +919,20 @@ describe("SEC-5/SITE-1: tenancy on organization UUIDs (0010)", () => {
         expect(await count(run, "select count(*) from public.sites")).toBe(0);
 
         // One grant → exactly that site.
-        await run(claims(f.admin));
+        // site_assignments has no client write path since 0086 (every writer is a definer function): fixture rows are the owner's
+        await run("reset role");
         await run(
           `insert into public.site_assignments (user_id, site_id, assigned_by)
             values ('${f.county}', '${f.siteA}', '${f.admin}')`,
         );
+        await run("set local role authenticated");
         await run(claims(f.county));
         const one = await run("select id from public.sites");
         expect(one.map((r) => String(r.id))).toEqual([f.siteA]);
 
         // A second grant extends the visible set; the unique index refuses
         // a duplicate (user, site) pair outright.
-        await run(claims(f.admin));
+        await run("reset role");
         await run(
           `insert into public.site_assignments (user_id, site_id, assigned_by)
             values ('${f.county}', '${f.siteB}', '${f.admin}')`,
@@ -945,6 +947,7 @@ describe("SEC-5/SITE-1: tenancy on organization UUIDs (0010)", () => {
           dupMsg = e instanceof Error ? e.message : String(e);
         }
         expect(dupMsg).toContain("duplicate key");
+        await run("set local role authenticated");
 
         await run(claims(f.county));
         const both = await run("select id from public.sites order by id");

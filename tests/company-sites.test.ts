@@ -25,6 +25,8 @@ beforeAll(async () => {
     "0026_company_workforce.sql",
     "0027_site_scoped_access.sql",
     "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql",
+    // 0086 closes the client write path on site_assignments; other files replay older migrations that reopen it
+    "0086_ministry_site_scope_and_developer_profile_guard.sql",
   ]) {
     await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", m), "utf8"));
   }
@@ -144,8 +146,8 @@ describe("site manager is scoped to assigned sites", () => {
       expect(await fails(run(`select public.mg_unassign_member_site('${mSM}', '${site2}', 'test fixture reason')`))).toMatch(/FORBIDDEN/);
       // direct table writes are closed
       expect(await fails(run(`insert into public.site_assignments (user_id, site_id) values ('${SM}', '${siteA}')`))).toMatch(/permission denied|row-level security/i);
-      // RLS hides every row from the update (no update policy applies): nothing changes.
-      expect(await run("update public.site_assignments set revoked_at = null returning id")).toEqual([]);
+      // since 0086 the client role holds no UPDATE privilege on the table at all
+      expect(await fails(run("update public.site_assignments set revoked_at = null returning id"))).toMatch(/permission denied/i);
       // no widening through role changes either
       expect(await fails(run(`select public.mg_set_member_role('${mWK}', 'site_manager')`))).toMatch(/FORBIDDEN/);
     });

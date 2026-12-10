@@ -22,9 +22,15 @@
 // ---------------------------------------------------------------------------
 
 import { beforeAll, describe, expect, test } from "bun:test";
-import { getFixture, IDS, withRole, type Runner } from "./helpers/pglite-db";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { getDb, getFixture, IDS, withRole, type Runner } from "./helpers/pglite-db";
 
-beforeAll(() => getFixture());
+beforeAll(async () => {
+  await getFixture();
+  // 0086 closes the client write path on site_assignments; other files replay older migrations that reopen it
+  await (await getDb()).exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", "0086_ministry_site_scope_and_developer_profile_guard.sql"), "utf8"));
+});
 
 const ADMIN_ONLY = ["sites", "site_boundaries", "site_assignments", "admin_areas"] as const;
 
@@ -101,7 +107,6 @@ describe("tables that are empty in the fixture are pinned by their policy defini
         ["site_boundaries", "geo.write"],
         ["admin_boundaries", "geo.write"],
         ["admin_areas", "geo.write"],
-        ["site_assignments", "assignments.manage"],
         ["sites", "sites.update"],
         ["organizations", "organizations.write"],
       ];
@@ -112,6 +117,21 @@ describe("tables that are empty in the fixture are pinned by their policy defini
         expect(rows.length, `${table} has an UPDATE policy`).toBe(1);
         expect(String(rows[0].qual), `${table} UPDATE`).toContain(`mg_has_permission('${perm}'`);
       }
+    });
+  });
+});
+
+describe("site_assignments has no client write path (0086)", () => {
+  test("no INSERT / UPDATE / DELETE policy and no client write privilege: every writer is a definer function", async () => {
+    await withRole("postgres", null, async (run) => {
+      const pol = await run(
+        "select policyname from pg_policies where schemaname='public' and tablename='site_assignments' and cmd in ('INSERT','UPDATE','DELETE','ALL')",
+      );
+      expect(pol).toEqual([]);
+      const g = await run(
+        "select count(*)::int n from information_schema.role_table_grants where table_schema='public' and table_name='site_assignments' and grantee in ('anon','authenticated','public') and privilege_type in ('INSERT','UPDATE','DELETE','TRUNCATE')",
+      );
+      expect(g[0].n).toBe(0);
     });
   });
 });
