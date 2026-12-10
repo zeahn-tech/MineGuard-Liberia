@@ -101,15 +101,16 @@ describe("source contracts", () => {
     expect(call.slice(0, 700)).toContain("assignmentId: draft.assignmentId");
   });
 
-  test("photo-question photos are not listed again in the Evidence section", () => {
-    expect(read("src/pages/InspectionDetail.tsx")).toMatch(/<EvidenceSection[^>]*hideQuestionPhotos/s);
+  test("photos live in the Evidence section only; the answer points to it", () => {
+    const detail = read("src/pages/InspectionDetail.tsx");
+    // the answer no longer renders the image cards
+    expect(detail).not.toContain("<EvidenceCard");
+    expect(detail).toContain("see Evidence");
+    expect(detail).toMatch(/<EvidenceSection[^>]*questionLabels=\{questionLabels\}/s);
     const ev = read("src/components/EvidenceSection.tsx");
-    expect(ev).toContain('caption.startsWith("q:")');
-  });
-
-  test("photo and signature answers use the full card width", () => {
-    const src = read("src/pages/InspectionDetail.tsx");
-    expect(src).toMatch(/answerType === "photo" \|\| q\.answerType === "signature"\s*\?\s*"grid min-w-0 grid-cols-1/);
+    expect(ev).not.toContain("hideQuestionPhotos");
+    expect(ev).toContain("Photo for:");
+    expect(ev).toContain('id="evidence"');
   });
 
   test("evidence images fill the card width (no narrow letterbox)", () => {

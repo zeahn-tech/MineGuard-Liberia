@@ -108,7 +108,7 @@ export default function EvidenceSection({
   siteId,
   title = "Evidence",
   hint,
-  hideQuestionPhotos = false,
+  questionLabels,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
@@ -118,9 +118,10 @@ export default function EvidenceSection({
   title?: string;
   /** Optional one-line note under the heading (e.g. whose files these are). */
   hint?: string;
-  /** Photos taken for a photo QUESTION (caption "q:<section>:<question>") are
-   *  shown beside their answer; set this so they are not listed a second time here. */
-  hideQuestionPhotos?: boolean;
+  /** Photos taken for a photo QUESTION carry the caption "q:<section>:<question>".
+   *  Map "<section>:<question>" to the question's wording so the card says which
+   *  question the photo answers instead of showing the raw key. */
+  questionLabels?: Record<string, string>;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -346,20 +347,12 @@ export default function EvidenceSection({
     batch.some((b) => b.status === "pending" || b.status === "uploading");
   const batchFinished = batch.length > 0 && !batchRunning;
 
-  const isQuestionPhoto = (caption?: string) => !!caption && caption.startsWith("q:");
-  const shownEvidence = hideQuestionPhotos
-    ? evidence?.filter((e) => !isQuestionPhoto(e.caption))
-    : evidence;
-  const shownPending = hideQuestionPhotos
-    ? pending.filter((p) => !isQuestionPhoto(p.caption))
-    : pending;
-  const hiddenCount = hideQuestionPhotos
-    ? (evidence?.length ?? 0) - (shownEvidence?.length ?? 0)
-    : 0;
-  const total = (shownEvidence?.length ?? 0) + shownPending.length;
+  const total = (evidence?.length ?? 0) + pending.length;
+  const questionOf = (caption?: string) =>
+    caption && caption.startsWith("q:") ? questionLabels?.[caption.slice(2)] : undefined;
 
   return (
-    <section className="min-w-0">
+    <section id="evidence" className="min-w-0 scroll-mt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-2">
         <h2 className="display flex items-center gap-2 text-lg">
           <Paperclip className="size-4" /> {title}
@@ -373,10 +366,10 @@ export default function EvidenceSection({
 
       {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
 
-      {shownPending.length > 0 && (
+      {pending.length > 0 && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
           <CloudOff className="size-3.5" />
-          {shownPending.length} file{shownPending.length > 1 ? "s" : ""} saved on this
+          {pending.length} file{pending.length > 1 ? "s" : ""} saved on this
           device and waiting to upload.
         </p>
       )}
@@ -390,19 +383,13 @@ export default function EvidenceSection({
         </p>
       ) : (
         <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shownPending.map((p) => (
+          {pending.map((p) => (
             <PendingCard key={p.id} item={p} />
           ))}
-          {(shownEvidence ?? []).map((ev) => (
-            <EvidenceCard key={ev._id} ev={ev} />
+          {evidence.map((ev) => (
+            <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} />
           ))}
         </ul>
-      )}
-      {hiddenCount > 0 && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {hiddenCount} photo{hiddenCount === 1 ? "" : "s"} taken for inspection questions{" "}
-          {hiddenCount === 1 ? "is" : "are"} shown with the answer{hiddenCount === 1 ? "" : "s"} above.
-        </p>
       )}
 
       <Dialog
@@ -660,7 +647,7 @@ function friendlyReason(e: unknown): string {
 
 type Minted = { url: string; at: number };
 
-export function EvidenceCard({ ev }: { ev: Evidence }) {
+export function EvidenceCard({ ev, question }: { ev: Evidence; question?: string }) {
   const getUrl = useMutation(api.evidence.getUrl);
   const getUrlRef = useLatest(getUrl);
   const [minted, setMinted] = useState<Minted | null>(null);
@@ -845,9 +832,9 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
             {ev.kind} · {(ev.sizeBytes / 1024).toFixed(0)} KB ·{" "}
             {new Date(ev.capturedAt ?? ev.createdAt).toLocaleString()}
           </span>
-          {ev.caption && (
+          {(question || ev.caption) && (
             <span className="mt-1 block text-xs break-words text-muted-foreground italic">
-              {ev.caption}
+              {question ? `Photo for: ${question}` : ev.caption}
             </span>
           )}
         </span>
