@@ -292,7 +292,13 @@ export function enqueueInspectionSubmission(item: {
   gpsAccuracyM?: number;
   capturedAt?: number;
 }): Promise<QueueItem> {
-  return enqueue({ kind: "inspectionSubmit", ...item });
+  // The local draft is the source of truth for the assignment: a caller that
+  // forgets it must not silently turn assigned work into unassigned work.
+  return enqueue({
+    kind: "inspectionSubmit",
+    ...item,
+    assignmentId: item.assignmentId ?? readDraft(item.clientRef)?.assignmentId,
+  });
 }
 
 /** Enqueue an incident report. Persists BEFORE any network attempt. */
@@ -566,7 +572,9 @@ async function runItem(item: QueueItem, api: Api): Promise<string | null> {
       siteId: item.siteId,
       templateId: item.templateId,
       templateVersion: item.templateVersion,
-      assignmentId: item.assignmentId,
+      // Items queued by an earlier build lack the id; the draft kept on this
+      // device until the sync succeeds still has it, so a retry recovers them.
+      assignmentId: item.assignmentId ?? readDraft(item.clientRef)?.assignmentId,
       clientRef: item.clientRef,
     });
     await api.updateDraft({

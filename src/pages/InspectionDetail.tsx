@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import type { Doc, Id } from "@/lib/entity-types";
 import { isStaffRole } from "@/lib/types";
-import EvidenceSection, { EvidenceCard } from "@/components/EvidenceSection";
+import InspectionStatusBadge from "@/components/InspectionStatusBadge";
+import EvidenceSection from "@/components/EvidenceSection";
 import { SignatureView } from "@/components/SignaturePad";
 import { photoCaption } from "@/lib/photo-answer";
 import { PageLoading } from "@/components/PageLoading";
@@ -61,6 +62,14 @@ export default function InspectionDetail() {
       : "skip",
   );
   const layoutSections = versionLayout?.sections ?? template?.sections ?? [];
+  // "<section>:<question>" -> the question's wording, so a photo card in the
+  // Evidence section says which question it answers.
+  const questionLabels: Record<string, string> = {};
+  layoutSections.forEach((sec, si) =>
+    sec.questions.forEach((q, qi) => {
+      questionLabels[`${si}:${qi}`] = q.label;
+    }),
+  );
   const review = useMutation(api.inspections.review);
   const addFinding = useMutation(api.inspections.addFinding);
   const updateFindingStatus = useMutation(api.inspections.updateFindingStatus);
@@ -109,9 +118,7 @@ export default function InspectionDetail() {
             {template?.name ?? "Inspection"}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {inspection.status.replace(/_/g, " ")}
-            </Badge>
+            <InspectionStatusBadge status={inspection.status} />
             {inspection.submittedAt && (
               <span className="text-xs text-muted-foreground">
                 Submitted {new Date(inspection.submittedAt).toLocaleString()}
@@ -206,9 +213,18 @@ export default function InspectionDetail() {
                   const key = `${si}:${qi}`;
                   const v = answers[key];
                   return (
-                    <div key={key} className="grid grid-cols-2 gap-4 py-2 text-sm">
+                    <div
+                      key={key}
+                      className={
+                        // A signature needs the whole card width; short answers
+                        // (and the "see Evidence" note for photos) sit beside the question.
+                        q.answerType === "signature"
+                          ? "grid min-w-0 grid-cols-1 gap-2 py-3 text-sm"
+                          : "grid grid-cols-2 gap-4 py-2 text-sm"
+                      }
+                    >
                       <dt className="text-muted-foreground">{q.label}</dt>
-                      <dd>
+                      <dd className="min-w-0">
                         {q.answerType === "signature" && v ? (
                           <SignatureView value={v} />
                         ) : q.answerType === "photo" ? (
@@ -247,6 +263,7 @@ export default function InspectionDetail() {
         parentType="inspection"
         parentId={inspection._id}
         siteId={inspection.siteId}
+        questionLabels={questionLabels}
       />
 
       {/* Findings */}
@@ -430,8 +447,10 @@ export default function InspectionDetail() {
 }
 
 /** The photos attached to one photo question (their evidence rows carry the
- *  question's caption). They upload after the inspection syncs, so a photo the
- *  inspector took may still be on their device for a short while. */
+ *  question's caption). The images themselves live in the Evidence section; the
+ *  answer only says how many there are and points there. They upload after the
+ *  inspection syncs, so a photo the inspector took may still be on their device
+ *  for a short while. */
 function QuestionPhotos({
   inspectionId,
   questionKey,
@@ -457,10 +476,14 @@ function QuestionPhotos({
     );
   }
   return (
-    <div className="grid gap-2">
-      {mine.map((e) => (
-        <EvidenceCard key={e._id} ev={e} />
-      ))}
-    </div>
+    <button
+      type="button"
+      className="text-left underline underline-offset-2"
+      onClick={() =>
+        document.getElementById("evidence")?.scrollIntoView({ behavior: "smooth", block: "start" })
+      }
+    >
+      {mine.length} photo{mine.length === 1 ? "" : "s"} — see Evidence
+    </button>
   );
 }

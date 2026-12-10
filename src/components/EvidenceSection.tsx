@@ -108,6 +108,7 @@ export default function EvidenceSection({
   siteId,
   title = "Evidence",
   hint,
+  questionLabels,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
@@ -117,6 +118,10 @@ export default function EvidenceSection({
   title?: string;
   /** Optional one-line note under the heading (e.g. whose files these are). */
   hint?: string;
+  /** Photos taken for a photo QUESTION carry the caption "q:<section>:<question>".
+   *  Map "<section>:<question>" to the question's wording so the card says which
+   *  question the photo answers instead of showing the raw key. */
+  questionLabels?: Record<string, string>;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -343,9 +348,11 @@ export default function EvidenceSection({
   const batchFinished = batch.length > 0 && !batchRunning;
 
   const total = (evidence?.length ?? 0) + pending.length;
+  const questionOf = (caption?: string) =>
+    caption && caption.startsWith("q:") ? questionLabels?.[caption.slice(2)] : undefined;
 
   return (
-    <section className="min-w-0">
+    <section id="evidence" className="min-w-0 scroll-mt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-border pb-2">
         <h2 className="display flex items-center gap-2 text-lg">
           <Paperclip className="size-4" /> {title}
@@ -380,7 +387,7 @@ export default function EvidenceSection({
             <PendingCard key={p.id} item={p} />
           ))}
           {evidence.map((ev) => (
-            <EvidenceCard key={ev._id} ev={ev} />
+            <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} />
           ))}
         </ul>
       )}
@@ -640,7 +647,7 @@ function friendlyReason(e: unknown): string {
 
 type Minted = { url: string; at: number };
 
-export function EvidenceCard({ ev }: { ev: Evidence }) {
+export function EvidenceCard({ ev, question }: { ev: Evidence; question?: string }) {
   const getUrl = useMutation(api.evidence.getUrl);
   const getUrlRef = useLatest(getUrl);
   const [minted, setMinted] = useState<Minted | null>(null);
@@ -769,7 +776,7 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
               alt={caption}
               loading="lazy"
               onError={() => setMediaFailed(true)}
-              className="max-h-72 w-full object-contain"
+              className="block h-auto max-h-[85dvh] w-full object-contain"
             />
           )}
           {state === "ready" && url && !mediaFailed && isVideo && (
@@ -779,7 +786,7 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
               playsInline
               preload="metadata"
               onError={() => setMediaFailed(true)}
-              className="max-h-72 w-full"
+              className="block h-auto max-h-[85dvh] w-full"
             />
           )}
           {state === "ready" && url && !mediaFailed && isAudio && (
@@ -825,9 +832,9 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
             {ev.kind} · {(ev.sizeBytes / 1024).toFixed(0)} KB ·{" "}
             {new Date(ev.capturedAt ?? ev.createdAt).toLocaleString()}
           </span>
-          {ev.caption && (
+          {(question || ev.caption) && (
             <span className="mt-1 block text-xs break-words text-muted-foreground italic">
-              {ev.caption}
+              {question ? `Photo for: ${question}` : ev.caption}
             </span>
           )}
         </span>

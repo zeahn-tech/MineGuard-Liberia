@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
+import InspectionStatusBadge from "@/components/InspectionStatusBadge";
 import { isStaffRole, ROLES, type TemplateSection } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -278,9 +279,7 @@ export default function Inspections() {
                     <td className="hidden px-2 py-3 md:table-cell">{i.county}</td>
                     <td className="px-2 py-3">{new Date(i.createdAt).toLocaleDateString()}</td>
                     <td className="px-2 py-3">
-                      <Badge variant="outline" className="font-mono text-[10px]">
-                        {i.status.replace(/_/g, " ")}
-                      </Badge>
+                      <InspectionStatusBadge status={i.status} />
                     </td>
                   </tr>
                 ))}
@@ -565,6 +564,10 @@ export function LocalInspectionForm() {
         siteCode: draft.siteCode,
         templateId: draft.templateId,
         templateVersion: draft.templateVersion ?? template?.version,
+        // The assignment this inspection fulfils. Dropping it here was the cause
+        // of ASSIGNMENT_REQUIRED rejections and of assigned work showing as
+        // "Unassigned" with its assignment left open.
+        assignmentId: draft.assignmentId,
         answers: draft.answers,
         notes: draft.notes,
         latitude: draft.latitude,
