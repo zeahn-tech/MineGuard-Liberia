@@ -18,7 +18,7 @@ import { photoCaption } from "../src/lib/photo-answer";
 import { formatAnswer } from "../src/lib/answer-format";
 import type { TemplateSection } from "../src/lib/types";
 import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
-import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb } from "./helpers/backend-edge";
+import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb, seedAssignment } from "./helpers/backend-edge";
 
 let swapped = false;
 beforeAll(async () => {
@@ -94,7 +94,7 @@ describe("database enforcement on submission", () => {
     as(f.admin);
     const tid = await api.inspections.saveTemplate({ name: "Photo + signature", active: true, sections });
     as(f.county);
-    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid, assignmentId: await seedAssignment(f.siteA, tid) });
     const submit = () => api.inspections.submit({ inspectionId: id });
 
     await expectError(submit, "REQUIRED_ANSWERS_MISSING");
@@ -136,7 +136,7 @@ describe("database enforcement on submission", () => {
       ],
     });
     as(f.county);
-    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid, assignmentId: await seedAssignment(f.siteA, tid) });
     await api.inspections.submit({ inspectionId: id });
   });
 });

@@ -13,7 +13,7 @@ import { api } from "../src/lib/backend";
 import { findMissingRequiredAnswers } from "../src/lib/template-schema";
 import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
 import type { TemplateSection } from "../src/lib/types";
-import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb } from "./helpers/backend-edge";
+import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb, seedAssignment } from "./helpers/backend-edge";
 
 let swapped = false;
 beforeAll(async () => {
@@ -108,7 +108,7 @@ describe("2. template edits never re-interpret recorded answers", () => {
     expect(v[0].version).toBe(1);
 
     as(f.county);
-    const oldDraft = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const oldDraft = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid, assignmentId: await seedAssignment(f.siteA, tid) });
     let pin = await adminSql(`select template_version from public.inspections where id='${oldDraft}'`);
     expect(pin[0].template_version).toBe(1);
 
@@ -153,7 +153,7 @@ describe("2. template edits never re-interpret recorded answers", () => {
     expect(layout?.sections[0].questions.map((q) => q.label)).toEqual(["First?", "Second?"]);
 
     // A draft started now gets the new version unless the device says otherwise.
-    const newDraft = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const newDraft = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid, assignmentId: await seedAssignment(f.siteA, tid) });
     pin = await adminSql(`select template_version from public.inspections where id='${newDraft}'`);
     expect(pin[0].template_version).toBe(2);
 
@@ -161,6 +161,7 @@ describe("2. template edits never re-interpret recorded answers", () => {
     const offlineDraft = await api.inspections.createDraft({
       siteId: f.siteA,
       templateId: tid,
+      assignmentId: await seedAssignment(f.siteA, tid),
       templateVersion: 1,
       clientRef: "offline-v1-ref",
     });
@@ -169,7 +170,13 @@ describe("2. template edits never re-interpret recorded answers", () => {
 
     // A version that never existed is refused; the pin cannot be changed later.
     await expectError(
-      () => api.inspections.createDraft({ siteId: f.siteA, templateId: tid, templateVersion: 99 }),
+      async () =>
+        api.inspections.createDraft({
+          siteId: f.siteA,
+          templateId: tid,
+          assignmentId: await seedAssignment(f.siteA, tid),
+          templateVersion: 99,
+        }),
       "TEMPLATE_VERSION_UNKNOWN",
     );
     await expect(
@@ -197,7 +204,7 @@ describe("3. required questions are enforced on submission", () => {
       ],
     });
     as(f.county);
-    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid, assignmentId: await seedAssignment(f.siteA, tid) });
 
     await expectError(() => api.inspections.submit({ inspectionId: id }), "REQUIRED_ANSWERS_MISSING");
 

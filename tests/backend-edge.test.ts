@@ -27,6 +27,7 @@ import {
   EDGE_IDS as f,
   edgeIdentity,
   getEdgeDb,
+  seedAssignment,
 } from "./helpers/backend-edge";
 import type { QueryHandle } from "../src/lib/backend";
 
@@ -461,7 +462,11 @@ describe("sites", () => {
 describe("inspections lifecycle", () => {
   test("authorized: county inspector drafts, updates, submits; supervisor reviews", async () => {
     asCounty();
-    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: f.template });
+    const id = await api.inspections.createDraft({
+      siteId: f.siteA,
+      templateId: f.template,
+      assignmentId: await seedAssignment(f.siteA, f.template),
+    });
     expect(id).toBeTruthy();
 
     await api.inspections.updateDraft({ inspectionId: id, answers: { "0:0": true }, notes: "edge notes" });
@@ -495,7 +500,11 @@ describe("inspections lifecycle", () => {
 
     // NOT_EDITABLE: a submitted inspection can't be draft-edited by its owner.
     asCounty();
-    const draft = await api.inspections.createDraft({ siteId: f.siteA, templateId: f.template });
+    const draft = await api.inspections.createDraft({
+      siteId: f.siteA,
+      templateId: f.template,
+      assignmentId: await seedAssignment(f.siteA, f.template),
+    });
     await api.inspections.updateDraft({ inspectionId: draft, answers: { "0:0": true } });
     await api.inspections.submit({ inspectionId: draft });
     await expectError(() => api.inspections.updateDraft({ inspectionId: draft, notes: "late edit" }), "NOT_EDITABLE");

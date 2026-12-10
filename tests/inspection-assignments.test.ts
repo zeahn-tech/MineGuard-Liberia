@@ -17,7 +17,7 @@ import {
 } from "../src/lib/template-schema";
 import { isAssignmentOverdue, type TemplateSection } from "../src/lib/types";
 import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
-import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb } from "./helpers/backend-edge";
+import { adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb, seedAssignment } from "./helpers/backend-edge";
 
 let swapped = false;
 beforeAll(async () => {
@@ -134,10 +134,26 @@ describe("mineral scoping", () => {
     expect(stored[0].mineral_types).toBeNull(); // empty list = unrestricted
 
     as(f.county);
-    await api.inspections.createDraft({ siteId: f.siteA, templateId: goldTpl });
-    await api.inspections.createDraft({ siteId: f.siteA, templateId: openTpl });
+    await api.inspections.createDraft({
+      siteId: f.siteA,
+      templateId: goldTpl,
+      assignmentId: await seedAssignment(f.siteA, goldTpl),
+    });
+    await api.inspections.createDraft({
+      siteId: f.siteA,
+      templateId: openTpl,
+      assignmentId: await seedAssignment(f.siteA, openTpl),
+    });
+    // The mineral rule is checked before the assignment is looked up, so a
+    // placeholder id is enough to reach it (an assignment for a mismatched
+    // template cannot exist: the assignment itself is refused, asserted below).
     await expectError(
-      () => api.inspections.createDraft({ siteId: f.siteA, templateId: ironTpl }),
+      () =>
+        api.inspections.createDraft({
+          siteId: f.siteA,
+          templateId: ironTpl,
+          assignmentId: "00000000-0000-4000-8000-000000000bad",
+        }),
       "TEMPLATE_NOT_FOR_SITE",
     );
 
@@ -366,7 +382,11 @@ describe("date and multiselect questions are enforced on submission", () => {
       ],
     });
     as(f.county);
-    const id = await api.inspections.createDraft({ siteId: f.siteA, templateId: tid });
+    const id = await api.inspections.createDraft({
+      siteId: f.siteA,
+      templateId: tid,
+      assignmentId: await seedAssignment(f.siteA, tid),
+    });
     await api.inspections.updateDraft({ inspectionId: id, answers: { "0:0": "12/05/2026", "0:1": ["A"] } });
     await expectError(() => api.inspections.submit({ inspectionId: id }), "REQUIRED_ANSWERS_MISSING");
     await api.inspections.updateDraft({ inspectionId: id, answers: { "0:0": "2026-12-05", "0:1": ["A", "Z"] } });

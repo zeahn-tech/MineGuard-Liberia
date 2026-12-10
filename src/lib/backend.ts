@@ -818,6 +818,9 @@ export type InspectionListRow = {
   submittedAt?: number;
   createdAt: number;
   inspectorId: string;
+  /** Started from an assignment? Undefined until the list function reports it
+   *  (migration 0086), so an unknown is never shown as "unassigned". */
+  assigned?: boolean;
 };
 
 async function fetchInspections(
@@ -851,6 +854,7 @@ async function fetchInspections(
       submittedAt: insp.submittedAt,
       createdAt: insp.createdAt,
       inspectorId: insp.inspectorId,
+      assigned: insp.assignmentId !== undefined,
     });
   }
   out.sort((a, b) => b.createdAt - a.createdAt);
@@ -964,6 +968,8 @@ function mapInspectionPageRow(r: AnyRow): InspectionListRow {
     submittedAt: r.submittedAt == null ? undefined : numOf(r.submittedAt),
     createdAt: numOf(r.createdAt),
     inspectorId: r.inspectorId as string,
+    // Absent key = the database has not been updated yet (0086): unknown.
+    assigned: "assignmentId" in r ? r.assignmentId != null : undefined,
   };
 }
 
@@ -4615,6 +4621,11 @@ export const api = {
       clientRef?: string;
     }) => {
       const user = await requireStaffUser();
+      // An inspector starts an inspection from an assignment (0085): what is
+      // inspected, where and by whom is decided by an administrator or
+      // supervisor, who may still record an unscheduled inspection.
+      if (user.role === ROLES.INSPECTOR && !args.assignmentId)
+        throw new Error("ASSIGNMENT_REQUIRED");
       const site = await getSite(args.siteId);
       if (!site) throw new Error("NOT_FOUND");
       if (user.scope === "county" && user.county !== site.county)

@@ -79,6 +79,10 @@ export default function Inspections() {
   // Draft creation is staff-only (rules); operators browse their sites'
   // inspections read-only.
   const isStaff = isStaffRole(user?.role);
+  // Who decides what is inspected: administrators and supervisors may record an
+  // unscheduled inspection; an inspector starts what they were assigned (0085).
+  const canStartUnscheduled =
+    user?.role === ROLES.ADMIN || user?.role === ROLES.SUPERVISOR;
   const navigate = useNavigate();
   const [localDrafts, setLocalDrafts] = useState<LocalDraft[]>([]);
   const [open, setOpen] = useState(false);
@@ -117,7 +121,7 @@ export default function Inspections() {
             automatically with server-side dedupe.
           </p>
         </div>
-        {isStaff && (
+        {canStartUnscheduled && (
           <Button ref={newBtnRef} onClick={() => setOpen(true)} disabled={!templates?.length}>
             <FilePlus2 className="size-4" /> New inspection
           </Button>
@@ -220,12 +224,14 @@ export default function Inspections() {
             why={
               !isStaff
                 ? "Inspections appear here once an inspector submits one for a site in your area."
-                : templates && templates.length > 0
-                  ? "Each inspection starts as a draft saved on this device and is submitted when you're ready, so it works without a connection."
-                  : "Inspections are built from published templates, and none is published yet. An administrator publishes one first."
+                : !canStartUnscheduled
+                  ? "You start the inspections assigned to you — they appear under “Assigned to you” above. If nothing is assigned, contact your supervisor."
+                  : templates && templates.length > 0
+                    ? "Each inspection starts as a draft saved on this device and is submitted when you're ready, so it works without a connection."
+                    : "Inspections are built from published templates, and none is published yet. An administrator publishes one first."
             }
             action={
-              !isStaff
+              !canStartUnscheduled
                 ? undefined
                 : templates && templates.length > 0
                   ? { label: "Start an inspection", onClick: () => setOpen(true) }
@@ -263,6 +269,11 @@ export default function Inspections() {
                     <td className="px-2 py-3">
                       <div className="font-mono text-xs">{i.siteCode}</div>
                       <div className="font-medium">{i.siteName}</div>
+                      {isStaff && i.assigned === false && (
+                        <Badge variant="secondary" className="mt-1 text-[10px]">
+                          Unassigned
+                        </Badge>
+                      )}
                     </td>
                     <td className="hidden px-2 py-3 md:table-cell">{i.county}</td>
                     <td className="px-2 py-3">{new Date(i.createdAt).toLocaleDateString()}</td>
