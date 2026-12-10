@@ -162,7 +162,7 @@ function ReporterFileCard({ file: f, getLink }: { file: ReporterFile; getLink: G
               alt={f.label}
               loading="lazy"
               onError={() => setMediaFailed(true)}
-              className="max-h-72 w-full object-contain"
+              className="block h-auto max-h-[85dvh] w-full object-contain"
             />
           )}
           {state === "ready" && mediaFailed && (
