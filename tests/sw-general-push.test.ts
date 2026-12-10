@@ -97,6 +97,16 @@ describe("existing handling is preserved", () => {
     expect(s.opts.requireInteraction).toBe(true);
     expect(s.opts.data.url).toBe("./#/emergency/11111111-1111-4111-8111-111111111111");
   });
+  test("an emergency alert for a SIGNED-OUT device (empty title) shows the generic text only, still loud, tagged and routed", async () => {
+    const w = load();
+    await w.push({ v: 1, id: "11111111-1111-4111-8111-111111111111", event: "activated", severity: "critical", title: "" });
+    const s = w.shown[0];
+    expect(s.title).toBe("CRITICAL emergency alert");
+    expect(s.opts.body.startsWith("Open MineGuard for details.")).toBe(true);
+    expect(s.opts.body).not.toContain(" — ");
+    expect(s.opts.requireInteraction).toBe(true);
+    expect(s.opts.data.url).toBe("./#/emergency/11111111-1111-4111-8111-111111111111");
+  });
   test("a non-JSON push still shows an emergency-style notification (never silent)", async () => {
     const w = load();
     await w.push("not json", true);

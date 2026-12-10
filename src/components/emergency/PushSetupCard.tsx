@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { BellRing } from "lucide-react";
 import { currentPushState, disablePush, enablePush, type PushState } from "@/lib/emergency";
+import { PushDeviceTrustControl } from "@/components/notifications/PushDeviceTrust";
 
 const COPY: Record<PushState, string> = {
   on: "Push notifications are on for this device. This one switch covers emergency alerts, Worker Voice and general notifications. They are best-effort and can be delayed or missed (no signal, battery saver, blocked notifications).",
@@ -28,12 +29,15 @@ export function PushSetupCardView({
   err,
   onTurnOn,
   onTurnOff,
+  deviceControl,
 }: {
   state: PushState;
   busy: boolean;
   err: string | null;
   onTurnOn: () => void | Promise<void>;
   onTurnOff: () => void | Promise<void>;
+  /** shown while push is on: the "this is my own phone" choice */
+  deviceControl?: ReactNode;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   return (
@@ -46,9 +50,10 @@ export function PushSetupCardView({
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           Turning this off stops <strong className="font-medium text-foreground">every</strong> push notification on this device,
           emergency alerts included. Your notification choices are kept, other devices are not affected, and the notification bell in
-          the app still shows everything.
+          the app still shows everything. Signing out is different: see the choice below.
         </p>
       )}
+      {state === "on" && deviceControl}
       {err && <p role="alert" className="mt-2 text-xs text-destructive">{err}</p>}
       {(state === "on" || state === "off") && (
         <Button
@@ -119,6 +124,7 @@ export function PushSetupCard() {
       state={state}
       busy={busy}
       err={err}
+      deviceControl={<PushDeviceTrustControl />}
       onTurnOn={() => run(() => enablePush())}
       onTurnOff={() =>
         run(async () => {

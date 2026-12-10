@@ -233,6 +233,9 @@ function ManagerPanel({ id }: { id: string }) {
     ["Push waiting to send", c.push_queued, "Not yet handed to the push service."],
     ["Push failed or expired", c.push_failed_or_expired, "The push service refused it or the device registration is gone."],
     ["No push registration", c.no_push_subscription, "Cannot be reached by push at all (not enabled, blocked or unsupported)."],
+    ...(c.push_signed_out
+      ? [["Signed out, generic alert only", c.push_signed_out, "Signed out on their device. They are sent an alert without the title or details and must sign in to read it. Confirm by radio."] as [string, number, string]]
+      : []),
   ];
 
   return (
@@ -302,7 +305,10 @@ function ManagerPanel({ id }: { id: string }) {
                   <td className="pr-2">{p.org_role ?? "—"}</td>
                   <td className="pr-2">{p.ack_revision ? `v${p.ack_revision} · ${fmt(p.ack_at)}` : "Not acknowledged — unknown, not “unsafe”"}</td>
                   <td className="pr-2">{p.displayed_revision_reported ? `v${p.displayed_revision_reported} (reported)` : "Not reported"}</td>
-                  <td>{!p.has_push_subscription ? "No registration" : p.push_states.length ? p.push_states.map(deliveryStateLabel).join("; ") : "Nothing sent yet"}</td>
+                  <td>
+                    {!p.has_push_subscription ? "No registration" : p.push_states.length ? p.push_states.map(deliveryStateLabel).join("; ") : "Nothing sent yet"}
+                    {p.has_push_subscription && p.push_signed_out && <span className="block text-xs text-muted-foreground">Signed out: generic alert only</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

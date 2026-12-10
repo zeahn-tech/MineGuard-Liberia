@@ -243,7 +243,7 @@ export default function OperatorLayout() {
 
   const handleSignOut = async () => {
     setMobileNavOpen(false);
-    await signOut();
+    if (!(await signOut())) return;
     navigate("/");
   };
 

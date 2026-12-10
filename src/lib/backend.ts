@@ -2093,8 +2093,9 @@ export async function signOut() {
   markDeliberateSignOut();
   clearRecovery(); // a deliberate sign-out also abandons a pending password reset
   const leavingUserId = authUserId();
-  // Shared-device hygiene for push: revoke this device's subscription while the session is still valid.
-  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ keepBrowserSubscription: false })).catch(() => {});
+  // Push on sign-out (migration 0090): the server keeps a PERSONAL device reachable (signed out, content-free messages only) and
+  // revokes a SHARED one; this runs while the session is still valid.
+  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ reason: "deliberate" })).catch(() => {});
   await supabase.auth.signOut();
   profileCache = null;
   // Shared-device hygiene: remove cached offline data unless unsynced work is
@@ -2125,8 +2126,9 @@ export async function signOutIdle() {
   setSignedOutNotice("idle");
   markDeliberateSignOut();
   clearRecovery();
-  // Idle timeout: revoke the server row (nobody gets pushes while signed out) but keep the browser subscription for the same person.
-  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ keepBrowserSubscription: true })).catch(() => {});
+  // Idle timeout: the device stays registered but is marked signed out, so it only receives content-free messages (emergency
+  // alerts without a title) until the same person signs back in. Never costs a field worker the safety channel.
+  await import("./push-lifecycle").then((m) => m.pushSignOutCleanup({ reason: "idle" })).catch(() => {});
   await supabase.auth.signOut();
   profileCache = null;
 }

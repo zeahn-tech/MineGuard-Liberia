@@ -38,7 +38,7 @@ export default function AccountHome() {
           variant="ghost"
           size="sm"
           onClick={async () => {
-            await signOut();
+            if (!(await signOut())) return;
             navigate("/", { replace: true });
           }}
         >

@@ -57,6 +57,7 @@ The dashboard prints these limits on screen. After an update, earlier acknowledg
 | Offline while viewing | Last-known alert shown with a banner: "may be out of date… rely on radio, sirens and your site's procedure" |
 | Acknowledge offline | Saved on device first; screen says "not yet received by the server"; syncs with backoff; a late ack of a cancelled alert is recorded as late, not lost |
 | Alert changes while offline | Next fetch shows the new revision and asks for a fresh acknowledgment |
+| Worker signed out on their device (0090) | Still reachable: a signed-out device is sent the alert with an **empty title**, so the lock screen shows only "Emergency alert — open MineGuard for details"; the worker must sign in to read it. The dashboard counts them separately ("Signed out, generic alert only"), not as unreachable. A worker who signed out on a **shared** device and did not choose to keep alerts on is revoked and is not reached by push |
 | Push permission denied / unsupported / no HTTPS / no VAPID | Card explains in plain words; in-app alerts still work while the app is open |
 | Subscription expires | Dispatcher marks it expired on 404/410; app re-registers on next start; SW tells open windows on `pushsubscriptionchange`. Until then the device is unreachable by push |
 | Push service down | rows stay *queued* and are retried (max 5 attempts, 6-hour limit; automatically once the sweep is scheduled); dashboard shows "waiting to send"; manager can "Retry push delivery" |

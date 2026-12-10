@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { currentPushState, enablePush, type PushState } from "@/lib/emergency";
+import { PushDeviceTrustControl } from "./PushDeviceTrust";
 import { describePushError, getPushPrefs, PUSH_CATEGORIES, setPushPref, type PushPrefs } from "@/lib/general-push";
 
 const DEVICE_COPY: Record<PushState, string> = {
@@ -78,6 +79,7 @@ export function GeneralPushCard() {
           </Button>
         )}
       </div>
+      {device === "on" && <PushDeviceTrustControl />}
       {device === "on" && (
         <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
           To stop all push notifications on this device, emergency alerts included, use “Turn off all push notifications” on the
