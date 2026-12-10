@@ -27,7 +27,7 @@ Apply `0055_company_member_discipline.sql` **before** the frontend. Until then t
 
 ## Who may remove whom (migration 0085)
 
-| Actor | Company's ordinary staff | Company administrators | Ministry accounts | Developer accounts |
+| Actor | Company's ordinary staff | Company administrators | Ministry workers' accounts (admin, supervisor, inspector, registrar) | Developer accounts |
 |---|---|---|---|---|
 | The company's own administrator | suspend / reinstate / remove / block | no | no | no |
 | Ministry administrator | **no** (oversight stays read and administer, not removal) | suspend / reinstate / remove / block | remove accounts | never visible, never removable |
@@ -39,3 +39,5 @@ Apply `0055_company_member_discipline.sql` **before** the frontend. Until then t
 * Site assignment (0086): `mg_assign_member_site`, `mg_unassign_member_site` and `mg_move_member_site` are for the company's own administrator, an assigned site manager (workers of their own site) and developers. The Ministry reads rosters and impact only. `site_assignments` has no client INSERT / UPDATE / DELETE (policies dropped, privileges revoked): every write is a definer function.
 * Developer profiles (0086): `mg_guard_profile_update` and `provision_user_by_email` refuse any change to a developer's profile from a non-developer (`mg_can_edit_profile`).
 * Rollback: `supabase/maintenance/rollback_0086_site_scope_and_developer_profile_guard.sql`.
+* Join requests (0087): approving or rejecting a company's join request, changing a member's role and inviting a worker are the company's **own** administrator's acts (a developer excepted). The Ministry reads pending requests only. A company administrator acts on their own company only (pinned by tests). Ministry staff are added by an administrator through "Assign platform role"; there is no separate Ministry join-request queue.
+* Rollback: `supabase/maintenance/rollback_0087_company_join_requests.sql`.
