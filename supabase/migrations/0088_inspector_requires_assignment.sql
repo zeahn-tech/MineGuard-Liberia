@@ -1,5 +1,5 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0085 — an INSPECTOR starts an inspection from an ASSIGNMENT
+-- MINEGUARD LIBERIA — migration 0088 — an INSPECTOR starts an inspection from an ASSIGNMENT
 --
 -- Product rule: administrators and supervisors decide what is inspected, where
 -- and by whom (0079). An inspector no longer picks a site + template on their

@@ -819,7 +819,7 @@ export type InspectionListRow = {
   createdAt: number;
   inspectorId: string;
   /** Started from an assignment? Undefined until the list function reports it
-   *  (migration 0086), so an unknown is never shown as "unassigned". */
+   *  (migration 0089), so an unknown is never shown as "unassigned". */
   assigned?: boolean;
 };
 
@@ -968,7 +968,7 @@ function mapInspectionPageRow(r: AnyRow): InspectionListRow {
     submittedAt: r.submittedAt == null ? undefined : numOf(r.submittedAt),
     createdAt: numOf(r.createdAt),
     inspectorId: r.inspectorId as string,
-    // Absent key = the database has not been updated yet (0086): unknown.
+    // Absent key = the database has not been updated yet (0089): unknown.
     assigned: "assignmentId" in r ? r.assignmentId != null : undefined,
   };
 }
@@ -4621,7 +4621,7 @@ export const api = {
       clientRef?: string;
     }) => {
       const user = await requireStaffUser();
-      // An inspector starts an inspection from an assignment (0085): what is
+      // An inspector starts an inspection from an assignment (0088): what is
       // inspected, where and by whom is decided by an administrator or
       // supervisor, who may still record an unscheduled inspection.
       if (user.role === ROLES.INSPECTOR && !args.assignmentId)

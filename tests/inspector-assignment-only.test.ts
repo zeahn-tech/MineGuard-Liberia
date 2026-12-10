@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// INSPECTORS START FROM ASSIGNMENTS (migration 0085 + app)
+// INSPECTORS START FROM ASSIGNMENTS (migration 0088 + app)
 //   - an inspector cannot start an inspection without an assignment
 //     (data layer AND database trigger)
 //   - administrators and supervisors can still record an unscheduled inspection
@@ -99,7 +99,7 @@ describe("an inspector starts an inspection from an assignment", () => {
   });
 
   test("an assignment cancelled while the phone was offline still syncs the work", async () => {
-    const tpl = await publish("Cancelled offline 0085");
+    const tpl = await publish("Cancelled offline 0088");
     as(f.national);
     const id = await api.inspections.createAssignment({
       siteId: f.siteA,
@@ -152,7 +152,7 @@ describe("an inspector starts an inspection from an assignment", () => {
   });
 });
 
-describe("the Inspections list reports which rows came from an assignment (0086)", () => {
+describe("the Inspections list reports which rows came from an assignment (0089)", () => {
   test("assigned rows say so; unscheduled rows are marked unassigned", async () => {
     const tpl = await publish("List marker");
     as(f.national);

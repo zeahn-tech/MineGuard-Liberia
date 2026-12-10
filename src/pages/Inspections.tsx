@@ -80,7 +80,7 @@ export default function Inspections() {
   // inspections read-only.
   const isStaff = isStaffRole(user?.role);
   // Who decides what is inspected: administrators and supervisors may record an
-  // unscheduled inspection; an inspector starts what they were assigned (0085).
+  // unscheduled inspection; an inspector starts what they were assigned (0088).
   const canStartUnscheduled =
     user?.role === ROLES.ADMIN || user?.role === ROLES.SUPERVISOR;
   const navigate = useNavigate();

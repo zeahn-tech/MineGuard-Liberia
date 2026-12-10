@@ -1146,7 +1146,7 @@ export function createEdgeClient(): SupabaseClient {
 }
 
 /**
- * An open assignment for `assigneeId` (0085: an inspector starts an inspection
+ * An open assignment for `assigneeId` (0088: an inspector starts an inspection
  * from an assignment), filed the production way — by a supervisor through the
  * data layer — with the caller's identity restored afterwards. Every inspection
  * needs its own assignment (one inspection per assignment).

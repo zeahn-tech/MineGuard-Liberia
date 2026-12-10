@@ -1,8 +1,8 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0086 — the Inspections list knows which rows
+-- MINEGUARD LIBERIA — migration 0089 — the Inspections list knows which rows
 -- came from an assignment.
 --
--- Inspectors now start from assignments (0085); administrators and supervisors
+-- Inspectors now start from assignments (0088); administrators and supervisors
 -- can still record an unscheduled inspection, and every inspection that
 -- pre-dates 0079 has no assignment. Staff need to SEE which is which, so the
 -- list row gains one key, 'assignmentId' (null = unassigned).
