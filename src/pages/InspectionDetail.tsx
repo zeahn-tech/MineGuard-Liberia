@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Doc, Id } from "@/lib/entity-types";
 import { isStaffRole } from "@/lib/types";
+import InspectionStatusBadge from "@/components/InspectionStatusBadge";
 import EvidenceSection, { EvidenceCard } from "@/components/EvidenceSection";
 import { SignatureView } from "@/components/SignaturePad";
 import { photoCaption } from "@/lib/photo-answer";
@@ -109,9 +110,7 @@ export default function InspectionDetail() {
             {template?.name ?? "Inspection"}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {inspection.status.replace(/_/g, " ")}
-            </Badge>
+            <InspectionStatusBadge status={inspection.status} />
             {inspection.submittedAt && (
               <span className="text-xs text-muted-foreground">
                 Submitted {new Date(inspection.submittedAt).toLocaleString()}
@@ -206,9 +205,18 @@ export default function InspectionDetail() {
                   const key = `${si}:${qi}`;
                   const v = answers[key];
                   return (
-                    <div key={key} className="grid grid-cols-2 gap-4 py-2 text-sm">
+                    <div
+                      key={key}
+                      className={
+                        // Photos and signatures need the whole card width; short
+                        // answers sit beside their question.
+                        q.answerType === "photo" || q.answerType === "signature"
+                          ? "grid min-w-0 grid-cols-1 gap-2 py-3 text-sm"
+                          : "grid grid-cols-2 gap-4 py-2 text-sm"
+                      }
+                    >
                       <dt className="text-muted-foreground">{q.label}</dt>
-                      <dd>
+                      <dd className="min-w-0">
                         {q.answerType === "signature" && v ? (
                           <SignatureView value={v} />
                         ) : q.answerType === "photo" ? (
@@ -247,6 +255,7 @@ export default function InspectionDetail() {
         parentType="inspection"
         parentId={inspection._id}
         siteId={inspection.siteId}
+        hideQuestionPhotos
       />
 
       {/* Findings */}

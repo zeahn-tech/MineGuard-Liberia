@@ -108,6 +108,7 @@ export default function EvidenceSection({
   siteId,
   title = "Evidence",
   hint,
+  hideQuestionPhotos = false,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
@@ -117,6 +118,9 @@ export default function EvidenceSection({
   title?: string;
   /** Optional one-line note under the heading (e.g. whose files these are). */
   hint?: string;
+  /** Photos taken for a photo QUESTION (caption "q:<section>:<question>") are
+   *  shown beside their answer; set this so they are not listed a second time here. */
+  hideQuestionPhotos?: boolean;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -342,7 +346,17 @@ export default function EvidenceSection({
     batch.some((b) => b.status === "pending" || b.status === "uploading");
   const batchFinished = batch.length > 0 && !batchRunning;
 
-  const total = (evidence?.length ?? 0) + pending.length;
+  const isQuestionPhoto = (caption?: string) => !!caption && caption.startsWith("q:");
+  const shownEvidence = hideQuestionPhotos
+    ? evidence?.filter((e) => !isQuestionPhoto(e.caption))
+    : evidence;
+  const shownPending = hideQuestionPhotos
+    ? pending.filter((p) => !isQuestionPhoto(p.caption))
+    : pending;
+  const hiddenCount = hideQuestionPhotos
+    ? (evidence?.length ?? 0) - (shownEvidence?.length ?? 0)
+    : 0;
+  const total = (shownEvidence?.length ?? 0) + shownPending.length;
 
   return (
     <section className="min-w-0">
@@ -359,10 +373,10 @@ export default function EvidenceSection({
 
       {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
 
-      {pending.length > 0 && (
+      {shownPending.length > 0 && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
           <CloudOff className="size-3.5" />
-          {pending.length} file{pending.length > 1 ? "s" : ""} saved on this
+          {shownPending.length} file{shownPending.length > 1 ? "s" : ""} saved on this
           device and waiting to upload.
         </p>
       )}
@@ -376,13 +390,19 @@ export default function EvidenceSection({
         </p>
       ) : (
         <ul className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {pending.map((p) => (
+          {shownPending.map((p) => (
             <PendingCard key={p.id} item={p} />
           ))}
-          {evidence.map((ev) => (
+          {(shownEvidence ?? []).map((ev) => (
             <EvidenceCard key={ev._id} ev={ev} />
           ))}
         </ul>
+      )}
+      {hiddenCount > 0 && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          {hiddenCount} photo{hiddenCount === 1 ? "" : "s"} taken for inspection questions{" "}
+          {hiddenCount === 1 ? "is" : "are"} shown with the answer{hiddenCount === 1 ? "" : "s"} above.
+        </p>
       )}
 
       <Dialog
@@ -769,7 +789,7 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
               alt={caption}
               loading="lazy"
               onError={() => setMediaFailed(true)}
-              className="max-h-72 w-full object-contain"
+              className="block h-auto max-h-[85dvh] w-full object-contain"
             />
           )}
           {state === "ready" && url && !mediaFailed && isVideo && (
@@ -779,7 +799,7 @@ export function EvidenceCard({ ev }: { ev: Evidence }) {
               playsInline
               preload="metadata"
               onError={() => setMediaFailed(true)}
-              className="max-h-72 w-full"
+              className="block h-auto max-h-[85dvh] w-full"
             />
           )}
           {state === "ready" && url && !mediaFailed && isAudio && (
