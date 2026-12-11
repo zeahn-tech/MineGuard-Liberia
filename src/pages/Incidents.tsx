@@ -111,8 +111,65 @@ export default function Incidents() {
           }
         />
       ) : (
-        <div className="scrollbar-hide overflow-x-auto rounded-sm border border-border">
-          <table className="w-full text-sm">
+        <>
+          {/* Mobile: one card per incident so the description gets the full width */}
+          <ul className="space-y-3 md:hidden">
+            {incidents.map((i) => (
+              <li key={i._id} className="rounded-sm border border-border p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                      {new Date(i.occurredAt).toLocaleDateString()}
+                    </p>
+                    <p className="mt-0.5 font-medium capitalize">{i.type.replace(/_/g, " ")}</p>
+                  </div>
+                  <span className={`stamp shrink-0 ${levelTextClass(i.severity)}`}>
+                    {i.severity}
+                  </span>
+                </div>
+                <Link
+                  to={`/portal/incidents/${i._id}`}
+                  className="mt-2 block break-words text-sm leading-relaxed hover:underline"
+                >
+                  {i.description}
+                </Link>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs">{i.siteCode}</span>
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {i.status}
+                    </Badge>
+                  </div>
+                  {isStaff && (
+                    <div>
+                      {i.status === "reported" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "investigating" }), "Status updated")}
+                        >
+                          Investigate
+                        </Button>
+                      )}
+                      {i.status === "investigating" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "closed" }), "Incident closed")}
+                        >
+                          Close
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Tablet / desktop: table with a readable minimum description width */}
+          <div className="scrollbar-hide hidden overflow-x-auto rounded-sm border border-border md:block">
+            <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left">
                 <th className="px-4 py-2.5 font-medium">Occurred</th>
@@ -130,11 +187,11 @@ export default function Incidents() {
                   <td className="whitespace-nowrap px-4 py-3">
                     {new Date(i.occurredAt).toLocaleDateString()}
                   </td>
-                  <td className="px-4 py-3">{i.type.replace(/_/g, " ")}</td>
-                  <td className="max-w-md px-4 py-3">
+                  <td className="whitespace-nowrap px-4 py-3 capitalize">{i.type.replace(/_/g, " ")}</td>
+                  <td className="min-w-[18rem] max-w-md px-4 py-3">
                     <Link
                       to={`/portal/incidents/${i._id}`}
-                      className="hover:underline"
+                      className="break-words leading-relaxed hover:underline"
                     >
                       {i.description}
                     </Link>
@@ -179,6 +236,7 @@ export default function Incidents() {
             </tbody>
           </table>
         </div>
+        </>
       )}
       {feed.hasMore && (
         <div className="flex justify-center">
