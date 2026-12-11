@@ -23,7 +23,14 @@ const ROLLBACK_0066 = readFileSync(join(ROOT, "supabase", "maintenance", "rollba
 let f: Awaited<ReturnType<typeof getFixture>>;
 beforeAll(async () => {
   f = await getFixture();
-  await getDb();
+  const db = await getDb();
+  // Other files in the same run (account-lifecycle, account-delete-function, company-account-fixes) replay migrations 0034..0039
+  // on the shared database, which puts back the OLD mg_request_site / county functions. Whether this file then fails depended on
+  // the order the runner happened to pick (intermittent on CI). Re-assert the site-request chain (all idempotent) so these tests
+  // always run against the definitions they describe.
+  for (const m of ["0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]) {
+    await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
+  }
 });
 
 async function failure(p: Promise<unknown>): Promise<{ message: string; code: string }> {
