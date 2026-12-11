@@ -215,7 +215,12 @@ describe("effect, audit and notification", () => {
       await run("reset role");
       // the day after: simulate by clearing the date to off (a past date is not settable) — and by moving the stored value back
       await run(`update public.platform_settings set value = to_char(current_date - 1, 'YYYY-MM-DD') where key = '${GRACE}'`);
-      expect(await fails(req(CADMIN, org, "Day After Pit"))).toContain("LICENCE_REQUIRED");
+      const dayAfter = await fails(req(CADMIN, org, "Day After Pit"));
+      // Failure message only: shows the database's own view of "today" and of the
+      // stored grace date, so an intermittent failure here explains itself.
+      await run("reset role");
+      const state = (await run(`select current_date::text as today, current_setting('TimeZone') as tz, (select value from public.platform_settings where key = '${GRACE}') as stored, (select licence_number from public.organizations where id = '${org}') as licence, public.mg_licence_grace_until()::text as effective`))[0];
+      expect(`${dayAfter} | db state ${JSON.stringify(state)}`).toContain("LICENCE_REQUIRED");
       await setAs(day(30));
       expect((await req(CADMIN, org, "Extended Pit"))[0].id).toBeTruthy();
       await run("reset role");
