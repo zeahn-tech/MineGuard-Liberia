@@ -15,6 +15,7 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
+import { parseNavAttention, type NavAttentionCounts } from "@/lib/nav-attention";
 import {
   authUserId,
   backendError,
@@ -1257,6 +1258,7 @@ const ALL_LIVE_TABLES = [
   "audit_log",
   "community_reports",
   "corrective_actions",
+  "emergency_alerts",
   "environmental_observations",
   "evidence",
   "findings",
@@ -1265,10 +1267,13 @@ const ALL_LIVE_TABLES = [
   "inspection_templates",
   "inspections",
   "notifications",
+  "organizations",
   "profiles",
+  "public_feedback",
   "report_tracking",
   "risk_config_versions",
   "site_boundaries",
+  "site_registration_requests",
   "sites",
 ] as const;
 
@@ -2698,6 +2703,31 @@ export const api = {
       });
       if (error) throw new Error(error.message.replace(/^[A-Z_]+:\s*/, "") || "Could not save.");
     },
+  },
+
+  /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
+   *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
+  navAttention: {
+    counts: () =>
+      live<NavAttentionCounts>(
+        async () => {
+          const user = await requireAuthed(true);
+          if (!user.role) return parseNavAttention(null);
+          const { data, error } = await supabase.rpc("mg_nav_attention_counts");
+          if (error) throw backendError(error);
+          return parseNavAttention(data);
+        },
+        [
+          "organizations",
+          "site_registration_requests",
+          "inspections",
+          "corrective_actions",
+          "incidents",
+          "emergency_alerts",
+          "community_reports",
+          "public_feedback",
+        ],
+      ),
   },
 
   /** Site registration requests (migration 0037): companies ask, the Ministry decides. */
