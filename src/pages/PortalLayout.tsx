@@ -8,7 +8,7 @@ import { LegalLinks } from "@/components/LegalLayout";
 import { CopyrightLine } from "@/components/CopyrightLine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
-import { useMutation } from "@/lib/backend-react";
+import { useMutation, useQuery } from "@/lib/backend-react";
 import { api, refreshAllData } from "@/lib/backend";
 import { useLatest } from "@/lib/use-latest";
 import { useAuth } from "@/hooks/use-auth";
@@ -93,6 +93,13 @@ import {
 import { QueueManagerButton } from "@/components/QueueManager";
 import { toast } from "sonner";
 import { toastError, toastSuccess } from "@/lib/feedback";
+import {
+  badgeLabel,
+  countForRoute,
+  formatBadge,
+  totalForRoutes,
+  type NavAttentionCounts,
+} from "@/lib/nav-attention";
 
 const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean }[] = [
   { to: "/portal", label: "Command Center", icon: LayoutDashboard },
@@ -316,6 +323,10 @@ export default function PortalLayout() {
     (i) => (!i.adminOnly || user?.role === "admin") && (!i.reviewerOnly || user?.role === "admin" || user?.role === "supervisor"),
   );
 
+  // "Needs attention" counts for the menu rows (migration 0092) — live, scoped by the caller's own access.
+  const attentionQ = useQuery(api.navAttention.counts) as NavAttentionCounts | undefined;
+  const attentionTotal = totalForRoutes(attentionQ, navItems.map((i) => i.to));
+
   return (
     <div className="min-h-screen bg-background">
       <SessionGuard />
@@ -337,7 +348,7 @@ export default function PortalLayout() {
             <span className="ml-auto shrink-0 stamp text-[9px] text-muted-foreground">V1.0</span>
           </div>
           <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-4">
-            <NavLinks items={navItems} />
+            <NavLinks items={navItems} counts={attentionQ} />
           </nav>
           <div className="border-t border-border p-3">
             <div className="mb-2 px-2 text-[11px] leading-snug text-muted-foreground">
@@ -392,10 +403,19 @@ export default function PortalLayout() {
             <div className="flex items-center gap-3 px-4 py-3 md:px-6">
               <button
                 onClick={() => setMobileNavOpen(true)}
-                className="rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
+                className="relative rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
                 aria-label="Open navigation menu"
               >
                 <Menu className="size-5" strokeWidth={1.5} />
+                {attentionTotal > 0 && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1 -top-1 size-2.5 rounded-full border border-background bg-red-600"
+                    />
+                    <span className="sr-only">{badgeLabel(attentionTotal)}</span>
+                  </>
+                )}
               </button>
               <Link to="/portal" className="display text-sm md:hidden">
                 MineGuard Liberia
@@ -517,6 +537,7 @@ export default function PortalLayout() {
           <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-4">
             <NavLinks
               items={navItems}
+              counts={attentionQ}
               onNavigate={() => setMobileNavOpen(false)}
             />
           </nav>
@@ -660,9 +681,12 @@ export default function PortalLayout() {
 // drawer so both surfaces always show the same tabs.
 function NavLinks({
   items,
+  counts,
   onNavigate,
 }: {
   items: typeof NAV;
+  /** Waiting-item counts per row; a row with none shows no badge. */
+  counts?: NavAttentionCounts;
   onNavigate?: () => void;
 }) {
   const intentLink = useIntentLink(onNavigate);
@@ -683,10 +707,27 @@ function NavLinks({
           }
         >
           <item.icon className="size-4" strokeWidth={1.5} />
-          {item.label}
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          <NavBadge count={countForRoute(counts, item.to)} />
         </NavLink>
       ))}
     </>
+  );
+}
+
+/** The red count pill at the right edge of a menu row: hidden at 0, "99+" when large. White on red, regular weight. */
+function NavBadge({ count }: { count: number }) {
+  const text = formatBadge(count);
+  if (!text) return null;
+  return (
+    <span
+      data-testid="nav-badge"
+      role="status"
+      aria-label={badgeLabel(count)}
+      className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-normal leading-none text-white tabular-nums"
+    >
+      {text}
+    </span>
   );
 }
 
