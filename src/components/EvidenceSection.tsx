@@ -109,6 +109,10 @@ export default function EvidenceSection({
   title = "Evidence",
   hint,
   questionLabels,
+  canAttach,
+  attachNotice,
+  lockedNotice,
+  noteFor,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
@@ -122,6 +126,15 @@ export default function EvidenceSection({
    *  Map "<section>:<question>" to the question's wording so the card says which
    *  question the photo answers instead of showing the raw key. */
   questionLabels?: Record<string, string>;
+  /** When given, the parent decides whether "Attach file" is offered (e.g. an
+   *  inspection under review is locked to its reviewers). */
+  canAttach?: boolean;
+  /** Shown beside the button when it is offered with a condition. */
+  attachNotice?: string;
+  /** Shown instead of the button when attaching is not allowed. */
+  lockedNotice?: string;
+  /** A short label for a file, e.g. "Added after approval". */
+  noteFor?: (ev: Evidence) => string | undefined;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -145,8 +158,9 @@ export default function EvidenceSection({
   // own site); the backend + rules re-derive scope. Guests never have a role.
   // Site-less community_report attachments are staff-only on the server
   // (data layer + RLS 0013), so the button is only offered to staff there.
-  const canUpload =
+  const roleAllows =
     !!user?.role && (parentType !== "community_report" || isStaffRole(user.role));
+  const canUpload = canAttach ?? roleAllows;
 
   const refreshPending = useCallback(
     () => readPendingEvidenceForParent(parentType, parentId).then(setPending),
@@ -365,6 +379,12 @@ export default function EvidenceSection({
       </div>
 
       {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
+      {canUpload && attachNotice && (
+        <p className="mt-2 text-xs text-muted-foreground">{attachNotice}</p>
+      )}
+      {!canUpload && lockedNotice && (
+        <p className="mt-2 text-xs text-muted-foreground">{lockedNotice}</p>
+      )}
 
       {pending.length > 0 && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
@@ -387,7 +407,7 @@ export default function EvidenceSection({
             <PendingCard key={p.id} item={p} />
           ))}
           {evidence.map((ev) => (
-            <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} />
+            <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} note={noteFor?.(ev)} />
           ))}
         </ul>
       )}
@@ -647,7 +667,15 @@ function friendlyReason(e: unknown): string {
 
 type Minted = { url: string; at: number };
 
-export function EvidenceCard({ ev, question }: { ev: Evidence; question?: string }) {
+export function EvidenceCard({
+  ev,
+  question,
+  note,
+}: {
+  ev: Evidence;
+  question?: string;
+  note?: string;
+}) {
   const getUrl = useMutation(api.evidence.getUrl);
   const getUrlRef = useLatest(getUrl);
   const [minted, setMinted] = useState<Minted | null>(null);
@@ -832,6 +860,11 @@ export function EvidenceCard({ ev, question }: { ev: Evidence; question?: string
             {ev.kind} · {(ev.sizeBytes / 1024).toFixed(0)} KB ·{" "}
             {new Date(ev.capturedAt ?? ev.createdAt).toLocaleString()}
           </span>
+          {note && (
+            <span className="mt-1 block text-xs font-medium text-orange-800 dark:text-orange-300">
+              {note}
+            </span>
+          )}
           {(question || ev.caption) && (
             <span className="mt-1 block text-xs break-words text-muted-foreground italic">
               {question ? `Photo for: ${question}` : ev.caption}
