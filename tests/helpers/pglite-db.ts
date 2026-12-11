@@ -288,6 +288,8 @@ export const IDS = {
   siteB: "bbbbbbbb-0000-4000-8000-000000000002",
   template: "cccccccc-0000-4000-8000-000000000001",
   inspection: "dddddddd-0000-4000-8000-000000000001",
+  /** Approved inspection holding the seeded findings (operators only see findings on approved inspections, 0093). */
+  inspectionApproved: "dddddddd-0000-4000-8000-0000000000f1",
   findingA: "eeeeeeee-0000-4000-8000-000000000001",
   findingB: "eeeeeeee-0000-4000-8000-000000000002",
   caA: "eeeeeeee-0000-4000-8000-000000000003",
@@ -372,11 +374,19 @@ insert into public.inspections
   ('${IDS.inspection}', '${IDS.siteA}', '${IDS.template}', '${IDS.admin}',
    'draft', '[]'::jsonb);
 
+-- The two seeded findings sit on an APPROVED inspection: operators only see a
+-- finding once its inspection is approved (migration 0093), and this is what an
+-- operator's own findings look like in production. IDS.inspection stays a draft.
+insert into public.inspections
+  (id, site_id, template_id, inspector_id, status, answers, submitted_at, reviewed_at) values
+  ('${IDS.inspectionApproved}', '${IDS.siteA}', '${IDS.template}', '${IDS.admin}',
+   'approved', '[]'::jsonb, now() - interval '2 days', now() - interval '1 day');
+
 insert into public.findings
   (id, inspection_id, site_id, title, severity, created_by_id) values
-  ('${IDS.findingA}', '${IDS.inspection}', '${IDS.siteA}',
+  ('${IDS.findingA}', '${IDS.inspectionApproved}', '${IDS.siteA}',
    'Unguarded jaw crusher', 'high', '${IDS.admin}'),
-  ('${IDS.findingB}', '${IDS.inspection}', '${IDS.siteB}',
+  ('${IDS.findingB}', '${IDS.inspectionApproved}', '${IDS.siteB}',
    'Tailings pond overtopping risk', 'critical', '${IDS.admin}');
 
 insert into public.corrective_actions

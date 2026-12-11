@@ -3,6 +3,8 @@
 // sites. Read-only for operators by design: acknowledging/resolving is a
 // staff/reviewer flow (server guard: operators cannot resolve); what an
 // operator does with a finding is respond to its corrective action.
+// A finding reaches this screen only once its inspection is APPROVED
+// (migration 0093) — drafts and findings under review are Ministry-only.
 // ---------------------------------------------------------------------------
 
 import { levelChipClass } from "@/lib/severity";
@@ -41,7 +43,8 @@ export default function OperatorFindings() {
         <p className="kicker">Operator portal</p>
         <h1 className="display text-2xl">Findings on your sites</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Recorded by oversight inspectors after field inspections. Findings
+          Recorded by oversight inspectors after field inspections and shown
+          here once the Ministry has approved the inspection. Findings
           are read-only — the response channel is the corrective action the
           reviewing authority opens for a finding, handled by your
           company administrator, site managers and safety officers.
@@ -66,7 +69,7 @@ export default function OperatorFindings() {
         <EmptyState
           icon={FileCheck2}
           title="No findings on your sites"
-          why="Findings appear here after an oversight inspector records them during a field inspection."
+          why="Findings appear here after an oversight inspector records them and the Ministry approves the inspection."
         />
       )}
 
