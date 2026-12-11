@@ -534,10 +534,11 @@ describe("inspections lifecycle", () => {
   });
 
   test("addFinding + updateFindingStatus: staff creates, operator can only acknowledge", async () => {
-    // The seeded inspection is admin-owned; staff creates findings on it.
+    // Staff creates the finding on the approved seeded inspection: an operator
+    // only sees (and so can acknowledge) findings on an approved inspection.
     asAdmin();
     const fid = await api.inspections.addFinding({
-      inspectionId: f.inspection,
+      inspectionId: f.inspectionApproved,
       title: "Edge finding",
       severity: "high",
     });

@@ -76,7 +76,8 @@ async function world<T>(fn: (run: Runner, ctx: { siteA: string; site2: string; s
          returning id`,
       )
     )[0].id as string;
-    const insp = (await run("select id from public.inspections limit 1"))[0].id as string;
+    // Operator-side members only see findings on an APPROVED inspection (0093).
+    const insp = (await run("select id from public.inspections where status = 'approved' limit 1"))[0].id as string;
     await run(
       `insert into public.findings (inspection_id, site_id, title, severity, created_by_id)
        values ('${insp}', '${site2}', 'Loose bench edge', 'high', '${f.admin}')`,
