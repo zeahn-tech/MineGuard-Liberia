@@ -49,6 +49,16 @@ jobs:
             # tenant-guard error) as annotations, so a red run is diagnosable
             # without opening the raw log.
             grep -E '^\(fail\)' test.log | sort -u | head -30 | while IFS= read -r l; do echo "::warning title=failed test::$l"; done
+            # An intermittent failure must explain itself: the order the test
+            # files ran in (they share one in-memory database) and the log lines
+            # just before the first failure, as annotations on the run.
+            ord=$(grep -E '^tests/.*\.test\.ts:$' test.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::warning title=test file order::${ord}"
+            fn=$(grep -n '^(fail)' test.log | head -1 | cut -d: -f1)
+            if [ -n "$fn" ]; then
+              c=$(sed -n "$(( fn > 25 ? fn - 25 : 1 )),$(( fn + 3 ))p" test.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::warning title=log before first failure::$c"
+            fi
             n=$(grep -n 'FORBIDDEN_TENANT_CHANGE' test.log | head -1 | cut -d: -f1)
             if [ -n "$n" ]; then
               ctx=$(sed -n "$(( n > 40 ? n - 40 : 1 )),$(( n + 2 ))p" test.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
