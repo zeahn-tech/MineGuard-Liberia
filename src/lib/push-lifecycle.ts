@@ -1,30 +1,40 @@
 // ---------------------------------------------------------------------------
-// Push subscription lifecycle on a shared device (general push, Phase 1).
+// Push subscription lifecycle on a shared device.
 //
-// A browser push subscription belongs to the DEVICE, but the server row belongs to ONE account. Two rules keep a
-// signed-out device from receiving the previous person's notifications:
-//   1. Sign-out revokes this device's server row while the session is still valid. A deliberate sign-out also removes
-//      the browser subscription; an idle timeout keeps it (the same person normally returns) but still revokes the row.
-//   2. The browser remembers which account registered the subscription. A DIFFERENT account never silently re-uses it:
+// A browser push subscription belongs to the DEVICE, but the server row belongs to ONE account. Signing out must neither leave
+// the previous person's notifications on a shared phone NOR silently cut a field worker off from emergency alerts:
+//   1. Idle timeout: the device stays registered (the same person normally returns). The server marks it "signed out", and from
+//      then on it receives only content-free messages (emergency alerts without a title, general notices as before).
+//   2. Deliberate sign-out: the server decides from the person's own choice for THIS device (migration 0090):
+//        personal device -> kept, signed out (same content-free rule); shared device -> revoked, and the browser subscription
+//        is removed, exactly as before.
+//      If the server cannot be reached in time, the safe default applies: the browser subscription is removed.
+//   3. The browser remembers which account registered the subscription. A DIFFERENT account never silently re-uses it:
 //      the subscription is dropped and the new account must turn notifications on itself.
 // The marker holds only an opaque user id (no name, no endpoint) and is not a credential.
 // ---------------------------------------------------------------------------
 export const PUSH_OWNER_KEY = "mg-push-owner";
 
+export type PushSignOutReason = "idle" | "deliberate";
+/** what the server did with this device: keep it (signed out), revoke it, or it had no live row */
+export type PushServerSignOut = "kept" | "revoked" | "none";
+/** what the app did with the browser subscription */
+export type PushSignOutOutcome = "kept" | "removed" | "none";
+
 export interface PushLifecycleDeps {
   getSubscription(): Promise<{ endpoint: string; unsubscribe(): Promise<boolean> } | null>;
-  revokeOnServer(endpoint: string): Promise<void>;
+  signOutOnServer(endpoint: string, reason: PushSignOutReason): Promise<PushServerSignOut>;
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 }
 
-function realDeps(revokeOnServer: (endpoint: string) => Promise<void>): PushLifecycleDeps {
+function realDeps(signOutOnServer: PushLifecycleDeps["signOutOnServer"]): PushLifecycleDeps {
   return {
     getSubscription: async () => {
       if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
       const reg = await navigator.serviceWorker.getRegistration();
       return (await reg?.pushManager.getSubscription()) ?? null;
     },
-    revokeOnServer,
+    signOutOnServer,
     storage: typeof localStorage === "undefined" ? null : localStorage,
   };
 }
@@ -33,25 +43,35 @@ export function recordPushOwner(userId: string, storage: PushLifecycleDeps["stor
   try { storage?.setItem(PUSH_OWNER_KEY, userId); } catch { /* storage unavailable: ownership is then re-checked server-side only */ }
 }
 
+const SIGN_OUT_BUDGET_MS = 3000;
+
 /**
- * Call BEFORE the auth session is ended (the revoke RPC needs it). Never throws: sign-out must not be blocked.
- * keepBrowserSubscription = true for an idle timeout.
+ * Call BEFORE the auth session is ended (the RPC needs it). Never throws: sign-out must not be blocked.
+ * Returns whether the browser subscription was kept (device stays reachable, signed out) or removed.
  */
-export async function pushSignOutCleanup(opts: { keepBrowserSubscription: boolean }, deps?: PushLifecycleDeps): Promise<void> {
+export async function pushSignOutCleanup(opts: { reason: PushSignOutReason; budgetMs?: number }, deps?: PushLifecycleDeps): Promise<PushSignOutOutcome> {
   try {
-    const d = deps ?? realDeps(async (endpoint) => {
+    const d = deps ?? realDeps(async (endpoint, reason) => {
       const { supabase } = await import("./supabase");
-      await supabase.rpc("mg_unregister_push_subscription", { p_endpoint: endpoint });
+      const { data, error } = await supabase.rpc("mg_push_sign_out", { p_endpoint: endpoint, p_reason: reason });
+      if (error) throw error;
+      return data === "kept" || data === "revoked" ? data : "none";
     });
     const sub = await d.getSubscription();
-    if (!sub) { if (!opts.keepBrowserSubscription) d.storage?.removeItem(PUSH_OWNER_KEY); return; }
+    if (!sub) { if (opts.reason === "deliberate") d.storage?.removeItem(PUSH_OWNER_KEY); return "none"; }
     // bounded: a slow or offline network must never hold up sign-out
-    await Promise.race([d.revokeOnServer(sub.endpoint).catch(() => {}), new Promise<void>((r) => setTimeout(r, 3000))]);
-    if (!opts.keepBrowserSubscription) {
-      await sub.unsubscribe().catch(() => false);
-      d.storage?.removeItem(PUSH_OWNER_KEY);
-    }
-  } catch { /* best effort */ }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const served = await Promise.race([
+      d.signOutOnServer(sub.endpoint, opts.reason).catch((): "unknown" => "unknown"),
+      new Promise<"unknown">((r) => { timer = setTimeout(() => r("unknown"), opts.budgetMs ?? SIGN_OUT_BUDGET_MS); }),
+    ]);
+    if (timer) clearTimeout(timer);
+    // idle: always keep the browser subscription (nothing to decide). deliberate: keep only when the server kept the device.
+    if (opts.reason === "idle" || served === "kept") return "kept";
+    await sub.unsubscribe().catch(() => false);
+    d.storage?.removeItem(PUSH_OWNER_KEY);
+    return "removed";
+  } catch { return "none"; }
 }
 
 /**
@@ -62,7 +82,7 @@ export async function pushSignOutCleanup(opts: { keepBrowserSubscription: boolea
  */
 export async function mayReuseSubscription(userId: string, deps?: PushLifecycleDeps): Promise<boolean> {
   try {
-    const d = deps ?? realDeps(async () => {});
+    const d = deps ?? realDeps(async () => "none");
     const sub = await d.getSubscription();
     if (!sub) return false;
     const owner = d.storage?.getItem(PUSH_OWNER_KEY) ?? null;

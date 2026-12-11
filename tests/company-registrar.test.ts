@@ -222,7 +222,7 @@ describe("registrar UI contracts (routing only; the database is the boundary)", 
     expect(l).toContain("sticky top-0");
     // sign-out exists in both the desktop sidebar and the drawer, then leaves the workspace
     expect((l.match(/<LogOut /g) ?? []).length).toBe(2);
-    expect(l).toContain("await signOut();");
+    expect(l).toContain("if (!(await signOut())) return;"); // a cancelled push prompt keeps the person signed in
     expect(l).toContain('navigate("/")');
   });
   test("the registrar navigation lists exactly Companies, My Profile and Account Security — no staff destinations", () => {

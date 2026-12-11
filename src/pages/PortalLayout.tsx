@@ -374,7 +374,7 @@ export default function PortalLayout() {
               size="sm"
               className="w-full justify-start text-muted-foreground"
               onClick={async () => {
-                await signOut();
+                if (!(await signOut())) return;
                 navigate("/");
               }}
             >
@@ -557,7 +557,7 @@ export default function PortalLayout() {
               className="w-full justify-start text-muted-foreground"
               onClick={async () => {
                 setMobileNavOpen(false);
-                await signOut();
+                if (!(await signOut())) return;
                 navigate("/");
               }}
             >

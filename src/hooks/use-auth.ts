@@ -2,9 +2,10 @@ import {
   api,
   signInEmail,
   signInGuest,
-  signOut,
+  signOut as signOutNow,
   signUpEmail,
 } from "@/lib/backend";
+import { runSignOutFlow } from "@/lib/sign-out-flow";
 import { useIsAuthenticated, useQuery } from "@/lib/backend-react";
 
 export function useAuth() {
@@ -41,6 +42,9 @@ export function useAuth() {
     signInEmail,
     signUpEmail,
     signInGuest,
-    signOut,
+    /** Asks first when signing out would silently stop push alerts on this device. Resolves false if the person cancelled. */
+    signOut: () => runSignOutFlow(signOutNow),
+    /** Signs out without any prompt (mid-sign-in flows such as cancelling MFA or a password reset). */
+    signOutNow,
   };
 }

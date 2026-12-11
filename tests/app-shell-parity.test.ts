@@ -47,7 +47,7 @@ describe.each(SHELLS)("app shell parity — $name", ({ file }) => {
 
   test("Sign out is available in the sidebar and in the drawer, and returns to the landing page", () => {
     expect((src.match(/<LogOut /g) ?? []).length).toBe(2);
-    expect(src).toContain("await signOut();");
+    expect(src).toContain("if (!(await signOut())) return;"); // a cancelled push prompt keeps the person signed in
     expect(src).toContain('navigate("/")');
   });
 

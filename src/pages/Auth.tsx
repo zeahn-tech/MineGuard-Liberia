@@ -59,7 +59,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     user,
     signUpEmail,
     signInGuest,
-    signOut,
+    signOutNow: signOut, // mid-sign-in flows (cancel MFA / password reset): never prompt about push
   } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();

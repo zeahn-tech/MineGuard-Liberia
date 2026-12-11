@@ -79,7 +79,7 @@ export default function RegistryLayout() {
 
   const handleSignOut = async () => {
     setMobileNavOpen(false);
-    await signOut();
+    if (!(await signOut())) return;
     navigate("/");
   };
 

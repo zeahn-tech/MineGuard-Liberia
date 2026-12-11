@@ -23,7 +23,9 @@ beforeAll(async () => {
   const db = await getDb();
   // Other files in the same run replay older migrations on the shared database; re-assert the pieces these tests rely on
   // (both are idempotent): the company supervisor role value (0054) and the 0067 objects themselves.
-  for (const m of ["0054_company_supervisor_role.sql", "0067_grace_period_control.sql"]) {
+  // The site-request chain 0065..0069 is re-asserted as well: 0034..0039 (replayed by other files) bring back the OLD mg_request_site
+  // without the licence check, so "Day After Pit" below was accepted when the runner happened to order those files first.
+  for (const m of ["0054_company_supervisor_role.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
 });

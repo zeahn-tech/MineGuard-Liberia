@@ -84,6 +84,8 @@ export interface DashboardCounts {
   push_queued: number;
   push_failed_or_expired: number;
   push_not_configured: number;
+  /** reachable only on devices where the person is signed out (generic alert, no details) — present from migration 0090 */
+  push_signed_out?: number;
 }
 export interface DashboardPerson {
   user_id: string;
@@ -94,6 +96,8 @@ export interface DashboardPerson {
   ack_at: string | null;
   displayed_revision_reported: number | null;
   has_push_subscription: boolean;
+  /** every live device of this person is signed out: they get a generic alert only (migration 0090) */
+  push_signed_out?: boolean;
   push_states: string[];
 }
 export interface Dashboard {
@@ -376,6 +380,28 @@ export async function registerSubscription(sub: PushSubscription): Promise<void>
   });
   const uid = authUserId();
   if (uid) { recordPushOwner(uid); clearPushPromptSnooze(uid); } // see push-lifecycle.ts: a different account never silently re-uses this device
+}
+// ---- This device: personal (keep alerts after sign-out) or shared (stop at sign-out) — migration 0090 ----------------------------
+export type PushDeviceTrust = "personal" | "shared";
+export interface PushDeviceStatus { registered: boolean; trust: PushDeviceTrust }
+async function thisEndpoint(): Promise<string | null> {
+  if (!pushSupport().ok) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager.getSubscription())?.endpoint ?? null;
+}
+/** Never throws: an unreachable server or an older database simply reads as "not registered / shared" (the safe default). */
+export async function getPushDeviceStatus(): Promise<PushDeviceStatus> {
+  try {
+    const endpoint = await thisEndpoint();
+    if (!endpoint) return { registered: false, trust: "shared" };
+    const r = await rpc<{ registered?: boolean; device_trust?: string }>("mg_push_device_status", { p_endpoint: endpoint });
+    return { registered: r?.registered === true, trust: r?.device_trust === "personal" ? "personal" : "shared" };
+  } catch { return { registered: false, trust: "shared" }; }
+}
+export async function setPushDeviceTrust(trust: PushDeviceTrust): Promise<void> {
+  const endpoint = await thisEndpoint();
+  if (!endpoint) throw new Error("Notifications are not turned on for this device.");
+  await rpc("mg_set_push_device_trust", { p_endpoint: endpoint, p_trust: trust });
 }
 export async function disablePush(): Promise<void> {
   const uid = authUserId();
