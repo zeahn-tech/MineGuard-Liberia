@@ -288,6 +288,62 @@ export function TemplateList() {
 // EDITOR
 // ---------------------------------------------------------------------------
 
+/** Parse "Good, Fair,, Poor" into trimmed, non-empty, de-duplicated choices. */
+function parseOptions(text: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of text.split(",")) {
+    const o = raw.trim();
+    const key = o.toLowerCase();
+    if (o.length > 0 && !seen.has(key)) {
+      seen.add(key);
+      out.push(o);
+    }
+  }
+  return out;
+}
+
+/** Comma-separated choices field. It keeps the raw text locally so typing a comma (or a
+ *  trailing space) is never stripped mid-edit; the parsed list is sent up on every change. */
+function OptionsInput({
+  id,
+  options,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  options: string[];
+  onChange: (options: string[]) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState(options.join(", "));
+  const [prevOptions, setPrevOptions] = useState(options);
+  // Re-sync only when the list changes from outside (question removed/reordered, template
+  // reloaded), never as a result of the user's own typing.
+  if (prevOptions !== options) {
+    setPrevOptions(options);
+    const current = parseOptions(text);
+    if (current.length !== options.length || current.some((o, i) => o !== options[i])) {
+      setText(options.join(", "));
+    }
+  }
+  return (
+    <Input
+      id={id}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(parseOptions(e.target.value));
+      }}
+      onBlur={() => setText(parseOptions(text).join(", "))}
+      placeholder="Good, Fair, Poor"
+      disabled={disabled}
+      autoCapitalize="sentences"
+      autoCorrect="off"
+    />
+  );
+}
+
 function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
   const navigate = useNavigate();
   const save = useMutation(api.inspections.saveTemplate);
@@ -613,15 +669,10 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
                       {(q.answerType === "select" || q.answerType === "multiselect") && (
                         <div className="mt-2 min-w-0 space-y-1.5">
                           <Label htmlFor={`q-opts-${si}-${qi}`}>Choices (comma-separated)</Label>
-                          <Input
+                          <OptionsInput
                             id={`q-opts-${si}-${qi}`}
-                            value={(q.options ?? []).join(", ")}
-                            onChange={(e) =>
-                              setQuestion(si, qi, {
-                                options: e.target.value.split(",").map((o) => o.trim()).filter((o) => o.length > 0),
-                              })
-                            }
-                            placeholder="Good, Fair, Poor"
+                            options={q.options ?? []}
+                            onChange={(options) => setQuestion(si, qi, { options })}
                             disabled={busy}
                           />
                         </div>
