@@ -19,6 +19,7 @@ installChunkRecovery();
 startInstallPrompt();
 
 const SignOutPushPrompt = lazy(() => import("@/components/notifications/SignOutPushPrompt"));
+const AppBadgeAuthSync = lazy(() => import("@/components/notifications/AppBadgeAuthSync"));
 const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const PortalLayout = lazy(() => import("./pages/PortalLayout.tsx"));
@@ -294,6 +295,7 @@ createRoot(document.getElementById("root")!).render(
        </RecoveryGate>
        <CookieBanner />
        <InstallBanner />
+       <Suspense fallback={null}><AppBadgeAuthSync /></Suspense>
        <Suspense fallback={null}><SignOutPushPrompt /></Suspense>
       </HashRouter>
       <Toaster />
