@@ -23,6 +23,7 @@ import {
   supabase,
   uploadWithProgress,
 } from "./supabase";
+import { mayAttachToInspection, mayRecordFinding } from "./evidence-governance";
 import { clearRecovery } from "./recovery";
 import { markDeliberateSignOut, setSignedOutNotice } from "./session-expiry";
 import { normalizeMineralTypes, validateTemplateSections } from "./template-schema";
@@ -4842,6 +4843,9 @@ export const api = {
       if (e1) throw backendError(e1);
       if (!inspRow) throw new Error("NOT_FOUND");
       const insp = mapInspection(inspRow);
+      // Reviewers can always record a finding; an inspector only until the
+      // inspection is approved (migration 0091 enforces the same).
+      if (!mayRecordFinding(user.role, insp)) throw new Error("FINDING_LOCKED");
       const site = await getSite(insp.siteId);
       if (!site) throw new Error("NOT_FOUND");
       const id = await insertReturningId("findings", {
@@ -6141,6 +6145,30 @@ export const api = {
       const site = args.siteId ? await getSite(args.siteId) : null;
       if (args.siteId && (!site || !canAccessSite(user, site)))
         throw new Error("FORBIDDEN");
+      // An inspection is a record: later additions are governed by status and
+      // role (migration 0091 enforces the same in the database). Refused before
+      // any bytes are stored, so no orphaned object is left behind.
+      if (args.parentType === "inspection") {
+        const { data: parent, error: pErr } = await supabase
+          .from("inspections")
+          .select("status,inspector_id,submitted_at,reviewed_at")
+          .eq("id", args.parentId)
+          .maybeSingle();
+        if (pErr) throw backendError(pErr);
+        if (parent) {
+          const verdict = mayAttachToInspection(
+            { uid: user.uid, role: user.role },
+            {
+              status: parent.status as string,
+              inspectorId: parent.inspector_id as string,
+              submittedAt: toMsOrNull(parent.submitted_at),
+              reviewedAt: toMsOrNull(parent.reviewed_at),
+            },
+            args.capturedAt,
+          );
+          if (!verdict.allowed) throw new Error("EVIDENCE_LOCKED");
+        }
+      }
       // EVD-1: hash the bytes independently; a client-declared digest that
       // does not match the bytes about to be stored is refused — the row's
       // sha256 always describes the bytes actually uploaded.

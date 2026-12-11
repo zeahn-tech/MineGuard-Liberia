@@ -380,6 +380,8 @@ export function backendError(err: unknown): Error {
       "TEMPLATE_NOT_FOR_SITE",
       "ASSIGNMENT_MISMATCH",
       "ASSIGNMENT_REQUIRED",
+      "EVIDENCE_LOCKED",
+      "FINDING_LOCKED",
       "ASSIGNMENT_CLOSED",
       "ASSIGNEE_NOT_STAFF",
       "ASSIGNEE_NO_ACCESS",

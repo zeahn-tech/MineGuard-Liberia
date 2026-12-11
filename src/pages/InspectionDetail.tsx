@@ -19,6 +19,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Doc, Id } from "@/lib/entity-types";
+import {
+  TIMING_LABEL,
+  mayAttachToInspection,
+  mayRecordFinding,
+  timingAgainstInspection,
+} from "@/lib/evidence-governance";
 import { isStaffRole } from "@/lib/types";
 import InspectionStatusBadge from "@/components/InspectionStatusBadge";
 import EvidenceSection from "@/components/EvidenceSection";
@@ -89,6 +95,17 @@ export default function InspectionDetail() {
     return <PageLoading shape="detail" label="inspection" />;
   if (inspection === null)
     return <p className="py-16 text-center text-sm text-muted-foreground">Not found or access denied.</p>;
+
+  // Who may add files / findings to this record, and when (see evidence-governance).
+  const actor = { uid: user?.uid, role: user?.role };
+  const attach = mayAttachToInspection(actor, inspection);
+  const canRecordFinding = mayRecordFinding(user?.role, inspection);
+  const attachLockedNotice =
+    inspection.status === "approved"
+      ? "This inspection is approved, so its evidence is locked. An administrator can add an addendum."
+      : inspection.status === "under_review"
+        ? "This inspection is under review, so its evidence is locked. Supervisors and administrators can add files."
+        : "Only the inspector who recorded this inspection, a supervisor or an administrator can add files.";
 
   const answers = (inspection.answers ?? {}) as Record<string, unknown>;
   const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -264,6 +281,17 @@ export default function InspectionDetail() {
         parentId={inspection._id}
         siteId={inspection.siteId}
         questionLabels={questionLabels}
+        canAttach={attach.allowed}
+        attachNotice={
+          attach.addendum
+            ? "This inspection is approved. Files added now are recorded as an addendum after approval."
+            : undefined
+        }
+        lockedNotice={attachLockedNotice}
+        noteFor={(ev) => {
+          const t = timingAgainstInspection(ev.capturedAt, inspection);
+          return t ? TIMING_LABEL[t] : undefined;
+        }}
       />
 
       {/* Findings */}
@@ -284,7 +312,14 @@ export default function InspectionDetail() {
             {findings.map((f: Doc<"findings">) => (
               <li key={f._id} className="py-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="min-w-0 text-sm font-medium break-words">{f.title}</p>
+                  <p className="min-w-0 text-sm font-medium break-words">
+                    {f.title}
+                    {timingAgainstInspection(f.createdAt, inspection) === "after_approval" && (
+                      <span className="ml-2 text-xs font-medium text-orange-800 dark:text-orange-300">
+                        Recorded after approval
+                      </span>
+                    )}
+                  </p>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className={`stamp ${SEV_STYLES[f.severity]}`}>{f.severity}</span>
                     <Badge variant="outline" className="font-mono text-[10px]">
@@ -339,8 +374,14 @@ export default function InspectionDetail() {
           </ul>
         )}
 
-        {/* Add finding — staff-only (rules gate finding creation) */}
-        {isStaff && (
+        {/* Add finding — staff-only (rules gate finding creation); an inspector
+            can no longer add one once the inspection is approved. */}
+        {isStaff && !canRecordFinding && (
+          <p className="mt-6 text-xs text-muted-foreground">
+            This inspection is approved. A supervisor or administrator can still record a finding.
+          </p>
+        )}
+        {isStaff && canRecordFinding && (
         <div className="paper mt-6 p-4">
           <p className="kicker">Record a finding</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
