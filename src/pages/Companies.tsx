@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useMutation, useQuery } from "@/lib/backend-react";
+import { CompanyStatusChart } from "@/components/WorkflowCharts";
 import type { Company, CompanyInvitation, CompanyRegistrationCheck, CompanyStatus } from "@/lib/types";
 import { LICENCE_FORMAT_WARNING, licenceFormatRecognised, licenceProblem } from "@/lib/licence";
 import { Building2, Loader2, MailPlus, RotateCw, ShieldAlert, XCircle } from "lucide-react";
@@ -478,11 +479,14 @@ export default function Companies() {
           action={{ label: "Register the first company", onClick: () => focusField("company-name") }}
         />
       ) : (
+        <>
+        <CompanyStatusChart companies={companies} />
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {companies.map((c) => (
             <CompanyCard key={c.id} company={c} detailTo={user.role === "admin" ? `/portal/companies/${c.id}` : undefined} />
           ))}
         </div>
+        </>
       )}
     </div>
   );
