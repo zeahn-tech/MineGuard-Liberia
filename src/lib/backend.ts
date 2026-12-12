@@ -4872,7 +4872,9 @@ export const api = {
           .select("revision_of")
           .eq("id", args.inspectionId)
           .maybeSingle();
-        if (e1) throw backendError(e1);
+        // The app can deploy a few minutes before migration 0095 is approved; until
+        // then the column does not exist and there is simply no lineage to show.
+        if (e1) return {};
         let previous: RevisionContext["previous"];
         const prevId = (cur as AnyRow | null)?.revision_of as string | undefined;
         if (prevId) {
