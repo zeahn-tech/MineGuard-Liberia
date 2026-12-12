@@ -23,6 +23,7 @@ import {
   TIMING_LABEL,
   mayAttachToInspection,
   mayRecordFinding,
+  mayWithdrawEvidence,
   timingAgainstInspection,
 } from "@/lib/evidence-governance";
 import { isStaffRole } from "@/lib/types";
@@ -76,6 +77,11 @@ export default function InspectionDetail() {
       questionLabels[`${si}:${qi}`] = q.label;
     }),
   );
+  const revisionCtx = useQuery(
+    api.inspections.getRevisionContext,
+    inspectionId ? { inspectionId: inspectionId as Id<"inspections"> } : "skip",
+  );
+  const withdrawEvidence = useMutation(api.evidence.withdraw);
   const review = useMutation(api.inspections.review);
   const addFinding = useMutation(api.inspections.addFinding);
   const updateFindingStatus = useMutation(api.inspections.updateFindingStatus);
@@ -164,10 +170,12 @@ export default function InspectionDetail() {
               variant="outline"
               onClick={() =>
                 act(
-                  () => review({ inspectionId: inspectionId as Id<"inspections">, decision: "rejected", note: reviewNote || undefined }),
-                  "Inspection rejected — back to inspector",
+                  () => review({ inspectionId: inspectionId as Id<"inspections">, decision: "rejected", note: reviewNote.trim() }),
+                  "Inspection rejected — the inspector has been told and a revision was opened for them",
                 )
               }
+              disabled={!reviewNote.trim()}
+              title={reviewNote.trim() ? undefined : "Write what must be corrected first"}
             >
               Reject
             </Button>
@@ -183,8 +191,66 @@ export default function InspectionDetail() {
             rows={2}
             value={reviewNote}
             onChange={(e) => setReviewNote(e.target.value)}
-            placeholder="Optional context for the decision…"
+            placeholder="Required to reject: say what must be corrected. Optional when approving."
           />
+          <p className="mt-2 text-xs text-muted-foreground">
+            Rejecting sends this note to the inspector and opens a revision for them under
+            &ldquo;Assigned to you&rdquo;. This record stays as it is.
+          </p>
+        </div>
+      )}
+
+      {/* Revision lineage: a rejected inspection is never edited; the correction is
+          a new inspection linked to it (migration 0095). */}
+      {inspection.revisionOf && revisionCtx?.previous && (
+        <div className="paper space-y-1 p-4 text-sm">
+          <p className="kicker">Revision {inspection.revisionNumber ?? revisionCtx.previous.revisionNumber + 1}</p>
+          <p>
+            This inspection corrects a rejected one.{" "}
+            <Link
+              to={`/portal/inspections/${revisionCtx.previous._id}`}
+              className="underline underline-offset-2"
+            >
+              View the rejected inspection
+            </Link>
+          </p>
+          {revisionCtx.previous.reviewNote && (
+            <p className="text-muted-foreground">
+              Reason it was rejected: {revisionCtx.previous.reviewNote}
+            </p>
+          )}
+        </div>
+      )}
+      {inspection.status === "rejected" && (
+        <div className="paper space-y-2 border-l-2 border-destructive/60 p-4 text-sm">
+          <p className="kicker">Rejected — this record is closed</p>
+          {revisionCtx?.next ? (
+            <p>
+              Revision {revisionCtx.next.revisionNumber} replaced it (
+              {revisionCtx.next.status.replace(/_/g, " ")}).{" "}
+              <Link
+                to={`/portal/inspections/${revisionCtx.next._id}`}
+                className="underline underline-offset-2"
+              >
+                Open the revision
+              </Link>
+            </p>
+          ) : user?.uid === inspection.inspectorId ? (
+            <>
+              <p>
+                A revision is waiting for you under &ldquo;Assigned to you&rdquo;. It starts with your
+                earlier answers; photos and signatures must be captured again.
+              </p>
+              <Button asChild size="sm">
+                <Link to="/portal/inspections">Go to my assignments</Link>
+              </Button>
+            </>
+          ) : (
+            <p className="text-muted-foreground">
+              The inspector was told and a revision was opened for them. If none appears under
+              &ldquo;Assigned to you&rdquo;, assign one from the Inspections page.
+            </p>
+          )}
         </div>
       )}
 
@@ -291,6 +357,16 @@ export default function InspectionDetail() {
         noteFor={(ev) => {
           const t = timingAgainstInspection(ev.capturedAt, inspection);
           return t ? TIMING_LABEL[t] : undefined;
+        }}
+        canWithdraw={(ev) => mayWithdrawEvidence(actor, inspection, ev)}
+        onWithdraw={async (ev, reason) => {
+          try {
+            await withdrawEvidence({ evidenceId: ev._id, reason });
+            toast.success("File withdrawn — it stays in the record with your reason");
+          } catch (e) {
+            toastError(e, { action: "withdraw that file" });
+            throw e; // keep the reason form open
+          }
         }}
       />
 

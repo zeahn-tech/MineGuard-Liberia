@@ -270,6 +270,11 @@ export default function Inspections() {
                     <td className="px-2 py-3">
                       <div className="font-mono text-xs">{i.siteCode}</div>
                       <div className="font-medium">{i.siteName}</div>
+                      {(i.revisionNumber ?? 1) > 1 && (
+                        <Badge variant="outline" className="mt-1 mr-1 text-[10px]">
+                          Revision {i.revisionNumber}
+                        </Badge>
+                      )}
                       {isStaff && i.assigned === false && (
                         <Badge variant="secondary" className="mt-1 text-[10px]">
                           Unassigned

@@ -451,6 +451,10 @@ export interface Inspection {
   reviewedAt?: number;
   reviewerId?: string;
   reviewNote?: string;
+  /** The rejected inspection this one corrects (0095); never set on a first attempt. */
+  revisionOf?: string;
+  /** 1 for a first attempt, 2 for the first revision, and so on (0095). */
+  revisionNumber?: number;
   createdAt: number;
 }
 
@@ -633,6 +637,10 @@ export interface Evidence {
   createdAt: number;
   /** Lowercase-hex SHA-256 of the bytes (EVD-1), null for legacy rows. */
   sha256?: string;
+  /** A withdrawn file is kept, never deleted: who, when and why (0096). */
+  withdrawnAt?: number;
+  withdrawnById?: string;
+  withdrawnReason?: string;
 }
 
 /** A file sent by the person who made a community report (migration 0077). Unverified; staff-only. No original file
@@ -764,6 +772,8 @@ export interface InspectionAssignment {
   assignedBy: string;
   dueAt: number;
   note?: string;
+  /** Set when a rejection opened this assignment: the rejected inspection to revise (0095). */
+  revisesInspectionId?: string;
   status: AssignmentStatus;
   completedAt?: number;
   cancelledAt?: number;

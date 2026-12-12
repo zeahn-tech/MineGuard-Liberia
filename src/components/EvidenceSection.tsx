@@ -113,6 +113,8 @@ export default function EvidenceSection({
   attachNotice,
   lockedNotice,
   noteFor,
+  canWithdraw,
+  onWithdraw,
 }: {
   parentType: Evidence["parentType"];
   parentId: string;
@@ -135,6 +137,10 @@ export default function EvidenceSection({
   lockedNotice?: string;
   /** A short label for a file, e.g. "Added after approval". */
   noteFor?: (ev: Evidence) => string | undefined;
+  /** Whether the viewer may withdraw this file (a withdrawn file is kept, never deleted). */
+  canWithdraw?: (ev: Evidence) => boolean;
+  /** Withdraw a file with the reason the person gave. */
+  onWithdraw?: (ev: Evidence, reason: string) => Promise<void>;
 }) {
   const { user } = useAuth();
   // `refresh` is a nonce: the generic live() watcher cannot watch /evidence
@@ -361,7 +367,10 @@ export default function EvidenceSection({
     batch.some((b) => b.status === "pending" || b.status === "uploading");
   const batchFinished = batch.length > 0 && !batchRunning;
 
-  const total = (evidence?.length ?? 0) + pending.length;
+  const activeEvidence = (evidence ?? []).filter((e) => !e.withdrawnAt);
+  const withdrawnEvidence = (evidence ?? []).filter((e) => !!e.withdrawnAt);
+  const [showWithdrawn, setShowWithdrawn] = useState(false);
+  const total = activeEvidence.length + pending.length;
   const questionOf = (caption?: string) =>
     caption && caption.startsWith("q:") ? questionLabels?.[caption.slice(2)] : undefined;
 
@@ -406,10 +415,38 @@ export default function EvidenceSection({
           {pending.map((p) => (
             <PendingCard key={p.id} item={p} />
           ))}
-          {evidence.map((ev) => (
-            <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} note={noteFor?.(ev)} />
+          {activeEvidence.map((ev) => (
+            <EvidenceCard
+              key={ev._id}
+              ev={ev}
+              question={questionOf(ev.caption)}
+              note={noteFor?.(ev)}
+              canWithdraw={canWithdraw?.(ev)}
+              onWithdraw={onWithdraw ? (reason) => onWithdraw(ev, reason) : undefined}
+            />
           ))}
         </ul>
+      )}
+      {withdrawnEvidence.length > 0 && (
+        <div className="mt-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowWithdrawn((v) => !v)}
+          >
+            {showWithdrawn
+              ? "Hide withdrawn files"
+              : `Show ${withdrawnEvidence.length} withdrawn file${withdrawnEvidence.length === 1 ? "" : "s"}`}
+          </Button>
+          {showWithdrawn && (
+            <ul className="mt-2 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {withdrawnEvidence.map((ev) => (
+                <EvidenceCard key={ev._id} ev={ev} question={questionOf(ev.caption)} />
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       <Dialog
@@ -671,11 +708,18 @@ export function EvidenceCard({
   ev,
   question,
   note,
+  canWithdraw,
+  onWithdraw,
 }: {
   ev: Evidence;
   question?: string;
   note?: string;
+  canWithdraw?: boolean;
+  onWithdraw?: (reason: string) => Promise<void>;
 }) {
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState("");
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
   const getUrl = useMutation(api.evidence.getUrl);
   const getUrlRef = useLatest(getUrl);
   const [minted, setMinted] = useState<Minted | null>(null);
@@ -881,6 +925,70 @@ export function EvidenceCard({
           <ExternalLink className="size-3.5" /> Open
         </Button>
       </div>
+      {ev.withdrawnAt && (
+        <p className="mt-2 border-t border-border pt-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">
+            Withdrawn {new Date(ev.withdrawnAt).toLocaleString()}
+          </span>
+          {ev.withdrawnReason ? ` — ${ev.withdrawnReason}` : ""}
+        </p>
+      )}
+      {canWithdraw && onWithdraw && !ev.withdrawnAt && !withdrawing && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mt-2"
+          onClick={() => setWithdrawing(true)}
+        >
+          Withdraw this file
+        </Button>
+      )}
+      {canWithdraw && onWithdraw && !ev.withdrawnAt && withdrawing && (
+        <div className="mt-2 grid gap-2 border-t border-border pt-2">
+          <Label htmlFor={`withdraw-${ev._id}`} className="text-xs">
+            Why is this file being withdrawn? It stays in the record with your reason.
+          </Label>
+          <Input
+            id={`withdraw-${ev._id}`}
+            value={withdrawReason}
+            onChange={(e) => setWithdrawReason(e.target.value)}
+            placeholder="e.g. Wrong site photographed"
+            maxLength={300}
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              disabled={withdrawBusy || withdrawReason.trim().length < 3}
+              onClick={async () => {
+                setWithdrawBusy(true);
+                try {
+                  await onWithdraw(withdrawReason.trim());
+                  setWithdrawing(false);
+                  setWithdrawReason("");
+                } finally {
+                  setWithdrawBusy(false);
+                }
+              }}
+            >
+              Withdraw
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={withdrawBusy}
+              onClick={() => {
+                setWithdrawing(false);
+                setWithdrawReason("");
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
