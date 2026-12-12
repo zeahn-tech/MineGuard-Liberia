@@ -189,3 +189,61 @@ export function noticeReadRows(
       return { key: n.id, label: title, value: Math.round((read / n.recipientCount) * 100), read, recipients: n.recipientCount };
     });
 }
+
+export interface AlertCountsLite {
+  audience: number; acknowledged_current: number; acknowledged_earlier_revision: number;
+  push_service_accepted: number; push_queued: number; push_failed_or_expired: number;
+  no_push_subscription: number; push_signed_out?: number;
+}
+
+/** Who has responded to the current version. The three parts always add up to the audience. */
+export function alertResponseSlices(c: AlertCountsLite): CountRow[] {
+  const audience = Math.max(0, c.audience);
+  const current = Math.min(Math.max(0, c.acknowledged_current), audience);
+  const earlier = Math.min(Math.max(0, c.acknowledged_earlier_revision), audience - current);
+  return [
+    { key: "current", label: "Acknowledged this version", value: current },
+    { key: "earlier", label: "Acknowledged an earlier version", value: earlier },
+    { key: "none", label: "Not yet acknowledged", value: audience - current - earlier },
+  ];
+}
+
+/** Push delivery states as reported by the push service (accepted is not proof it reached the device). */
+export function alertPushRows(c: AlertCountsLite): CountRow[] {
+  return [
+    { key: "accepted", label: "Accepted by push service", value: c.push_service_accepted },
+    { key: "queued", label: "Waiting to send", value: c.push_queued },
+    { key: "failed", label: "Failed or expired", value: c.push_failed_or_expired },
+    { key: "signedOut", label: "Signed out (generic alert)", value: c.push_signed_out ?? 0 },
+    { key: "none", label: "No push registration", value: c.no_push_subscription },
+  ];
+}
+
+/** Audit entries per day for the last `days` days (oldest first), UTC days. */
+export function auditByDay(entries: { createdAt: number }[], now: number, days = 14) {
+  const start = Math.floor(now / DAY) * DAY - (days - 1) * DAY;
+  const out = Array.from({ length: days }, (_, i) => {
+    const d = new Date(start + i * DAY);
+    return { label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, entries: 0 };
+  });
+  for (const e of entries) {
+    const idx = Math.floor((e.createdAt - start) / DAY);
+    if (idx >= 0 && idx < days && e.createdAt <= now) out[idx].entries++;
+  }
+  return out;
+}
+
+/** The most frequent actions, most frequent first (ties by name). */
+export function auditTopActions(entries: { action: string }[], limit = 6): CountRow[] {
+  const m = new Map<string, number>();
+  for (const e of entries) m.set(e.action, (m.get(e.action) ?? 0) + 1);
+  return [...m.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([k, v]) => ({ key: k, label: k.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase()), value: v }));
+}
+
+export function companyStatusCounts(companies: { status: "pending_review" | "approved" | "suspended" | "deactivated" }[]): CountRow[] {
+  const order: [string, string][] = [["pending_review", "Pending review"], ["approved", "Approved"], ["suspended", "Suspended"], ["deactivated", "Deactivated"]];
+  return order.map(([k, label]) => ({ key: k, label, value: companies.filter((c) => c.status === k).length }));
+}

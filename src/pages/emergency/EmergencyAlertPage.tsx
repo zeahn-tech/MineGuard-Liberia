@@ -18,6 +18,7 @@ import { severityClasses } from "@/components/emergency/severity";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { useMyEmergencyAlerts, useNow } from "@/hooks/use-my-emergency-alerts";
 import { toastError, toastSuccess } from "@/lib/feedback";
+import { AlertDeliveryCharts } from "@/components/WorkflowCharts";
 import {
   ackView,
   activateAlert,
@@ -276,6 +277,8 @@ function ManagerPanel({ id }: { id: string }) {
           <div><Button type="submit" disabled={a.status === "active" && !note.trim()}>Save changes…</Button></div>
         </form>
       )}
+
+      <AlertDeliveryCharts counts={c} />
 
       <div>
         <h3 className="text-sm font-semibold">Delivery and acknowledgment</h3>
