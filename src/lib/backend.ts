@@ -15,7 +15,12 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
-import { parseNavAttention, type NavAttentionCounts } from "@/lib/nav-attention";
+import {
+  parseNavAttention,
+  parseOperatorAttention,
+  type NavAttentionCounts,
+  type OperatorAttentionCounts,
+} from "@/lib/nav-attention";
 import {
   authUserId,
   backendError,
@@ -2708,6 +2713,24 @@ export const api = {
   /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
    *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
   navAttention: {
+    /** Company (operator) menu counts (migration 0093). */
+    operatorCounts: () =>
+      live<OperatorAttentionCounts>(
+        async () => {
+          const user = await requireAuthed(true);
+          if (!user.role) return parseOperatorAttention(null);
+          const { data, error } = await supabase.rpc("mg_operator_nav_attention_counts");
+          if (error) throw backendError(error);
+          return parseOperatorAttention(data);
+        },
+        [
+          "organization_members",
+          "findings",
+          "corrective_actions",
+          "emergency_alerts",
+          "worker_voice_reports",
+        ],
+      ),
     counts: () =>
       live<NavAttentionCounts>(
         async () => {

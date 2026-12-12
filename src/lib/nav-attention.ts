@@ -74,3 +74,44 @@ export function countForRoute(counts: NavAttentionCounts | undefined, to: string
 export function totalForRoutes(counts: NavAttentionCounts | undefined, routes: readonly string[]): number {
   return routes.reduce((sum, to) => sum + countForRoute(counts, to), 0);
 }
+
+// ---------------------------------------------------------------------------
+// COMPANY (operator) PORTAL — migration 0093, mg_operator_nav_attention_counts()
+// ---------------------------------------------------------------------------
+
+export const OPERATOR_ATTENTION_KEYS = ["team", "findings", "corrective_actions", "emergency", "voice_review"] as const;
+
+export type OperatorAttentionKey = (typeof OPERATOR_ATTENTION_KEYS)[number];
+export type OperatorAttentionCounts = Record<OperatorAttentionKey, number>;
+
+/** Company menu row (route) → the count shown on it. */
+export const OPERATOR_ATTENTION_BY_ROUTE: Readonly<Record<string, OperatorAttentionKey>> = {
+  "/operate/team": "team",
+  "/operate/findings": "findings",
+  "/operate/corrective-actions": "corrective_actions",
+  "/operate/emergency": "emergency",
+  "/operate/voice-review": "voice_review",
+};
+
+export const EMPTY_OPERATOR_ATTENTION: OperatorAttentionCounts = Object.freeze(
+  Object.fromEntries(OPERATOR_ATTENTION_KEYS.map((k) => [k, 0])),
+) as OperatorAttentionCounts;
+
+export function parseOperatorAttention(raw: unknown): OperatorAttentionCounts {
+  const src = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = { ...EMPTY_OPERATOR_ATTENTION };
+  for (const k of OPERATOR_ATTENTION_KEYS) {
+    const n = Number(src[k]);
+    out[k] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+  return out;
+}
+
+export function operatorCountForRoute(counts: OperatorAttentionCounts | undefined, to: string): number {
+  const key = OPERATOR_ATTENTION_BY_ROUTE[to];
+  return key && counts ? counts[key] : 0;
+}
+
+export function operatorTotalForRoutes(counts: OperatorAttentionCounts | undefined, routes: readonly string[]): number {
+  return routes.reduce((sum, to) => sum + operatorCountForRoute(counts, to), 0);
+}
