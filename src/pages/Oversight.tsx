@@ -10,6 +10,15 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { Link } from "react-router";
+import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Download } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { csvFile, downloadFile } from "@/lib/export-csv";
+import {
+  DEFAULT_OVERSIGHT_FILTER, OVERSIGHT_EXPORT_COLUMNS, filterOversight, sortOversight,
+  type OversightFilter, type OversightSortKey, type SortDir,
+} from "@/lib/oversight-table";
 import { OversightCharts } from "@/components/OversightCharts";
 import { PageLoading } from "@/components/PageLoading";
 import { EmptyState } from "@/components/EmptyState";
@@ -31,6 +40,28 @@ export default function Oversight() {
   const requests = useQuery(api.siteRequests.list);
   const isAdmin = user?.role === "admin";
   const pending = (requests ?? []).filter((r) => r.status === "pending").length;
+
+  const [filter, setFilter] = useState<OversightFilter>(DEFAULT_OVERSIGHT_FILTER);
+  const [sort, setSort] = useState<{ key: OversightSortKey; dir: SortDir } | null>(null);
+  const shown = useMemo(() => {
+    const kept = filterOversight(rows ?? [], filter);
+    return sort ? sortOversight(kept, sort.key, sort.dir) : kept;
+  }, [rows, filter, sort]);
+  const filtering = filter.query.trim() !== "" || filter.status !== "all" || filter.onlyOverdue;
+  const toggleSort = (key: OversightSortKey) =>
+    setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
+  const exportCsv = () => downloadFile(csvFile(shown, OVERSIGHT_EXPORT_COLUMNS, "company-oversight"));
+  const sortHead = (key: OversightSortKey, label: string) => (
+    <th
+      className="px-3 py-2 font-medium"
+      aria-sort={sort?.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+    >
+      <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 hover:text-foreground">
+        {label}
+        {sort?.key === key && (sort.dir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />)}
+      </button>
+    </th>
+  );
 
   const sum = (k: "sites" | "openActions" | "overdueActions" | "incidents30d") => (rows ?? []).reduce((n, r) => n + r[k], 0);
 
@@ -64,20 +95,58 @@ export default function Oversight() {
           {rows.length === 0 ? (
             <EmptyState title="No companies in your scope" why="Companies appear here once they have sites you are responsible for." />
           ) : (
+            <>
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <Input
+                type="search"
+                value={filter.query}
+                onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+                placeholder="Search companies"
+                aria-label="Search companies"
+                className="w-full sm:w-64"
+              />
+              <select
+                value={filter.status}
+                onChange={(e) => setFilter({ ...filter, status: e.target.value as OversightFilter["status"] })}
+                aria-label="Filter by company status"
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="all">All statuses</option>
+                <option value="approved">Approved</option>
+                <option value="needs_attention">Not approved</option>
+              </select>
+              <label className="inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={filter.onlyOverdue}
+                  onChange={(e) => setFilter({ ...filter, onlyOverdue: e.target.checked })}
+                />
+                Overdue actions only
+              </label>
+              <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={shown.length === 0}>
+                <Download className="size-4" aria-hidden /> Export CSV
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {filtering ? `Showing ${shown.length} of ${rows.length} companies` : `${rows.length} ${rows.length === 1 ? "company" : "companies"}`}
+            </p>
+            {shown.length === 0 ? (
+              <EmptyState title="No companies match" why="Clear the search or filters to see every company in your scope." />
+            ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full min-w-[40rem] text-left text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 font-medium">Company</th>
-                    <th className="px-3 py-2 font-medium">Sites</th>
-                    <th className="px-3 py-2 font-medium">Open actions</th>
-                    <th className="px-3 py-2 font-medium">Overdue</th>
-                    <th className="px-3 py-2 font-medium">Incidents (30 d)</th>
-                    <th className="px-3 py-2 font-medium">Last inspection</th>
+                    {sortHead("name", "Company")}
+                    {sortHead("sites", "Sites")}
+                    {sortHead("openActions", "Open actions")}
+                    {sortHead("overdueActions", "Overdue")}
+                    {sortHead("incidents30d", "Incidents (30 d)")}
+                    {sortHead("lastInspection", "Last inspection")}
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {shown.map((r) => (
                     <tr key={r.organizationId} className="border-t">
                       <td className="px-3 py-2">
                         <Link
@@ -98,6 +167,8 @@ export default function Oversight() {
                 </tbody>
               </table>
             </div>
+            )}
+            </>
           )}
         </>
       )}
