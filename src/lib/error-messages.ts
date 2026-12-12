@@ -111,12 +111,76 @@ function codeToken(e: Extracted): string | undefined {
   return e.code || undefined;
 }
 
+const INSPECTION_RULES: Array<{
+  token: string;
+  cause: ErrorCause;
+  what: string;
+  whose: string;
+  fix: string;
+}> = [
+  {
+    token: "REVIEW_NOTE_REQUIRED",
+    cause: "you",
+    what: "Say what must be corrected before rejecting.",
+    whose: "The inspector is told the reason and gets a revision to complete.",
+    fix: "Write the reason in the note box, then reject again.",
+  },
+  {
+    token: "EVIDENCE_LOCKED",
+    cause: "account",
+    what: "This inspection is locked for new or changed files.",
+    whose: "Once an inspection is submitted for review it is a record; only reviewers can change its files.",
+    fix: "Ask a supervisor or administrator, or start a revision if it was rejected.",
+  },
+  {
+    token: "FINDING_LOCKED",
+    cause: "account",
+    what: "This inspection is approved, so only a supervisor or administrator can record a finding.",
+    whose: "Approved inspections are closed to inspectors.",
+    fix: "Ask a supervisor or administrator to record the finding.",
+  },
+  {
+    token: "REASON_REQUIRED",
+    cause: "you",
+    what: "Say why this file is being withdrawn.",
+    whose: "A withdrawn file stays in the record with its reason.",
+    fix: "Enter a short reason and try again.",
+  },
+  {
+    token: "ALREADY_WITHDRAWN",
+    cause: "you",
+    what: "That file was already withdrawn.",
+    whose: "Someone withdrew it before you.",
+    fix: "Reload the inspection to see the current state.",
+  },
+  {
+    token: "REVISION_MISMATCH",
+    cause: "you",
+    what: "This isn't a revision of that rejected inspection.",
+    whose: "A revision must be for the same site and template, by the same inspector.",
+    fix: "Start the revision from \"Assigned to you\".",
+  },
+];
+
 export function describeError(err: unknown, opts: DescribeOptions = {}): ErrorDescription {
   const e = extract(err);
   const msg = e.message;
   const online =
     opts.online ?? (typeof navigator === "undefined" ? true : navigator.onLine !== false);
   const reference = codeToken(e);
+
+  // 0. Domain rules about inspections: say exactly what to do, not a generic "not allowed".
+  const rule = INSPECTION_RULES.find((r) => msg.includes(r.token));
+  if (rule) {
+    return {
+      cause: rule.cause,
+      what: rule.what,
+      whose: rule.whose,
+      fix: rule.fix,
+      retryable: false,
+      reference: rule.token,
+    };
+  }
 
   // 1. No connection at all — the most common field failure.
   if (!online) {

@@ -97,7 +97,7 @@ describe("in-app notification", () => {
 describe("push (tenth category)", () => {
   test("nothing is queued unless the assignee opted in; opting in queues exactly one message", async () => {
     const tpl = await template();
-    await adminSql(`delete from public.push_preferences where user_id = '${f.county}'`);
+    await adminSql(`delete from public.push_preferences where user_id = '${f.county}' and category = 'inspection_assignment'`);
     const a = await assign(f.national, f.county, tpl);
     const n1 = (await notifFor(a))[0].id as string;
     expect(await outboxFor(n1)).toHaveLength(0); // default OFF

@@ -11,7 +11,9 @@ beforeAll(async () => { f = await getFixture(); });
 // migrations (all idempotent) so these tests always run against the intended definitions and privileges.
 beforeEach(async () => {
   const db = await getDb();
-  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications"]) {
+  // 0082 re-adds a ten-category constraint; clear the eleventh category's rows first (0097 reseeds them below).
+  await db.exec(`delete from public.general_push_outbox where category = 'inspection_decision'; delete from public.push_preferences where category = 'inspection_decision'`);
+  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications", "0097_inspection_decision_notifications"]) {
     await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", `${m}.sql`), "utf8"));
   }
 });
@@ -63,10 +65,10 @@ async function enable(run: Runner, uid: string, prefs: Record<string, boolean> =
 }
 
 describe("categories and preferences", () => {
-  test("exactly the ten approved categories exist; sensitive ones are not categories", async () => {
+  test("exactly the eleven approved categories exist; sensitive ones are not categories", async () => {
     await withRole("postgres", null, async (run) => {
       const c = (await run("select public.mg_push_categories() as c"))[0].c as string[];
-      expect([...c].sort()).toEqual(["ca_deadline", "ca_decision", "company_invitation", "company_join_request", "company_status", "inspection_assignment", "join_decision", "membership_decision", "role_change", "site_status"]);
+      expect([...c].sort()).toEqual(["ca_deadline", "ca_decision", "company_invitation", "company_join_request", "company_status", "inspection_assignment", "inspection_decision", "join_decision", "membership_decision", "role_change", "site_status"]);
       for (const bad of ["employee", "incident", "community", "voice", "report"]) expect(c.some((x) => x.includes(bad))).toBe(false);
     });
   });
@@ -83,7 +85,7 @@ describe("categories and preferences", () => {
   test("default is off for every category; choices are stored per user and validated", async () => {
     await withRole("authenticated", { sub: f.opA, role: "authenticated" }, async (run) => {
       const before = (await run("select public.mg_push_prefs_get() as p"))[0].p as Record<string, boolean>;
-      expect(Object.values(before).length).toBe(10);
+      expect(Object.values(before).length).toBe(11);
       expect(Object.values(before).every((v) => v === false)).toBe(true);
       await run("select public.mg_push_prefs_set('{\"role_change\":true}'::jsonb)");
       const after = (await run("select public.mg_push_prefs_get() as p"))[0].p as Record<string, boolean>;

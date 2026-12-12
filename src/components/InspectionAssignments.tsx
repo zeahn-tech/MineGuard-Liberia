@@ -144,15 +144,32 @@ export function InspectionAssignments({ drafts }: { drafts: LocalDraft[] }) {
       return;
     }
     const clientRef = newClientRef();
+    // A revision of a rejected inspection starts from the earlier answers, on the
+    // template version they were given against. Photos and signatures are not
+    // carried over (the rejected record keeps its own files). Needs a connection;
+    // without one the revision still starts, blank.
+    let seed: Awaited<ReturnType<typeof api.inspections.revisionSeed>> = null;
+    if (a.revisesInspectionId) {
+      try {
+        seed = await api.inspections.revisionSeed({ assignmentId: a._id });
+      } catch {
+        seed = null;
+      }
+      if (!seed)
+        toast.info(
+          "Couldn't load your earlier answers (are you offline?). The revision starts blank.",
+        );
+    }
     try {
       await upsertDraft({
         clientRef,
         siteId: a.siteId,
         siteCode: siteOf(a.siteId)?.code ?? "site",
         templateId: a.templateId,
-        templateVersion: tmpl.version,
+        templateVersion: seed?.templateVersion ?? tmpl.version,
         assignmentId: a._id,
-        answers: {},
+        answers: seed?.answers ?? {},
+        notes: seed?.notes,
         updatedAt: Date.now(),
       });
     } catch (e) {
@@ -196,6 +213,11 @@ export function InspectionAssignments({ drafts }: { drafts: LocalDraft[] }) {
             {" · "}
             {dueLabel(a, now)}
           </p>
+          {a.revisesInspectionId && (
+            <p className="mt-1 text-xs font-medium text-orange-800 dark:text-orange-300">
+              Revision of a rejected inspection
+            </p>
+          )}
           {a.note && <p className="mt-1 text-xs break-words">{a.note}</p>}
         </div>
         <div className="ml-auto flex flex-wrap gap-2">

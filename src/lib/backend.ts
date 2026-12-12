@@ -272,6 +272,7 @@ function mapAssignment(r: AnyRow): InspectionAssignment {
     assignedBy: r.assigned_by,
     dueAt: toMs(r.due_at),
     note: r.note ?? undefined,
+    revisesInspectionId: r.revises_inspection_id ?? undefined,
     status: r.status,
     completedAt: toMsOrNull(r.completed_at) ?? undefined,
     cancelledAt: toMsOrNull(r.cancelled_at) ?? undefined,
@@ -298,6 +299,8 @@ function mapInspection(r: AnyRow): Inspection {
     reviewedAt: toMsOrNull(r.reviewed_at),
     reviewerId: r.reviewer_id ?? undefined,
     reviewNote: r.review_note ?? undefined,
+    revisionOf: r.revision_of ?? undefined,
+    revisionNumber: typeof r.revision_number === "number" ? r.revision_number : undefined,
     createdAt: toMs(r.created_at),
   };
 }
@@ -415,6 +418,9 @@ function mapEvidence(r: AnyRow): Evidence {
     uploadedById: r.uploaded_by_id,
     createdAt: toMs(r.created_at),
     sha256: r.sha256 ?? undefined,
+    withdrawnAt: toMsOrNull(r.withdrawn_at) ?? undefined,
+    withdrawnById: r.withdrawn_by_id ?? undefined,
+    withdrawnReason: r.withdrawn_reason ?? undefined,
   };
 }
 
@@ -816,6 +822,27 @@ export type IncidentPageRow = Incident & {
   county: string;
 };
 
+/** Lineage of a revised inspection (migration 0095). */
+export type RevisionContext = {
+  previous?: {
+    _id: string;
+    status: string;
+    reviewNote?: string;
+    reviewedAt?: number;
+    revisionNumber: number;
+  };
+  next?: { _id: string; status: string; revisionNumber: number };
+};
+
+/** What carries over when an inspection is started to revise a rejected one. */
+export type RevisionSeed = {
+  previousId: string;
+  templateVersion?: number;
+  answers: Record<string, unknown>;
+  notes?: string;
+  reason?: string;
+};
+
 export type InspectionListRow = {
   _id: string;
   siteId: string;
@@ -829,6 +856,8 @@ export type InspectionListRow = {
   /** Started from an assignment? Undefined until the list function reports it
    *  (migration 0089), so an unknown is never shown as "unassigned". */
   assigned?: boolean;
+  /** 1 = first attempt; 2+ = a revision of a rejected inspection (0095). */
+  revisionNumber?: number;
 };
 
 async function fetchInspections(
@@ -863,6 +892,7 @@ async function fetchInspections(
       createdAt: insp.createdAt,
       inspectorId: insp.inspectorId,
       assigned: insp.assignmentId !== undefined,
+      revisionNumber: insp.revisionNumber,
     });
   }
   out.sort((a, b) => b.createdAt - a.createdAt);
@@ -978,6 +1008,8 @@ function mapInspectionPageRow(r: AnyRow): InspectionListRow {
     inspectorId: r.inspectorId as string,
     // Absent key = the database has not been updated yet (0089): unknown.
     assigned: "assignmentId" in r ? r.assignmentId != null : undefined,
+    // Absent key = the database has not been updated yet (0095): unknown.
+    revisionNumber: typeof r.revisionNumber === "number" ? r.revisionNumber : undefined,
   };
 }
 
@@ -2180,7 +2212,8 @@ type DerivedNotification = {
     | "org_site_request"
     | "worker_voice"
     // created by the database when an inspection is assigned (migration 0082)
-    | "inspection_assignment";
+    | "inspection_assignment"
+    | "inspection_decision";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -4795,6 +4828,9 @@ export const api = {
       note?: string;
     }) => {
       const user = await requireReviewerUser();
+      // A rejection must say what to correct: the inspector is told, and a
+      // revision is opened for them (migration 0095 enforces this too).
+      const reviewNote = args.note?.trim() || undefined;
       const { data, error: e1 } = await supabase
         .from("inspections")
         .select("*")
@@ -4803,13 +4839,15 @@ export const api = {
       if (e1) throw backendError(e1);
       if (!data) throw new Error("NOT_FOUND");
       if (data.status !== "under_review") throw new Error("NOT_REVIEWABLE");
+      if (args.decision === "rejected" && !reviewNote)
+        throw new Error("REVIEW_NOTE_REQUIRED");
       const { error } = await supabase
         .from("inspections")
         .update({
           status: args.decision,
           reviewed_at: iso(Date.now()),
           reviewer_id: user.uid,
-          review_note: args.note ?? null,
+          review_note: reviewNote ?? null,
         })
         .eq("id", args.inspectionId);
       if (error) throw backendError(error);
@@ -4822,6 +4860,110 @@ export const api = {
         entityId: args.inspectionId,
         summary: `Inspection at ${site?.code ?? (data as AnyRow).site_id} ${args.decision} by reviewer`,
       });
+    },
+
+    /** The rejected inspection this one revises and the revision that replaced
+     *  it, for the lineage panel (0095). Each side is absent when it does not exist. */
+    getRevisionContext: (args: { inspectionId: string }) =>
+      live<RevisionContext>(async () => {
+        await requireAuthed();
+        const { data: cur, error: e1 } = await supabase
+          .from("inspections")
+          .select("revision_of")
+          .eq("id", args.inspectionId)
+          .maybeSingle();
+        // The app can deploy a few minutes before migration 0095 is approved; until
+        // then the column does not exist and there is simply no lineage to show.
+        if (e1) return {};
+        let previous: RevisionContext["previous"];
+        const prevId = (cur as AnyRow | null)?.revision_of as string | undefined;
+        if (prevId) {
+          const { data: p, error: e2 } = await supabase
+            .from("inspections")
+            .select("id,status,review_note,reviewed_at,revision_number")
+            .eq("id", prevId)
+            .maybeSingle();
+          if (e2) throw backendError(e2);
+          if (p)
+            previous = {
+              _id: p.id as string,
+              status: p.status as string,
+              reviewNote: (p.review_note as string | null) ?? undefined,
+              reviewedAt: toMsOrNull(p.reviewed_at) ?? undefined,
+              revisionNumber: (p.revision_number as number) ?? 1,
+            };
+        }
+        const { data: n, error: e3 } = await supabase
+          .from("inspections")
+          .select("id,status,revision_number")
+          .eq("revision_of", args.inspectionId)
+          .maybeSingle();
+        if (e3) throw backendError(e3);
+        return {
+          previous,
+          next: n
+            ? {
+                _id: n.id as string,
+                status: n.status as string,
+                revisionNumber: (n.revision_number as number) ?? 2,
+              }
+            : undefined,
+        };
+      }, ["inspections"]),
+
+    /** Starting an assignment that revises a rejected inspection: what to carry
+     *  over. The rejected inspection's answers are copied, except photos and
+     *  signatures (those must be captured again — the rejected record keeps its
+     *  own files), and the draft stays on the template VERSION it was started on
+     *  so the answer positions still mean the same thing. Null when the
+     *  assignment is not a revision, or the caller is not its inspector. */
+    revisionSeed: async (args: { assignmentId: string }): Promise<RevisionSeed | null> => {
+      const user = await requireStaffUser();
+      const { data: asg, error: e1 } = await supabase
+        .from("inspection_assignments")
+        .select("revises_inspection_id")
+        .eq("id", args.assignmentId)
+        .maybeSingle();
+      if (e1) throw backendError(e1);
+      const prevId = (asg as AnyRow | null)?.revises_inspection_id as string | undefined;
+      if (!prevId) return null;
+      const { data: row, error: e2 } = await supabase
+        .from("inspections")
+        .select("*")
+        .eq("id", prevId)
+        .maybeSingle();
+      if (e2) throw backendError(e2);
+      if (!row) return null;
+      const prev = mapInspection(row);
+      if (prev.inspectorId !== user.uid || prev.status !== "rejected") return null;
+      let skip = new Set<string>();
+      if (prev.templateVersion != null) {
+        const { data: v, error: e3 } = await supabase
+          .from("inspection_template_versions")
+          .select("sections")
+          .eq("template_id", prev.templateId)
+          .eq("version", prev.templateVersion)
+          .maybeSingle();
+        if (e3) throw backendError(e3);
+        const sections = ((v as AnyRow | null)?.sections ?? []) as InspectionTemplate["sections"];
+        skip = new Set<string>();
+        sections.forEach((sec, si) =>
+          sec.questions.forEach((q, qi) => {
+            if (q.answerType === "photo" || q.answerType === "signature") skip.add(`${si}:${qi}`);
+          }),
+        );
+      }
+      const answers: Record<string, unknown> = {};
+      for (const [k, val] of Object.entries(prev.answers ?? {})) {
+        if (!skip.has(k)) answers[k] = val;
+      }
+      return {
+        previousId: prev._id,
+        templateVersion: prev.templateVersion,
+        answers,
+        notes: prev.notes,
+        reason: prev.reviewNote,
+      };
     },
 
     listFindingsForInspection: (args: { inspectionId: string }) =>
@@ -6344,6 +6486,28 @@ export const api = {
      * (revocation-at-mint; in-flight URLs <=120s are the documented residual).
      * The RPC clamps TTL server-side (30-300s) regardless of what we send.
      */
+    /** Withdraw a wrong file from an inspection: it stays in the record with who,
+     *  when and why, and is hidden by default. Never a delete (migration 0096). */
+    withdraw: async (args: { evidenceId: string; reason: string }) => {
+      const user = await requireAuthed();
+      const reason = args.reason.trim();
+      if (reason.length < 3) throw new Error("REASON_REQUIRED");
+      const { error } = await supabase.rpc("mg_withdraw_evidence", {
+        p_evidence: args.evidenceId,
+        p_reason: reason,
+      });
+      if (error) throw backendError(error);
+      await logAudit({
+        actorId: user.uid,
+        actorLabel: await actorLabel(user),
+        action: "evidence.withdraw",
+        entityType: "evidence",
+        entityId: args.evidenceId,
+        summary: `Withdrew an inspection file — ${reason}`,
+      });
+      notifyLocalWrite("evidence");
+    },
+
     getUrl: async (evidenceId: string): Promise<string | null> => {
       // The server RPC enforces sign-in, role and site scope itself, so the
       // CACHED profile is enough here — the uncached read this used to make

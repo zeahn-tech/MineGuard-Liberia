@@ -706,6 +706,7 @@ const RPC_SPECS: Record<string, RpcSpec> = {
   mg_can_work_corrective_actions: { fn: "mg_can_work_corrective_actions", args: [] },
   // 0079: reviewers pick an assignee from this list.
   mg_assignable_staff: { fn: "mg_assignable_staff", args: ["p_site"] },
+  mg_withdraw_evidence: { fn: "mg_withdraw_evidence", args: ["p_evidence", "p_reason"] },
   // SEC-4 v2 (migration 0014): scale surfaces — SECURITY INVOKER aggregation
   // and keyset pages. Named args only (PostgREST named-notation contract).
   // 0019 (RSK-1/2): both take the optional (version, as_of) config selectors.

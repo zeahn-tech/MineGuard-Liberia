@@ -8,8 +8,8 @@ const ROOT = join(import.meta.dir, "..");
 const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 
 describe("categories", () => {
-  test("the UI lists exactly the ten categories the database accepts, each with a label and help text", () => {
-    const sql = read("supabase/migrations/0082_assignment_notifications.sql");
+  test("the UI lists exactly the eleven categories the database accepts, each with a label and help text", () => {
+    const sql = read("supabase/migrations/0097_inspection_decision_notifications.sql");
     const db = [...sql.slice(sql.indexOf("function public.mg_push_categories"), sql.indexOf("function public.mg_push_category_for")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     expect(PUSH_CATEGORIES.map((c) => c.id).sort()).toEqual(db);
     for (const c of PUSH_CATEGORIES) { expect(c.label.length).toBeGreaterThan(3); expect(c.help.length).toBeGreaterThan(10); }

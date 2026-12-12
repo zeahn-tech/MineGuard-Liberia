@@ -20,6 +20,7 @@ export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
   { id: "ca_deadline", label: "Corrective-action deadlines", help: "A corrective action is due soon or overdue." },
   { id: "ca_decision", label: "Corrective-action decisions", help: "A corrective action was accepted, rejected or closed." },
   { id: "inspection_assignment", label: "New inspection assignments", help: "An administrator or supervisor assigned you an inspection." },
+  { id: "inspection_decision", label: "Inspection approved or rejected", help: "A reviewer approved or rejected an inspection you recorded. On by default; a rejection also opens a revision for you." },
 ];
 
 export type PushPrefs = Record<string, boolean>;

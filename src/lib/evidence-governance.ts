@@ -14,9 +14,10 @@
 //   server and capturedAt when the file was chosen on the device.
 //
 //   A LATER ADDITION is governed by status and role:
-//     draft / rejected : the owning inspector, supervisors, administrators
+//     draft            : the owning inspector, supervisors, administrators
 //     under review     : supervisors, administrators (the reviewers)
-//     approved         : administrators only, recorded as an ADDENDUM
+//     approved/rejected: administrators only, recorded as an ADDENDUM (a rejected
+//                        record is closed; the correction belongs in the revision)
 //   Everyone else (other inspectors, company operators) cannot add to it.
 // ---------------------------------------------------------------------------
 
@@ -52,17 +53,36 @@ export function mayAttachToInspection(
   inspection: GovernedInspection,
   capturedAt?: number | null,
 ): AttachDecision {
-  const approved = inspection.status === "approved";
-  if (actor.role === "admin") return { allowed: true, addendum: approved };
-  if (actor.role === "supervisor") return { allowed: !approved, addendum: false };
+  const closed = inspection.status === "approved" || inspection.status === "rejected";
+  if (actor.role === "admin") return { allowed: true, addendum: closed };
+  if (actor.role === "supervisor") return { allowed: !closed, addendum: false };
   if (actor.role === "inspector" && actor.uid && actor.uid === inspection.inspectorId) {
     // Part of the original submission: always accepted from its inspector.
     if (capturedBeforeSubmission(capturedAt, inspection))
       return { allowed: true, addendum: false };
-    const open = inspection.status === "draft" || inspection.status === "rejected";
-    return { allowed: open, addendum: false };
+    return { allowed: inspection.status === "draft", addendum: false };
   }
   return { allowed: false, addendum: false };
+}
+
+/** Withdrawing a wrong file (never a delete — migration 0096). Administrators any
+ *  time; supervisors until the record is closed; the owning inspector only their
+ *  own file and only while it is a draft. */
+export function mayWithdrawEvidence(
+  actor: GovernanceActor,
+  inspection: GovernedInspection,
+  evidence: { uploadedById?: string | null },
+): boolean {
+  const closed = inspection.status === "approved" || inspection.status === "rejected";
+  if (actor.role === "admin") return true;
+  if (actor.role === "supervisor") return !closed;
+  return (
+    actor.role === "inspector" &&
+    !!actor.uid &&
+    actor.uid === inspection.inspectorId &&
+    actor.uid === evidence.uploadedById &&
+    inspection.status === "draft"
+  );
 }
 
 /** Findings: reviewers any time; an inspector until the inspection is approved. */

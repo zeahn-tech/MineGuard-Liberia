@@ -50,6 +50,7 @@ const KIND_ICON = {
   org_site_request: MapPin,
   // inspection assignments (migration 0082)
   inspection_assignment: ClipboardCheck,
+  inspection_decision: ClipboardCheck,
 } as const;
 
 export interface BellNotification {
