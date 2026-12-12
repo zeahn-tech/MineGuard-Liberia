@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import TrendsPanel from "@/components/TrendsPanel";
 import SiteStatusBoard from "@/components/SiteStatusBoard";
 import CommandCenterCharts from "@/components/CommandCenterCharts";
+import { PushAdoptionChart } from "@/components/WorkflowCharts";
 import { DeferredMount } from "@/components/DeferredMount";
 import { ArrowRight, ShieldAlert, TriangleAlert } from "lucide-react";
 import { PageLoading } from "@/components/PageLoading";
@@ -37,6 +38,7 @@ export default function CommandCenter() {
   const sites = useQuery(api.sites.list);
   const communityReports = useQuery(api.records.listCommunityReports);
   const observations = useQuery(api.records.listObservations);
+  const pushAdoption = useQuery(api.pushAdoption.summary);
   const [queueCount, setQueueCount] = useState(0);
 
   useEffect(() => {
@@ -146,6 +148,7 @@ export default function CommandCenter() {
           observations={observations}
           priority={priority.map((r) => ({ siteId: r.siteId, label: siteById.get(r.siteId)?.name ?? "Site", value: r.score }))}
         />
+        <PushAdoptionChart summary={pushAdoption} />
       </DeferredMount>
 
       <DeferredMount minHeight={420} label="site-status-board">

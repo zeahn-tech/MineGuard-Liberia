@@ -15,6 +15,7 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
+import { parsePushAdoption, type PushAdoptionSummary } from "./workflow-charts";
 import {
   parseNavAttention,
   parseOperatorAttention,
@@ -2794,6 +2795,21 @@ export const api = {
 
   /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
    *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
+  pushAdoption: {
+    /** Aggregate push reachability for administrators (migration 0099); counts only. */
+    summary: () =>
+      live<PushAdoptionSummary | null>(
+        async () => {
+          const user = await requireAuthed(true);
+          if (user.role !== "admin") return null;
+          const { data, error } = await supabase.rpc("mg_push_adoption_summary");
+          // Before migration 0099 is applied (or on any failure) the chart is simply not drawn.
+          if (error) return null;
+          return parsePushAdoption(data);
+        },
+        ["push_subscriptions"],
+      ),
+  },
   navAttention: {
     /** Company (operator) menu counts (migration 0094). */
     operatorCounts: () =>

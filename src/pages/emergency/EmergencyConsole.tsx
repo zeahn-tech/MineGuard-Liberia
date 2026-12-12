@@ -15,6 +15,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmergencyDisclaimer } from "@/components/emergency/EmergencyNotice";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { EmptyState } from "@/components/EmptyState";
+import { EmergencyAlertCharts } from "@/components/WorkflowCharts";
+import { useNow } from "@/hooks/use-now";
 import { PageLoading } from "@/components/PageLoading";
 import {
   createAlert,
@@ -40,6 +42,7 @@ export default function EmergencyConsole() {
   const [showNew, setShowNew] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const now = useNow();
   const keyRef = useRef(newIdempotencyKey()); // same key on a double-click → same alert
   const [f, setF] = useState({
     siteId: "", title: "", severity: "warning" as Severity, targetGroup: "all" as TargetGroup,
@@ -122,6 +125,8 @@ export default function EmergencyConsole() {
           <div><Button type="submit" disabled={!valid || busy}>{busy && <Loader2 className="mr-2 size-4 animate-spin" aria-hidden />}Save as draft</Button></div>
         </form>
       )}
+
+      {alerts && alerts.length > 0 && <EmergencyAlertCharts alerts={alerts} now={now} />}
 
       <section aria-labelledby="al-h">
         <h2 id="al-h" className="text-lg font-semibold">Alerts</h2>

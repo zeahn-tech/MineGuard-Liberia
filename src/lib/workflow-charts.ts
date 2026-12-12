@@ -1,0 +1,191 @@
+// ---------------------------------------------------------------------------
+// WORKFLOW CHART DATA — pure aggregation over rows the pages already load
+// (inspection assignments, inspections, emergency alert list, site requests).
+// Nothing here reads anything new, so scope/RLS is unchanged. Every function
+// is pure and takes `now` so it is testable and never reads the clock itself.
+// ---------------------------------------------------------------------------
+import type { InspectionAssignment, InspectionStatus, SiteRequest } from "./types";
+import { isAssignmentOverdue } from "./types";
+import type { AlertStatus, ListedAlert, Severity as AlertSeverity } from "./emergency";
+
+const DAY = 24 * 60 * 60 * 1000;
+
+export interface CountRow { key: string; label: string; value: number }
+
+/** Assignment state shown to people: an open assignment past its date is "overdue". */
+export function assignmentStateCounts(assignments: Pick<InspectionAssignment, "status" | "dueAt">[], now: number): CountRow[] {
+  let open = 0, overdue = 0, completed = 0, cancelled = 0;
+  for (const a of assignments) {
+    if (a.status === "completed") completed++;
+    else if (a.status === "cancelled") cancelled++;
+    else if (isAssignmentOverdue(a, now)) overdue++;
+    else open++;
+  }
+  return [
+    { key: "open", label: "Open, on time", value: open },
+    { key: "overdue", label: "Overdue", value: overdue },
+    { key: "completed", label: "Completed", value: completed },
+    { key: "cancelled", label: "Cancelled", value: cancelled },
+  ];
+}
+
+/** Inspections by review outcome, in workflow order. Drafts are included so the scale is honest. */
+export function inspectionOutcomeCounts(
+  inspections: { status: InspectionStatus; revisionNumber?: number }[],
+): CountRow[] {
+  const by: Record<InspectionStatus, number> = { draft: 0, submitted: 0, under_review: 0, approved: 0, rejected: 0 };
+  for (const i of inspections) if (i.status in by) by[i.status]++;
+  const revisions = inspections.filter((i) => (i.revisionNumber ?? 1) > 1).length;
+  return [
+    { key: "draft", label: "Draft", value: by.draft },
+    { key: "submitted", label: "Submitted", value: by.submitted },
+    { key: "under_review", label: "Under review", value: by.under_review },
+    { key: "approved", label: "Approved", value: by.approved },
+    { key: "rejected", label: "Rejected", value: by.rejected },
+    { key: "revisions", label: "Revisions (of the above)", value: revisions },
+  ];
+}
+
+export interface TurnaroundSummary { count: number; averageDays: number | null; medianDays: number | null }
+
+/** Days from an assignment being created to it being completed, for completed assignments. */
+export function assignmentTurnaround(assignments: Pick<InspectionAssignment, "status" | "createdAt" | "completedAt">[]): TurnaroundSummary {
+  const days = assignments
+    .filter((a) => a.status === "completed" && typeof a.completedAt === "number" && a.completedAt >= a.createdAt)
+    .map((a) => ((a.completedAt as number) - a.createdAt) / DAY)
+    .sort((x, y) => x - y);
+  if (days.length === 0) return { count: 0, averageDays: null, medianDays: null };
+  const avg = days.reduce((n, d) => n + d, 0) / days.length;
+  const mid = Math.floor(days.length / 2);
+  const med = days.length % 2 ? days[mid] : (days[mid - 1] + days[mid]) / 2;
+  return { count: days.length, averageDays: Math.round(avg * 10) / 10, medianDays: Math.round(med * 10) / 10 };
+}
+
+/** Counts per bucket of days-to-complete: same day, 1–3, 4–7, 8–14, 15+. */
+export function turnaroundBuckets(assignments: Pick<InspectionAssignment, "status" | "createdAt" | "completedAt">[]): CountRow[] {
+  const b = [
+    { key: "d0", label: "Same day", value: 0 },
+    { key: "d1", label: "1–3 days", value: 0 },
+    { key: "d4", label: "4–7 days", value: 0 },
+    { key: "d8", label: "8–14 days", value: 0 },
+    { key: "d15", label: "15+ days", value: 0 },
+  ];
+  for (const a of assignments) {
+    if (a.status !== "completed" || typeof a.completedAt !== "number" || a.completedAt < a.createdAt) continue;
+    const d = (a.completedAt - a.createdAt) / DAY;
+    b[d < 1 ? 0 : d < 4 ? 1 : d < 8 ? 2 : d < 15 ? 3 : 4].value++;
+  }
+  return b;
+}
+
+export const ALERT_SEVERITY_ORDER: AlertSeverity[] = ["advisory", "warning", "critical"];
+export const ALERT_STATUS_ORDER: AlertStatus[] = ["draft", "active", "resolved", "cancelled"];
+const prettify = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+export function alertSeverityCounts(alerts: Pick<ListedAlert, "severity">[]): CountRow[] {
+  return ALERT_SEVERITY_ORDER.map((s) => ({ key: s, label: prettify(s), value: alerts.filter((a) => a.severity === s).length }));
+}
+export function alertStatusCounts(alerts: Pick<ListedAlert, "status">[]): CountRow[] {
+  return ALERT_STATUS_ORDER.map((s) => ({ key: s, label: prettify(s), value: alerts.filter((a) => a.status === s).length }));
+}
+
+/** Alerts created per week for the last `weeks` weeks (oldest first), split by severity. */
+export function alertsByWeek(alerts: Pick<ListedAlert, "created_at" | "severity">[], now: number, weeks = 8) {
+  const WEEK = 7 * DAY;
+  const out = Array.from({ length: weeks }, (_, i) => {
+    const start = now - (weeks - i) * WEEK;
+    const d = new Date(start);
+    return { label: `${d.getUTCDate()}/${d.getUTCMonth() + 1}`, start, advisory: 0, warning: 0, critical: 0 };
+  });
+  for (const a of alerts) {
+    const t = Date.parse(a.created_at);
+    if (!Number.isFinite(t) || t > now) continue;
+    const idx = Math.floor((t - (now - weeks * WEEK)) / WEEK);
+    if (idx < 0 || idx >= weeks) continue;
+    out[idx][a.severity as AlertSeverity]++;
+  }
+  return out.map(({ start: _s, ...rest }) => rest);
+}
+
+export function siteRequestStatusCounts(requests: Pick<SiteRequest, "status">[]): CountRow[] {
+  const order: SiteRequest["status"][] = ["pending", "approved", "rejected", "cancelled"];
+  return order.map((s) => ({ key: s, label: prettify(s), value: requests.filter((r) => r.status === s).length }));
+}
+
+/** County/position agreement of requested positions (migration 0070). Requests without a check count as unknown. */
+export function sitePositionCheckCounts(requests: Pick<SiteRequest, "positionCheck">[]): CountRow[] {
+  const labels: Record<string, string> = {
+    match: "Position matches county", near: "Near the county border", mismatch: "Outside the chosen county", unknown: "Not checked",
+  };
+  return (["match", "near", "mismatch", "unknown"] as const).map((k) => ({
+    key: k, label: labels[k], value: requests.filter((r) => (r.positionCheck ?? "unknown") === k).length,
+  }));
+}
+
+export interface JsaLite { status: "draft" | "submitted" | "approved" | "rejected"; auto_approved?: boolean }
+
+/** JSAs by review state, in workflow order. */
+export function jsaStatusCounts(jsas: Pick<JsaLite, "status">[]): CountRow[] {
+  const order: [JsaLite["status"], string][] = [["draft", "Draft"], ["submitted", "Awaiting review"], ["approved", "Approved"], ["rejected", "Rejected"]];
+  return order.map(([k, label]) => ({ key: k, label, value: jsas.filter((j) => j.status === k).length }));
+}
+
+/** How approved JSAs were approved: reviewed by a different person, or automatically (site manager / safety officer, 0076). */
+export function jsaApprovalRoute(jsas: JsaLite[]): CountRow[] {
+  const approved = jsas.filter((j) => j.status === "approved");
+  const auto = approved.filter((j) => j.auto_approved).length;
+  return [
+    { key: "reviewed", label: "Reviewed by another person", value: approved.length - auto },
+    { key: "auto", label: "Approved automatically", value: auto },
+  ];
+}
+
+export interface PushAdoptionSummary {
+  users: number;
+  reachableUsers: number;
+  signedInUsers: number;
+  signedOutOnlyUsers: number;
+  personalDevices: number;
+  sharedDevices: number;
+}
+const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+/** Parses the migration-0099 response; anything unexpected becomes null so no chart is drawn from guesswork. */
+export function parsePushAdoption(raw: unknown): PushAdoptionSummary | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.users !== "number") return null;
+  return {
+    users: n(r.users), reachableUsers: n(r.reachable_users), signedInUsers: n(r.signed_in_users),
+    signedOutOnlyUsers: n(r.signed_out_only_users), personalDevices: n(r.personal_devices), sharedDevices: n(r.shared_devices),
+  };
+}
+
+/** Everyone with an account, split by whether a notification can reach them. Parts add up to `users`. */
+export function pushReachSlices(s: PushAdoptionSummary): CountRow[] {
+  const signedIn = Math.min(s.signedInUsers, s.users);
+  const signedOut = Math.min(s.signedOutOnlyUsers, Math.max(0, s.users - signedIn));
+  return [
+    { key: "signedIn", label: "Reachable, signed in", value: signedIn },
+    { key: "signedOut", label: "Reachable, signed out only", value: signedOut },
+    { key: "none", label: "Not reachable", value: Math.max(0, s.users - signedIn - signedOut) },
+  ];
+}
+
+export interface NoticeReadRow { key: string; label: string; value: number; read: number; recipients: number }
+
+/** Read rate (percent of recipients) for the most recent notices, newest first. Counts only; nobody is named. */
+export function noticeReadRows(
+  notices: { id: string; title: string; recipientCount: number; readCount: number; sentAt: number }[],
+  limit = 8,
+): NoticeReadRow[] {
+  return [...notices]
+    .filter((n) => n.recipientCount > 0)
+    .sort((a, b) => b.sentAt - a.sentAt)
+    .slice(0, limit)
+    .map((n) => {
+      const read = Math.max(0, Math.min(n.readCount, n.recipientCount));
+      const title = n.title.length > 28 ? `${n.title.slice(0, 27)}…` : n.title;
+      return { key: n.id, label: title, value: Math.round((read / n.recipientCount) * 100), read, recipients: n.recipientCount };
+    });
+}
