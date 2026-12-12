@@ -1,6 +1,6 @@
 // Company (operator) menu badges: pure rules, the SQL contract (migration 0094) and the wiring.
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   EMPTY_OPERATOR_ATTENTION,
@@ -91,8 +91,7 @@ describe("migration 0094 contract", () => {
     expect(sql).toContain("revoke all on function public.mg_operator_open_ministry_requests() from public, anon");
   });
   test("the migration number is not shared with another migration", () => {
-    const { readdirSync } = require("node:fs");
-    const nums = (readdirSync(join(root, "supabase/migrations")) as string[]).map((f) => f.slice(0, 4));
+    const nums = readdirSync(join(root, "supabase/migrations")).map((f) => f.slice(0, 4));
     expect(nums.filter((n) => n === "0094").length).toBe(1);
   });
   test("has a rollback", () => {
