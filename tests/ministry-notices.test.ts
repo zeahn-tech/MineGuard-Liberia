@@ -15,12 +15,22 @@ import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabas
 import { adminExec, adminSql, createEdgeClient, edgeIdentity, EDGE_IDS as f, getEdgeDb } from "./helpers/backend-edge";
 
 let swapped = false;
+let orgA = "";
+let orgB = "";
+let original: { user_id: string; org_role: string }[] = [];
+let originalStatus: { id: string; status: string }[] = [];
 beforeAll(async () => {
   await getEdgeDb();
   if (!swapped) {
     __testSetSupabaseClient(createEdgeClient());
     swapped = true;
   }
+  // Other test files share this database, so nothing below may assume it holds only these two companies: the fixture
+  // companies are addressed by id, and every expected audience is computed independently (audienceOracle).
+  original = await adminSql(`select user_id, org_role from public.organization_members where user_id in ('${f.opA}', '${f.opB}')`) as typeof original;
+  orgA = (await adminSql(`select organization_id from public.organization_members where user_id = '${f.opA}'`))[0].organization_id as string;
+  orgB = (await adminSql(`select organization_id from public.organization_members where user_id = '${f.opB}'`))[0].organization_id as string;
+  originalStatus = await adminSql(`select id, status from public.organizations where id in ('${orgA}', '${orgB}')`) as typeof originalStatus;
   // the fixture's company users are safety officers; make them the administrators of their companies
   await adminSql(`update public.organization_members set org_role = 'company_admin' where user_id in ('${f.opA}', '${f.opB}')`);
 });
@@ -30,8 +40,8 @@ afterAll(async () => {
   await adminSql(`delete from public.general_push_outbox where category = 'ministry_notice'`);
   await adminSql(`delete from public.push_preferences where category = 'ministry_notice'`);
   await adminSql(`delete from public.notifications where kind = 'ministry_notice'`);
-  await adminSql(`update public.organization_members set org_role = 'safety_officer' where user_id in ('${f.opA}', '${f.opB}')`);
-  await adminSql(`update public.organizations set status = 'approved'`);
+  for (const o of original) await adminSql(`update public.organization_members set org_role = '${o.org_role}', status = 'active' where user_id = '${o.user_id}'`);
+  for (const o of originalStatus) await adminSql(`update public.organizations set status = '${o.status}' where id = '${o.id}'`);
   await adminSql(`update public.profiles set restricted_at = null, deleted_at = null where id in ('${f.opA}', '${f.opB}')`);
 });
 
@@ -40,6 +50,27 @@ function as(uid: string | null) {
   edgeIdentity.set(uid);
 }
 const rid = () => crypto.randomUUID();
+/** Who SHOULD receive a notice, worked out independently of the function under test. */
+async function audienceOracle(counties: string[] | null = null) {
+  const list = counties ? counties.map((c) => `'${c.replace(/'/g, "''")}'`).join(", ") : "";
+  const r = (await adminSql(
+    `select count(distinct m.organization_id)::int as companies, count(*)::int as recipients
+       from public.organization_members m
+       join public.organizations o on o.id = m.organization_id and o.status = 'approved'
+       join public.profiles p on p.id = m.user_id and p.deleted_at is null and p.restricted_at is null
+      where m.org_role = 'company_admin' and m.status = 'active'
+        ${counties ? `and exists (select 1 from public.sites s where s.organization_id = m.organization_id and s.county in (${list}))` : ""}`,
+  ))[0];
+  return { companies: r.companies as number, recipients: r.recipients as number };
+}
+/** A county in which no approved company has an administrator with a site. */
+async function emptyCounty() {
+  for (const row of await adminSql(`select county from public.county_codes order by county`)) {
+    const c = row.county as string;
+    if ((await audienceOracle([c])).recipients === 0) return c;
+  }
+  throw new Error("every county has a recipient in this database");
+}
 /** Move every sent notice out of the one-hour window so a test starts with a full allowance. The immutability trigger is
  *  bypassed only for this test-only date shift (replica mode skips ordinary triggers); content is never touched. */
 async function freshAllowance() {
@@ -104,16 +135,21 @@ describe("who may send", () => {
 describe("sending to every company administrator", () => {
   test("preview counts the audience before anything is sent", async () => {
     as(f.admin);
-    expect(await api.notices.preview()).toEqual({ companies: 2, recipients: 2 });
-    expect(await api.notices.preview(["Bomi"])).toEqual({ companies: 1, recipients: 1 });
-    expect(await api.notices.preview(["Lofa"])).toEqual({ companies: 0, recipients: 0 });
+    const all = await audienceOracle();
+    expect(all.recipients).toBeGreaterThanOrEqual(2); // at least the two fixture administrators
+    expect(await api.notices.preview()).toEqual(all);
+    expect(await api.notices.preview(["Bomi"])).toEqual(await audienceOracle(["Bomi"]));
+    const none = await emptyCounty();
+    expect(await api.notices.preview([none])).toEqual({ companies: 0, recipients: 0 });
     expect(await adminSql(`select count(*)::int as n from public.ministry_notices`)).toEqual([{ n: 0 }]);
   });
 
   test("every company administrator gets their own copy; nobody else gets anything", async () => {
     as(f.admin);
+    const expected = await audienceOracle();
     const r = await send({ severity: "warning", title: "Licence renewals", body: "Renewals close on 31 January." });
-    expect(r).toMatchObject({ companies: 2, recipients: 2, duplicate: false });
+    expect(r).toMatchObject({ ...expected, duplicate: false });
+    expect((await adminSql(`select count(*)::int as n from public.notifications where source_key = 'mnotice:${r.id}'`))[0].n).toBe(expected.recipients);
 
     for (const uid of [f.opA, f.opB]) {
       const rows = await inboxOf(uid, r.id);
@@ -130,7 +166,7 @@ describe("sending to every company administrator", () => {
     for (const uid of [f.admin, f.national, f.county, f.guest]) expect(await inboxOf(uid, r.id)).toHaveLength(0);
 
     const rec = (await adminSql(`select * from public.ministry_notices where id = '${r.id}'`))[0];
-    expect(rec).toMatchObject({ sent_by: f.admin, company_count: 2, recipient_count: 2, severity: "warning", audience_counties: null });
+    expect(rec).toMatchObject({ sent_by: f.admin, company_count: expected.companies, recipient_count: expected.recipients, severity: "warning", audience_counties: null });
   });
 
   test("each administrator sees the notice in their own inbox and in the bell, and only their own", async () => {
@@ -151,9 +187,10 @@ describe("sending to every company administrator", () => {
   test("a retry with the same request id delivers nothing twice", async () => {
     as(f.admin);
     const requestId = rid();
+    const expected = await audienceOracle();
     const a = await send({ requestId, title: "Once only", body: "This must be delivered exactly once." });
     const b = await send({ requestId, title: "Once only", body: "This must be delivered exactly once." });
-    expect(b).toMatchObject({ id: a.id, duplicate: true, companies: 2, recipients: 2 });
+    expect(b).toMatchObject({ id: a.id, duplicate: true, ...expected });
     expect(await inboxOf(f.opA, a.id)).toHaveLength(1);
     expect(await adminSql(`select count(*)::int as n from public.ministry_notices where request_id = '${requestId}'`)).toEqual([{ n: 1 }]);
   });
@@ -167,7 +204,7 @@ describe("sending to every company administrator", () => {
 
     as(f.admin);
     const h = (await first(api.notices.history()))!.find((n) => n.id === r.id)!;
-    expect(h).toMatchObject({ companyCount: 2, recipientCount: 2, readCount: 1, severity: "info", sentByName: "Alice Admin" });
+    expect(h).toMatchObject({ ...(await audienceOracle().then((o) => ({ companyCount: o.companies, recipientCount: o.recipients }))), readCount: 1, severity: "info", sentByName: "Alice Admin" });
     expect(Object.keys(h)).not.toContain("readBy");
   });
 
@@ -185,20 +222,24 @@ describe("sending to every company administrator", () => {
 describe("the audience is exactly right", () => {
   test("county targeting reaches only companies with a site in those counties", async () => {
     as(f.admin);
+    const expectedBomi = await audienceOracle(["Bomi"]);
     const bomi = await send({ counties: ["Bomi"], title: "Bomi only", body: "For companies working in Bomi county." });
-    expect(bomi).toMatchObject({ companies: 1, recipients: 1 });
+    expect(bomi).toMatchObject(expectedBomi);
     expect(await inboxOf(f.opA, bomi.id)).toHaveLength(1);
     expect(await inboxOf(f.opB, bomi.id)).toHaveLength(0);
 
+    const expectedBoth = await audienceOracle(["Bomi", "Grand Cape Mount"]);
     const both = await send({ counties: ["Grand Cape Mount", "Bomi", "Bomi"], title: "Two counties", body: "For companies in these two counties." });
-    expect(both).toMatchObject({ companies: 2, recipients: 2 });
+    expect(both).toMatchObject(expectedBoth);
+    expect(await inboxOf(f.opA, both.id)).toHaveLength(1);
+    expect(await inboxOf(f.opB, both.id)).toHaveLength(1);
     expect((await adminSql(`select audience_counties from public.ministry_notices where id = '${both.id}'`))[0].audience_counties).toEqual(["Bomi", "Grand Cape Mount"]);
   });
 
   test("a county nobody works in sends nothing and records nothing", async () => {
     as(f.admin);
     const before = await adminSql(`select count(*)::int as n from public.ministry_notices`);
-    await expect(send({ counties: ["Lofa"] })).rejects.toThrow(/NO_RECIPIENTS/);
+    await expect(send({ counties: [await emptyCounty()] })).rejects.toThrow(/NO_RECIPIENTS/);
     expect(await adminSql(`select count(*)::int as n from public.ministry_notices`)).toEqual(before);
   });
 
@@ -210,28 +251,33 @@ describe("the audience is exactly right", () => {
 
   test("suspended companies, restricted accounts and ended memberships receive nothing", async () => {
     as(f.admin);
+    const base = await api.notices.preview();
+    expect(base).toEqual(await audienceOracle());
+    // OreCo's only administrator is opB: each change below removes exactly that one company and that one person
+    const minusOne = { companies: base.companies - 1, recipients: base.recipients - 1 };
     try {
-      await adminSql(`update public.organizations set status = 'suspended' where name = 'OreCo Liberia'`);
-      expect(await api.notices.preview()).toEqual({ companies: 1, recipients: 1 });
+      await adminSql(`update public.organizations set status = 'suspended' where id = '${orgB}'`);
+      expect(await api.notices.preview()).toEqual(minusOne);
+      await adminSql(`update public.organizations set status = 'approved' where id = '${orgB}'`);
+      expect(await api.notices.preview()).toEqual(base);
 
-      await adminSql(`update public.organizations set status = 'approved' where name = 'OreCo Liberia'`);
       await adminSql(`update public.profiles set restricted_at = now() where id = '${f.opB}'`);
-      expect(await api.notices.preview()).toEqual({ companies: 1, recipients: 1 });
+      expect(await api.notices.preview()).toEqual(minusOne);
       await adminSql(`update public.profiles set restricted_at = null where id = '${f.opB}'`);
 
       await adminSql(`update public.organization_members set status = 'revoked' where user_id = '${f.opB}'`);
-      expect(await api.notices.preview()).toEqual({ companies: 1, recipients: 1 });
+      expect(await api.notices.preview()).toEqual(minusOne);
       await adminSql(`update public.organization_members set status = 'active' where user_id = '${f.opB}'`);
 
       // a company staff member who is not an administrator is never a recipient
       await adminSql(`update public.organization_members set org_role = 'site_manager' where user_id = '${f.opB}'`);
-      expect(await api.notices.preview()).toEqual({ companies: 1, recipients: 1 });
+      expect(await api.notices.preview()).toEqual(minusOne);
     } finally {
-      await adminSql(`update public.organizations set status = 'approved'`);
+      await adminSql(`update public.organizations set status = '${originalStatus.find((o) => o.id === orgB)!.status}' where id = '${orgB}'`);
       await adminSql(`update public.profiles set restricted_at = null where id = '${f.opB}'`);
       await adminSql(`update public.organization_members set status = 'active', org_role = 'company_admin' where user_id = '${f.opB}'`);
     }
-    expect(await api.notices.preview()).toEqual({ companies: 2, recipients: 2 });
+    expect(await api.notices.preview()).toEqual(base);
   });
 });
 
@@ -310,9 +356,9 @@ describe("push (eleventh category)", () => {
     expect(await ok()).toBe(false);
     await adminSql(`update public.organization_members set org_role = 'company_admin' where user_id = '${f.opA}'`);
     expect(await ok()).toBe(true);
-    await adminSql(`update public.organizations set status = 'suspended' where name = 'AgriLib Mining'`);
+    await adminSql(`update public.organizations set status = 'suspended' where id = '${orgA}'`);
     expect(await ok()).toBe(false);
-    await adminSql(`update public.organizations set status = 'approved' where name = 'AgriLib Mining'`);
+    await adminSql(`update public.organizations set status = '${originalStatus.find((o) => o.id === orgA)!.status}' where id = '${orgA}'`);
     // somebody else's notification is never the recipient's
     expect(await adminSql(`select public.mg_push_audience_ok('${f.opB}', '${n}') as ok`).then((x) => x[0].ok)).toBe(false);
   });
