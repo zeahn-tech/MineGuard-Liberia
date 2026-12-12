@@ -1,6 +1,6 @@
 # General push notifications — implementation record
 
-Branch `feature/general-push-notifications`. Scope: nine approved *general* categories. Emergency alerts (`emergency-dispatch`, doc 21)
+Branch `feature/general-push-notifications`. Scope: nine approved *general* categories (a tenth, `inspection_assignment`, was added by 0082 and an eleventh, `ministry_notice`, by 0095 — see doc 30). Emergency alerts (`emergency-dispatch`, doc 21)
 and Worker / Ministry Voice (`worker-voice-push`, docs 22 / 23) are **separate, unchanged pipelines**.
 
 ## 0. Status vocabulary (read this first)

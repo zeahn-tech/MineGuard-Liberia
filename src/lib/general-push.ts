@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // General push notification settings (client side). The server owns the rules (migrations 0063/0064/0072); this file only
-// lists the ten approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
+// lists the eleven approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
 // server refusals into messages a person can act on. Browser permission is NEVER requested here: that only happens
 // from an explicit button press (enablePush in ./emergency.ts, which shares the device's one subscription).
 // ---------------------------------------------------------------------------
@@ -20,6 +20,7 @@ export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
   { id: "ca_deadline", label: "Corrective-action deadlines", help: "A corrective action is due soon or overdue." },
   { id: "ca_decision", label: "Corrective-action decisions", help: "A corrective action was accepted, rejected or closed." },
   { id: "inspection_assignment", label: "New inspection assignments", help: "An administrator or supervisor assigned you an inspection." },
+  { id: "ministry_notice", label: "Ministry notices", help: "The Ministry sent a notice to company administrators." },
 ];
 
 export type PushPrefs = Record<string, boolean>;

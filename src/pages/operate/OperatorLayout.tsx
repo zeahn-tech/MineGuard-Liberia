@@ -61,6 +61,7 @@ import { useLatest } from "@/lib/use-latest";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import {
   BarChart3,
+  BellRing,
   Building2,
   ClipboardList,
   CloudOff,
@@ -106,6 +107,7 @@ const OPERATOR_NAV = [
   { to: "/operate/voice", label: "Worker Voice", icon: Megaphone },
   { to: "/operate/voice-review", label: "Voice review", icon: Inbox, voiceReviewOnly: true },
   { to: "/operate/ministry-requests", label: "Ministry requests", icon: Landmark, voiceReviewOnly: true },
+  { to: "/operate/notices", label: "Ministry notices", icon: BellRing, adminOnly: true },
   { to: "/operate/team", label: "Manage Team", icon: Users, adminOnly: true },
   { to: "/operate/site-requests", label: "Site requests", icon: MapPinPlus, adminOnly: true },
   { to: "/operate/analytics", label: "Safety analytics", icon: BarChart3 },

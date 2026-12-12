@@ -2180,7 +2180,9 @@ type DerivedNotification = {
     | "org_site_request"
     | "worker_voice"
     // created by the database when an inspection is assigned (migration 0082)
-    | "inspection_assignment";
+    | "inspection_assignment"
+    // a Ministry notice to company administrators (migration 0095)
+    | "ministry_notice";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -2254,7 +2256,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => String(r.kind ?? "").startsWith("org_") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice") && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,
@@ -2550,6 +2552,52 @@ async function legacyCompanyList(): Promise<Company[]> {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+
+// ---------------------------------------------------------------------------
+// MINISTRY NOTICES (migration 0095) — one notice to every company administrator.
+// The database enforces who may send (permission notices.broadcast), who receives (active
+// administrators of approved companies, optionally only companies with a site in chosen counties),
+// all-or-nothing delivery, retry safety and the hourly limit. This layer only calls it.
+// ---------------------------------------------------------------------------
+export type NoticeSeverity = "info" | "warning" | "urgent";
+
+export interface NoticeAudiencePreview {
+  companies: number;
+  recipients: number;
+}
+
+export interface NoticeSendResult extends NoticeAudiencePreview {
+  id: string;
+  /** true when this request id had already been sent and nothing new was delivered */
+  duplicate: boolean;
+}
+
+export interface SentNotice {
+  id: string;
+  title: string;
+  body: string;
+  severity: NoticeSeverity;
+  /** undefined = every county */
+  counties?: string[];
+  companyCount: number;
+  recipientCount: number;
+  readCount: number;
+  sentAt: number;
+  sentByName: string;
+}
+
+export interface ReceivedNotice {
+  notificationId: string;
+  noticeId: string;
+  title: string;
+  body: string;
+  severity: NoticeSeverity;
+  receivedAt: number;
+  read: boolean;
+}
+
+const asCounties = (v: string[] | undefined): string[] | null => (v && v.length > 0 ? v : null);
 
 export const api = {
   // ----------------------------------------------------------------- users
@@ -2904,6 +2952,94 @@ export const api = {
         },
         ["public_content"],
         { authBound: false },
+      ),
+  },
+
+  /** Ministry notices (migration 0095). Sending and history are Ministry-only (permission
+   *  notices.broadcast, checked by the database on every call); reading a notice is the
+   *  recipient's own inbox row. */
+  notices: {
+    /** How many companies / administrators a notice to these counties would reach. */
+    preview: async (counties?: string[]): Promise<NoticeAudiencePreview> => {
+      await requireAuthed();
+      const { data, error } = await supabase.rpc("mg_notice_preview", { p_counties: asCounties(counties) });
+      if (error) throw backendError(error);
+      const r = (data ?? {}) as AnyRow;
+      return { companies: Number(r.companies ?? 0), recipients: Number(r.recipients ?? 0) };
+    },
+
+    /** Send a notice. `requestId` must be created once per notice (not per click): sending the same
+     *  id again returns the first result and delivers nothing twice. */
+    send: async (args: {
+      requestId: string;
+      title: string;
+      body: string;
+      severity: NoticeSeverity;
+      counties?: string[];
+    }): Promise<NoticeSendResult> => {
+      await requireAuthed();
+      const { data, error } = await supabase.rpc("mg_notice_send", {
+        p_request_id: args.requestId,
+        p_title: args.title,
+        p_body: args.body,
+        p_severity: args.severity,
+        p_counties: asCounties(args.counties),
+      });
+      if (error) throw backendError(error);
+      const r = (data ?? {}) as AnyRow;
+      notifyLocalWrite("notifications");
+      return {
+        id: String(r.id),
+        companies: Number(r.companies ?? 0),
+        recipients: Number(r.recipients ?? 0),
+        duplicate: r.duplicate === true,
+      };
+    },
+
+    /** The Ministry's sent notices, newest first, with delivery and read COUNTS (never who read it). */
+    history: () =>
+      live<SentNotice[]>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_notice_history", { p_limit: 100 });
+          if (error) throw backendError(error);
+          return ((data ?? []) as AnyRow[]).map((r) => ({
+            id: String(r.id),
+            title: String(r.title),
+            body: String(r.body),
+            severity: r.severity as NoticeSeverity,
+            counties: (r.audience_counties as string[] | null) ?? undefined,
+            companyCount: Number(r.company_count),
+            recipientCount: Number(r.recipient_count),
+            readCount: Number(r.read_count),
+            sentAt: toMs(r.sent_at),
+            sentByName: String(r.sent_by_name ?? "Ministry"),
+          }));
+        },
+        ["notifications"],
+      ),
+
+    /** The notices the signed-in company administrator received (their own inbox rows, newest first;
+     *  dismissing one from the bell does not remove it from here). */
+    received: () =>
+      live<ReceivedNotice[]>(
+        async () => {
+          await requireAuthed(true);
+          const rows = await allRows<AnyRow>("notifications");
+          return rows
+            .filter((r) => r.kind === "ministry_notice")
+            .map((r) => ({
+              notificationId: r.id as string,
+              noticeId: String(r.source_key).replace(/^mnotice:/, ""),
+              title: String(r.title),
+              body: String(r.body ?? ""),
+              severity: r.severity as NoticeSeverity,
+              receivedAt: toMs(r.event_at),
+              read: Boolean(r.read_at),
+            }))
+            .sort((a, b) => b.receivedAt - a.receivedAt);
+        },
+        ["notifications"],
       ),
   },
 

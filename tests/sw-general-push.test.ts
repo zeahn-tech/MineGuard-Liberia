@@ -43,13 +43,13 @@ function load() {
   return { shown, opened, navigated, click, push, setWindows: (w: any[]) => { windows = w; } };
 }
 
-const CATS = ["company_invitation", "company_join_request", "join_decision", "membership_decision", "role_change", "company_status", "site_status", "ca_deadline", "ca_decision", "inspection_assignment"];
+const CATS = ["company_invitation", "company_join_request", "join_decision", "membership_decision", "role_change", "company_status", "site_status", "ca_deadline", "ca_decision", "inspection_assignment", "ministry_notice"];
 
 describe("general push", () => {
   test("every approved category shows fixed wording, a fixed route, and nothing from the payload", async () => {
     const w = load();
     for (const c of CATS) await w.push({ v: 1, t: "gn", c, title: "SECRET COMPANY", body: "John Doe", url: "https://evil.example/x", name: "X" });
-    expect(w.shown.length).toBe(10);
+    expect(w.shown.length).toBe(11);
     const tags = new Set<string>();
     for (const s of w.shown) {
       expect(s.title).toBe("MineGuard");
@@ -58,7 +58,7 @@ describe("general push", () => {
       expect(s.opts.data).toEqual({ url: "./#/portal" });
       tags.add(s.opts.tag);
     }
-    expect(tags.size).toBe(10);
+    expect(tags.size).toBe(11);
     expect(new Set(w.shown.map((x) => x.opts.body)).size).toBe(1); // the lock screen never reveals the kind of event
   });
   test("an unknown category, a wrong version or a malformed payload is shown only with the generic wording", async () => {

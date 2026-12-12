@@ -691,7 +691,7 @@ class WireQuery {
 // RPC — named-notation calls through the real definer machinery
 // ---------------------------------------------------------------------------
 
-type RpcSpec = { fn: string; args: string[]; textArgs?: string[] };
+type RpcSpec = { fn: string; args: string[]; textArgs?: string[]; textArrayArgs?: string[] };
 
 const RPC_SPECS: Record<string, RpcSpec> = {
   submit_community_report: { fn: "submit_community_report", args: ["p_tracking_code", "p_category", "p_description", "p_county", "p_district", "p_community", "p_latitude", "p_longitude", "p_contact_phone"] },
@@ -719,6 +719,12 @@ const RPC_SPECS: Record<string, RpcSpec> = {
   mg_trend_series: { fn: "mg_trend_series", args: ["p_metric", "p_bucket", "p_from", "p_to"] },
   mg_trend_geo: { fn: "mg_trend_geo", args: ["p_metric", "p_from", "p_to"] },
   mg_summary_report: { fn: "mg_summary_report", args: ["p_from", "p_to"] },
+  // 0095: Ministry notices (county lists are text[], not jsonb).
+  mg_notice_preview: { fn: "mg_notice_preview", args: ["p_counties"], textArrayArgs: ["p_counties"] },
+  mg_notice_send: { fn: "mg_notice_send", args: ["p_request_id", "p_title", "p_body", "p_severity", "p_counties"], textArrayArgs: ["p_counties"] },
+  mg_notice_history: { fn: "mg_notice_history", args: ["p_limit"] },
+  // 0063/0095: general push preferences.
+  mg_push_prefs_set: { fn: "mg_push_prefs_set", args: ["p_prefs"] },
 };
 
 async function execRpc(
@@ -730,7 +736,13 @@ async function execRpc(
   for (const k of Object.keys(payload)) {
     if (!spec.args.includes(k)) throw new Error(`BRIDGE_UNSUPPORTED_RPC_ARG:${fnName}.${k}`);
   }
-  const parts = Object.keys(payload).map((k) => `${k} => ${lit(payload[k])}`);
+  const parts = Object.keys(payload).map((k) => {
+    const v = payload[k];
+    if (spec.textArrayArgs?.includes(k) && Array.isArray(v)) {
+      return `${k} => ARRAY[${v.map((x) => lit(String(x))).join(", ")}]::text[]`;
+    }
+    return `${k} => ${lit(v)}`;
+  });
   try {
     // PostgREST returns setof functions as an ARRAY of rows and scalar
     // returns as a single value. In a bare target list Postgres expands a
