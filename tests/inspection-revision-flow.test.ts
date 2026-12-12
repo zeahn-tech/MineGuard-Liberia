@@ -64,6 +64,16 @@ async function submitted(tpl: string, answers: Record<string, unknown> = { "0:0"
   return { id, assignmentId };
 }
 
+/** Other suites share this database and may have removed the inspector's
+ *  preference rows; a test that depends on the push setting states it. */
+async function setDecisionPush(enabled: boolean) {
+  await adminSql(
+    `insert into public.push_preferences (user_id, category, enabled)
+     values ('${f.county}', 'inspection_decision', ${enabled})
+     on conflict (user_id, category) do update set enabled = excluded.enabled`,
+  );
+}
+
 /** Read a live query once, the way a screen does. */
 function readLive<T>(handle: unknown): Promise<T> {
   return new Promise<T>((resolve) => {
@@ -104,6 +114,7 @@ describe("rejecting needs a reason", () => {
 
 describe("a rejection opens a revision and tells the inspector", () => {
   test("the revision assignment, in-app notification and push message", async () => {
+    await setDecisionPush(true);
     const tpl = await publish("Rejection opens revision");
     const { id } = await submitted(tpl);
     await reject(id);
@@ -145,6 +156,7 @@ describe("a rejection opens a revision and tells the inspector", () => {
   });
 
   test("approval notifies in-app and by push too", async () => {
+    await setDecisionPush(true);
     const tpl = await publish("Approval notifies");
     const { id } = await submitted(tpl);
     as(f.national);
@@ -164,9 +176,7 @@ describe("a rejection opens a revision and tells the inspector", () => {
 
   test("an inspector who switched the category off gets the in-app notice but no push", async () => {
     const tpl = await publish("Opted out");
-    await adminSql(
-      `update public.push_preferences set enabled = false where user_id = '${f.county}' and category = 'inspection_decision'`,
-    );
+    await setDecisionPush(false);
     try {
       const { id } = await submitted(tpl);
       as(f.national);
@@ -179,8 +189,34 @@ describe("a rejection opens a revision and tells the inspector", () => {
       );
       expect(push).toHaveLength(0);
     } finally {
-      await adminSql(`update public.push_preferences set enabled = true where user_id = '${f.county}' and category = 'inspection_decision'`);
+      await setDecisionPush(true);
     }
+  });
+
+  test("push is on by default for staff (and only staff), and a person's own choice is never overwritten", async () => {
+    // Staff: the row is (re)created when the account becomes / is touched as staff.
+    await adminSql(`delete from public.push_preferences where user_id = '${f.county}' and category = 'inspection_decision'`);
+    await adminSql(`update public.profiles set role = role where id = '${f.county}'`);
+    const staff = await adminSql(
+      `select enabled from public.push_preferences where user_id = '${f.county}' and category = 'inspection_decision'`,
+    );
+    expect(staff).toHaveLength(1);
+    expect(staff[0].enabled).toBe(true);
+    // Their own choice survives a later touch.
+    await setDecisionPush(false);
+    await adminSql(`update public.profiles set role = role where id = '${f.county}'`);
+    const kept = await adminSql(
+      `select enabled from public.push_preferences where user_id = '${f.county}' and category = 'inspection_decision'`,
+    );
+    expect(kept[0].enabled).toBe(false);
+    await setDecisionPush(true);
+    // A company operator is never seeded: every category stays opt-in for them.
+    await adminSql(`delete from public.push_preferences where user_id = '${f.opA}' and category = 'inspection_decision'`);
+    await adminSql(`update public.profiles set role = role where id = '${f.opA}'`);
+    const operator = await adminSql(
+      `select 1 from public.push_preferences where user_id = '${f.opA}' and category = 'inspection_decision'`,
+    );
+    expect(operator).toHaveLength(0);
   });
 });
 
