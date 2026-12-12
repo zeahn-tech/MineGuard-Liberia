@@ -125,3 +125,19 @@ describe("push adoption", () => {
     expect(odd.reduce((n, r) => n + r.value, 0)).toBe(2);
   });
 });
+
+import { noticeReadRows } from "../src/lib/workflow-charts";
+describe("notice read rate", () => {
+  const n = (id: string, recipientCount: number, readCount: number, sentAt: number, title = "T") => ({ id, title, recipientCount, readCount, sentAt });
+  test("newest first, percent rounded, clamped, notices without recipients skipped", () => {
+    const rows = noticeReadRows([n("a", 3, 1, 1), n("b", 0, 0, 5), n("c", 4, 9, 3), n("d", 10, 8, 2)]);
+    expect(rows.map((r) => r.key)).toEqual(["c", "d", "a"]);
+    expect(rows.map((r) => r.value)).toEqual([100, 80, 33]);
+  });
+  test("long titles are shortened and the list is capped", () => {
+    const many = Array.from({ length: 12 }, (_, i) => n(String(i), 2, 1, i, "x".repeat(40)));
+    const rows = noticeReadRows(many);
+    expect(rows).toHaveLength(8);
+    expect(rows[0].label.length).toBeLessThanOrEqual(28);
+  });
+});

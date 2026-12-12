@@ -31,6 +31,7 @@ import {
 import { BellRing, Loader2, Send, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { COUNTIES } from "@/lib/counties";
+import { NoticeReadChart } from "@/components/WorkflowCharts";
 import { CHIP_BASE, levelChipClass } from "@/lib/severity";
 import {
   NOTICE_LIMITS,
@@ -95,9 +96,12 @@ function Inner() {
         ) : history.length === 0 ? (
           <EmptyState icon={BellRing} title="No notices sent yet" why="Notices you send appear here with how many administrators received and read them." />
         ) : (
+          <>
+          <NoticeReadChart notices={history} />
           <ul className="space-y-3">
             {history.map((n) => <SentNoticeCard key={n.id} n={n} />)}
           </ul>
+          </>
         )}
       </section>
     </div>

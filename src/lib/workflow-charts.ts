@@ -171,3 +171,21 @@ export function pushReachSlices(s: PushAdoptionSummary): CountRow[] {
     { key: "none", label: "Not reachable", value: Math.max(0, s.users - signedIn - signedOut) },
   ];
 }
+
+export interface NoticeReadRow { key: string; label: string; value: number; read: number; recipients: number }
+
+/** Read rate (percent of recipients) for the most recent notices, newest first. Counts only; nobody is named. */
+export function noticeReadRows(
+  notices: { id: string; title: string; recipientCount: number; readCount: number; sentAt: number }[],
+  limit = 8,
+): NoticeReadRow[] {
+  return [...notices]
+    .filter((n) => n.recipientCount > 0)
+    .sort((a, b) => b.sentAt - a.sentAt)
+    .slice(0, limit)
+    .map((n) => {
+      const read = Math.max(0, Math.min(n.readCount, n.recipientCount));
+      const title = n.title.length > 28 ? `${n.title.slice(0, 27)}…` : n.title;
+      return { key: n.id, label: title, value: Math.round((read / n.recipientCount) * 100), read, recipients: n.recipientCount };
+    });
+}

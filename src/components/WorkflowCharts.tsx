@@ -13,7 +13,7 @@ import {
 } from "@/lib/workflow-charts";
 import { Donut } from "@/components/Donut";
 import { jsaHighestRisk } from "@/lib/operator-analytics";
-import { jsaApprovalRoute, jsaStatusCounts, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
+import { jsaApprovalRoute, jsaStatusCounts, noticeReadRows, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
 import type { Jsa } from "@/lib/jsa";
 import type { InspectionAssignment, InspectionStatus, SiteRequest } from "@/lib/types";
 import type { ListedAlert } from "@/lib/emergency";
@@ -210,5 +210,22 @@ export function PushAdoptionChart({ summary }: { summary: PushAdoptionSummary | 
         />
       </ChartCard>
     </section>
+  );
+}
+
+/** Share of administrators who have read each recent Ministry notice. Counts only. */
+export function NoticeReadChart({ notices }: { notices: { id: string; title: string; recipientCount: number; readCount: number; sentAt: number }[] }) {
+  const rows = noticeReadRows(notices);
+  if (rows.length === 0) return null;
+  return (
+    <ChartCard title="Read rate by notice" note="Percent of recipient administrators who have read each of your latest notices. The Ministry never sees who read one.">
+      <HBars
+        ariaLabel={`Read rate by notice. ${rows.map((r) => `${r.label}: ${r.read} of ${r.recipients} read`).join("; ")}`}
+        rows={rows.map((r) => ({ key: r.key, label: r.label, value: r.value, color: r.value >= 80 ? "green" : r.value >= 50 ? "amber" : "red" }))}
+        suffix="%"
+        showShare={false}
+        labelWidth={170}
+      />
+    </ChartCard>
   );
 }
