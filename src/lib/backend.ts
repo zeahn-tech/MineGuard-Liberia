@@ -15,7 +15,13 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
-import { parseNavAttention, type NavAttentionCounts } from "@/lib/nav-attention";
+import {
+  parseNavAttention,
+  parseOperatorAttention,
+  SEEN_SITE_REQUESTS,
+  type NavAttentionCounts,
+  type OperatorAttentionCounts,
+} from "@/lib/nav-attention";
 import {
   authUserId,
   backendError,
@@ -2708,6 +2714,33 @@ export const api = {
   /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
    *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
   navAttention: {
+    /** Company (operator) menu counts (migration 0094). */
+    operatorCounts: () =>
+      live<OperatorAttentionCounts>(
+        async () => {
+          const user = await requireAuthed(true);
+          if (!user.role) return parseOperatorAttention(null);
+          const { data, error } = await supabase.rpc("mg_operator_nav_attention_counts");
+          if (error) throw backendError(error);
+          return parseOperatorAttention(data);
+        },
+        [
+          "organization_members",
+          "findings",
+          "corrective_actions",
+          "emergency_alerts",
+          "worker_voice_reports",
+          "site_registration_requests",
+          "nav_seen",
+        ],
+      ),
+    /** "I have opened this menu item" — clears its badge for this person only (nav_seen, migration 0094). */
+    markSeen: async (args: { key: typeof SEEN_SITE_REQUESTS }) => {
+      await requireAuthed(true);
+      const { error } = await supabase.rpc("mg_nav_mark_seen", { p_key: args.key });
+      if (error) throw backendError(error);
+      notifyLocalWrite("nav_seen");
+    },
     counts: () =>
       live<NavAttentionCounts>(
         async () => {

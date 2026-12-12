@@ -34,6 +34,9 @@ export const NAV_ATTENTION_BY_ROUTE: Readonly<Record<string, NavAttentionKey>> =
   "/portal/voice-ministry": "voice_ministry",
 };
 
+/** The menu item whose "last opened" mark clears the company Site requests badge (nav_seen, migration 0094). */
+export const SEEN_SITE_REQUESTS = "operator_site_requests";
+
 export const BADGE_CAP = 99;
 
 export const EMPTY_NAV_ATTENTION: NavAttentionCounts = Object.freeze(
@@ -73,4 +76,55 @@ export function countForRoute(counts: NavAttentionCounts | undefined, to: string
 /** Total across the rows that are actually in the menu — used for the dot on the mobile menu button. */
 export function totalForRoutes(counts: NavAttentionCounts | undefined, routes: readonly string[]): number {
   return routes.reduce((sum, to) => sum + countForRoute(counts, to), 0);
+}
+
+// ---------------------------------------------------------------------------
+// COMPANY (operator) PORTAL — migration 0094, mg_operator_nav_attention_counts()
+// ---------------------------------------------------------------------------
+
+export const OPERATOR_ATTENTION_KEYS = [
+  "team",
+  "findings",
+  "corrective_actions",
+  "emergency",
+  "voice_review",
+  "site_requests",
+  "ministry_requests",
+] as const;
+
+export type OperatorAttentionKey = (typeof OPERATOR_ATTENTION_KEYS)[number];
+export type OperatorAttentionCounts = Record<OperatorAttentionKey, number>;
+
+/** Company menu row (route) → the count shown on it. */
+export const OPERATOR_ATTENTION_BY_ROUTE: Readonly<Record<string, OperatorAttentionKey>> = {
+  "/operate/team": "team",
+  "/operate/findings": "findings",
+  "/operate/corrective-actions": "corrective_actions",
+  "/operate/emergency": "emergency",
+  "/operate/voice-review": "voice_review",
+  "/operate/site-requests": "site_requests",
+  "/operate/ministry-requests": "ministry_requests",
+};
+
+export const EMPTY_OPERATOR_ATTENTION: OperatorAttentionCounts = Object.freeze(
+  Object.fromEntries(OPERATOR_ATTENTION_KEYS.map((k) => [k, 0])),
+) as OperatorAttentionCounts;
+
+export function parseOperatorAttention(raw: unknown): OperatorAttentionCounts {
+  const src = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = { ...EMPTY_OPERATOR_ATTENTION };
+  for (const k of OPERATOR_ATTENTION_KEYS) {
+    const n = Number(src[k]);
+    out[k] = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  }
+  return out;
+}
+
+export function operatorCountForRoute(counts: OperatorAttentionCounts | undefined, to: string): number {
+  const key = OPERATOR_ATTENTION_BY_ROUTE[to];
+  return key && counts ? counts[key] : 0;
+}
+
+export function operatorTotalForRoutes(counts: OperatorAttentionCounts | undefined, routes: readonly string[]): number {
+  return routes.reduce((sum, to) => sum + operatorCountForRoute(counts, to), 0);
 }
