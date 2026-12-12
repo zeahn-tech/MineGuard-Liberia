@@ -141,3 +141,36 @@ describe("notice read rate", () => {
     expect(rows[0].label.length).toBeLessThanOrEqual(28);
   });
 });
+
+import { alertPushRows, alertResponseSlices, auditByDay, auditTopActions, companyStatusCounts } from "../src/lib/workflow-charts";
+describe("alert delivery", () => {
+  const c = { audience: 10, acknowledged_current: 4, acknowledged_earlier_revision: 2, push_service_accepted: 7, push_queued: 1, push_failed_or_expired: 1, no_push_subscription: 1 };
+  test("response parts add up to the audience", () => {
+    expect(alertResponseSlices(c).map((r) => r.value)).toEqual([4, 2, 4]);
+  });
+  test("inconsistent counts are clamped, never negative", () => {
+    const r = alertResponseSlices({ ...c, acknowledged_current: 20, acknowledged_earlier_revision: 5 });
+    expect(r.map((x) => x.value)).toEqual([10, 0, 0]);
+  });
+  test("push rows default signed-out to zero", () => {
+    expect(val(alertPushRows(c), "signedOut")).toBe(0);
+    expect(val(alertPushRows({ ...c, push_signed_out: 3 }), "signedOut")).toBe(3);
+  });
+});
+describe("audit and companies", () => {
+  test("per-day series is 14 long, counts today and drops older and future entries", () => {
+    const d = auditByDay([{ createdAt: NOW }, { createdAt: NOW - DAY }, { createdAt: NOW - 30 * DAY }, { createdAt: NOW + DAY }], NOW + 1000);
+    expect(d).toHaveLength(14);
+    expect(d[13].entries).toBe(1);
+    expect(d[12].entries).toBe(1);
+    expect(d.reduce((n, x) => n + x.entries, 0)).toBe(2);
+  });
+  test("top actions ranked, ties by name, capped", () => {
+    const r = auditTopActions([{ action: "b.x" }, { action: "a.y" }, { action: "b.x" }, { action: "c" }], 2);
+    expect(r.map((x) => x.key)).toEqual(["b.x", "a.y"]);
+    expect(r[0].label).toBe("B x");
+  });
+  test("company status counts keep every state", () => {
+    expect(companyStatusCounts([{ status: "approved" }, { status: "suspended" }]).map((r) => r.value)).toEqual([0, 1, 1, 0]);
+  });
+});

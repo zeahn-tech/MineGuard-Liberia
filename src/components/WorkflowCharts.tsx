@@ -13,6 +13,9 @@ import {
 } from "@/lib/workflow-charts";
 import { Donut } from "@/components/Donut";
 import { jsaHighestRisk } from "@/lib/operator-analytics";
+import {
+  alertPushRows, alertResponseSlices, auditByDay, auditTopActions, companyStatusCounts, type AlertCountsLite,
+} from "@/lib/workflow-charts";
 import { jsaApprovalRoute, jsaStatusCounts, noticeReadRows, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
 import type { Jsa } from "@/lib/jsa";
 import type { InspectionAssignment, InspectionStatus, SiteRequest } from "@/lib/types";
@@ -225,6 +228,64 @@ export function NoticeReadChart({ notices }: { notices: { id: string; title: str
         suffix="%"
         showShare={false}
         labelWidth={170}
+      />
+    </ChartCard>
+  );
+}
+
+/** On one alert's page: who has acknowledged it, and what the push service did. Counts only. */
+export function AlertDeliveryCharts({ counts }: { counts: AlertCountsLite }) {
+  if (counts.audience <= 0) return null;
+  const r = alertResponseSlices(counts);
+  const colors = { current: "green", earlier: "amber", none: "gray" } as const;
+  return (
+    <section aria-label="Alert response charts" className={grid}>
+      <ChartCard title="Acknowledgement" note={`${counts.audience.toLocaleString()} in the audience.`}>
+        <Donut ariaLabel="Alert acknowledgement" centerSub="in audience" slices={r.map((x) => ({ ...x, color: colors[x.key as keyof typeof colors] }))} />
+      </ChartCard>
+      <ChartCard title="Push delivery" note="Accepted by the push service is not proof it reached the device.">
+        <HBars
+          ariaLabel="Push delivery states"
+          rows={alertPushRows(counts).filter((x) => x.value > 0).map((x) => ({ ...x, color: x.key === "accepted" ? "green" : x.key === "failed" ? "red" : x.key === "queued" ? "navy" : "gray" }))}
+          showShare={false}
+          labelWidth={170}
+        />
+      </ChartCard>
+    </section>
+  );
+}
+
+/** Audit activity over the last 14 days and the most frequent actions, from the entries already loaded. */
+export function AuditCharts({ entries, now }: { entries: { createdAt: number; action: string }[]; now: number }) {
+  if (entries.length === 0) return null;
+  return (
+    <section aria-label="Audit log charts" className={grid}>
+      <ChartCard title="Activity, last 14 days" note={`From the ${entries.length.toLocaleString()} most recent entries loaded.`}>
+        <TimeSeriesChart
+          kind="line"
+          title="Audit entries per day"
+          data={auditByDay(entries, now)}
+          series={[{ key: "entries", label: "Entries", color: "navy" }]}
+          height={200}
+          emptyText="No entries in the last 14 days."
+        />
+      </ChartCard>
+      <ChartCard title="Most frequent actions" note="Among the entries loaded.">
+        <HBars ariaLabel="Most frequent audit actions" rows={auditTopActions(entries)} color="teal" showShare={false} labelWidth={150} />
+      </ChartCard>
+    </section>
+  );
+}
+
+export function CompanyStatusChart({ companies }: { companies: { status: "pending_review" | "approved" | "suspended" | "deactivated" }[] }) {
+  if (companies.length === 0) return null;
+  return (
+    <ChartCard title="Companies by status" note={`${companies.length.toLocaleString()} registered.`}>
+      <KeyedColumns
+        rows={companyStatusCounts(companies)}
+        colors={{ pending_review: "amber", approved: "green", suspended: "orange", deactivated: "gray" }}
+        title="Companies by status"
+        height={180}
       />
     </ChartCard>
   );
