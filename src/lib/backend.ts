@@ -18,6 +18,7 @@
 import {
   parseNavAttention,
   parseOperatorAttention,
+  SEEN_SITE_REQUESTS,
   type NavAttentionCounts,
   type OperatorAttentionCounts,
 } from "@/lib/nav-attention";
@@ -2713,7 +2714,7 @@ export const api = {
   /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
    *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
   navAttention: {
-    /** Company (operator) menu counts (migration 0093). */
+    /** Company (operator) menu counts (migration 0094). */
     operatorCounts: () =>
       live<OperatorAttentionCounts>(
         async () => {
@@ -2729,8 +2730,17 @@ export const api = {
           "corrective_actions",
           "emergency_alerts",
           "worker_voice_reports",
+          "site_registration_requests",
+          "nav_seen",
         ],
       ),
+    /** "I have opened this menu item" — clears its badge for this person only (nav_seen, migration 0094). */
+    markSeen: async (args: { key: typeof SEEN_SITE_REQUESTS }) => {
+      await requireAuthed(true);
+      const { error } = await supabase.rpc("mg_nav_mark_seen", { p_key: args.key });
+      if (error) throw backendError(error);
+      notifyLocalWrite("nav_seen");
+    },
     counts: () =>
       live<NavAttentionCounts>(
         async () => {

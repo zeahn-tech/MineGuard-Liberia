@@ -34,6 +34,9 @@ export const NAV_ATTENTION_BY_ROUTE: Readonly<Record<string, NavAttentionKey>> =
   "/portal/voice-ministry": "voice_ministry",
 };
 
+/** The menu item whose "last opened" mark clears the company Site requests badge (nav_seen, migration 0094). */
+export const SEEN_SITE_REQUESTS = "operator_site_requests";
+
 export const BADGE_CAP = 99;
 
 export const EMPTY_NAV_ATTENTION: NavAttentionCounts = Object.freeze(
@@ -76,10 +79,18 @@ export function totalForRoutes(counts: NavAttentionCounts | undefined, routes: r
 }
 
 // ---------------------------------------------------------------------------
-// COMPANY (operator) PORTAL — migration 0093, mg_operator_nav_attention_counts()
+// COMPANY (operator) PORTAL — migration 0094, mg_operator_nav_attention_counts()
 // ---------------------------------------------------------------------------
 
-export const OPERATOR_ATTENTION_KEYS = ["team", "findings", "corrective_actions", "emergency", "voice_review"] as const;
+export const OPERATOR_ATTENTION_KEYS = [
+  "team",
+  "findings",
+  "corrective_actions",
+  "emergency",
+  "voice_review",
+  "site_requests",
+  "ministry_requests",
+] as const;
 
 export type OperatorAttentionKey = (typeof OPERATOR_ATTENTION_KEYS)[number];
 export type OperatorAttentionCounts = Record<OperatorAttentionKey, number>;
@@ -91,6 +102,8 @@ export const OPERATOR_ATTENTION_BY_ROUTE: Readonly<Record<string, OperatorAttent
   "/operate/corrective-actions": "corrective_actions",
   "/operate/emergency": "emergency",
   "/operate/voice-review": "voice_review",
+  "/operate/site-requests": "site_requests",
+  "/operate/ministry-requests": "ministry_requests",
 };
 
 export const EMPTY_OPERATOR_ATTENTION: OperatorAttentionCounts = Object.freeze(

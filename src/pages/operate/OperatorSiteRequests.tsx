@@ -11,13 +11,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/backend";
-import { useQuery } from "@/lib/backend-react";
+import { SEEN_SITE_REQUESTS } from "@/lib/nav-attention";
+import { useMutation, useQuery } from "@/lib/backend-react";
 import { COUNTIES } from "@/lib/counties";
 import { parsePositionInput } from "@/lib/site-position";
 import { CountyPositionNotice } from "@/components/CountyPositionNotice";
 import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { Loader2, ShieldAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorSentence } from "@/lib/error-messages";
 import { PageLoading } from "@/components/PageLoading";
@@ -34,6 +35,17 @@ export default function OperatorSiteRequests() {
   const [error, setError] = useState<string | null>(null);
   const [mismatchOk, setMismatchOk] = useState(false);
   const countyState = useCountyCheck(form.county, form.latitude, form.longitude);
+  // Opening this page clears the "decision landed" badge on its menu row (per person, migration 0094).
+  const markSeen = useMutation(api.navAttention.markSeen);
+  const isActiveAdmin = me?.orgRole === "company_admin" && me.memberStatus === "active";
+  const hasDecisions = (requests ?? []).some((r) => r.status === "approved" || r.status === "rejected");
+  const markedRef = useRef(false);
+  useEffect(() => {
+    if (!isActiveAdmin || !hasDecisions || markedRef.current) return;
+    markedRef.current = true; // once per visit (the mutation function is not referentially stable)
+    void markSeen({ key: SEEN_SITE_REQUESTS }).catch(() => { markedRef.current = false; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActiveAdmin, hasDecisions]);
 
   if (me === undefined) return <div className="p-4 md:p-6"><PageLoading shape="list" label="site requests" /></div>;
   if (!me || me.orgRole !== "company_admin" || me.memberStatus !== "active") {

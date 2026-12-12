@@ -1,4 +1,4 @@
-// Company (operator) menu badges: pure rules, the SQL contract (migration 0093) and the wiring.
+// Company (operator) menu badges: pure rules, the SQL contract (migration 0094) and the wiring.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,11 +47,12 @@ describe("route mapping", () => {
   });
 });
 
-describe("migration 0093 contract", () => {
-  const sql = code("supabase/migrations/0093_operator_nav_attention_counts.sql");
+describe("migration 0094 contract", () => {
+  const sql = code("supabase/migrations/0094_operator_nav_attention_counts.sql");
   test("runs as the caller, closed to anonymous, answers only for company accounts", () => {
-    expect(sql).toContain("security invoker");
-    expect(sql).not.toMatch(/security definer/i);
+    const main = sql.slice(sql.indexOf("create or replace function public.mg_operator_nav_attention_counts"));
+    expect(main).toContain("security invoker");
+    expect(main).not.toMatch(/security definer/i);
     expect(sql).toContain("revoke all on function public.mg_operator_nav_attention_counts() from public, anon");
     expect(sql).toContain("grant execute on function public.mg_operator_nav_attention_counts() to authenticated");
     expect(sql).toContain("auth.uid() is null");
@@ -69,8 +70,33 @@ describe("migration 0093 contract", () => {
   test("worker-voice rows are counted through their own policy and not published to realtime", () => {
     expect(sql).not.toMatch(/publication/);
   });
+  test("site-request decisions clear per person via nav_seen, and old decisions are not counted", () => {
+    expect(sql).toContain("r.status in ('approved','rejected')");
+    expect(sql).toContain("r.decided_at >");
+    expect(sql).toContain("s.user_id = auth.uid() and s.key = 'operator_site_requests'");
+    expect(sql).toContain("timestamptz '2026-12-12 00:00:00+00'");
+  });
+  test("nav_seen is row-level secured, own rows only, closed to anonymous, key allow-listed", () => {
+    expect(sql).toContain("alter table public.nav_seen enable row level security");
+    expect(sql).toContain("revoke all on table public.nav_seen from public, anon");
+    expect((sql.match(/user_id = auth\.uid\(\)/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(sql).toContain("check (key in ('operator_site_requests'))");
+  });
+  test("Ministry requests are counted by a one-number definer helper for the caller's own company only", () => {
+    const helper = sql.slice(sql.indexOf("mg_operator_open_ministry_requests()\nreturns integer"), sql.indexOf("create or replace function public.mg_operator_nav_attention_counts"));
+    expect(helper).toContain("security definer");
+    expect(helper).toContain("a.org_role = 'company_admin'");
+    expect(helper).toContain("a.user_id = auth.uid()");
+    expect(helper).toContain("q.status = 'open'");
+    expect(sql).toContain("revoke all on function public.mg_operator_open_ministry_requests() from public, anon");
+  });
+  test("the migration number is not shared with another migration", () => {
+    const { readdirSync } = require("node:fs");
+    const nums = (readdirSync(join(root, "supabase/migrations")) as string[]).map((f) => f.slice(0, 4));
+    expect(nums.filter((n) => n === "0094").length).toBe(1);
+  });
   test("has a rollback", () => {
-    expect(read("supabase/maintenance/rollback_0093_operator_nav_attention_counts.sql")).toContain(
+    expect(read("supabase/maintenance/rollback_0094_operator_nav_attention_counts.sql")).toContain(
       "drop function if exists public.mg_operator_nav_attention_counts()",
     );
   });
@@ -80,6 +106,11 @@ describe("wiring", () => {
   const layout = read("src/pages/operate/OperatorLayout.tsx");
   test("sidebar and mobile drawer both receive the counts", () => {
     expect((layout.match(/counts=\{attentionQ\}/g) ?? []).length).toBe(2);
+  });
+  test("opening the Site requests page marks it seen once per visit", () => {
+    const page = read("src/pages/operate/OperatorSiteRequests.tsx");
+    expect(page).toContain("api.navAttention.markSeen");
+    expect(page).toContain("markedRef");
   });
   test("badge is white on red, regular weight", () => {
     const i = layout.indexOf('data-testid="nav-badge"');
