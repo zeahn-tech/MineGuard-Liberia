@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PageLoading } from "@/components/PageLoading";
 import { PPE } from "@/data/safety-reference";
 import { PpeIcon } from "@/components/PpeIcon";
+import { JsaCharts } from "@/components/WorkflowCharts";
 
 interface Suggestion { id: string; hazard: string; consequences: string[]; controls: string[]; ppe: { id: string; name: string }[]; questions: string[] }
 interface SuggestionData { suggestions: Suggestion[]; generalQuestions: string[] }
@@ -237,6 +238,7 @@ export default function JsaPage() {
       )}
       {mode === "new" && <Editor sites={sites} onDone={done} />}
       {typeof mode === "object" && mode !== null && "edit" in mode && <Editor sites={sites} existing={mode.edit} onDone={done} />}
+      {mode === "list" && items.length > 0 && <JsaCharts jsas={items} />}
       {mode === "list" && (items.length === 0 ? <EmptyState title="No job safety analyses" why="Prepared JSAs, and any waiting for your review, will be listed here." /> : (
         <ul className="space-y-3">
           {items.map((j) => (

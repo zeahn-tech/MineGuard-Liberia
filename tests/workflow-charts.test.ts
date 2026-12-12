@@ -1,0 +1,127 @@
+import { describe, expect, test } from "bun:test";
+import {
+  alertSeverityCounts, alertStatusCounts, alertsByWeek, assignmentStateCounts, assignmentTurnaround,
+  inspectionOutcomeCounts, sitePositionCheckCounts, siteRequestStatusCounts, turnaroundBuckets,
+} from "../src/lib/workflow-charts";
+
+const DAY = 24 * 60 * 60 * 1000;
+const NOW = Date.UTC(2026, 11, 12);
+const val = (rows: { key: string; value: number }[], k: string) => rows.find((r) => r.key === k)?.value;
+
+describe("assignmentStateCounts", () => {
+  test("an open assignment past its due date is overdue, not open", () => {
+    const rows = assignmentStateCounts(
+      [
+        { status: "open", dueAt: NOW + DAY },
+        { status: "open", dueAt: NOW - DAY },
+        { status: "completed", dueAt: NOW - 5 * DAY },
+        { status: "cancelled", dueAt: NOW - 5 * DAY },
+      ],
+      NOW,
+    );
+    expect(val(rows, "open")).toBe(1);
+    expect(val(rows, "overdue")).toBe(1);
+    expect(val(rows, "completed")).toBe(1);
+    expect(val(rows, "cancelled")).toBe(1);
+  });
+  test("zero-count states are kept so the scale is honest", () => {
+    expect(assignmentStateCounts([], NOW).map((r) => r.value)).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("inspectionOutcomeCounts", () => {
+  test("counts each status and the revisions separately", () => {
+    const rows = inspectionOutcomeCounts([
+      { status: "approved" }, { status: "rejected" }, { status: "approved", revisionNumber: 2 }, { status: "draft", revisionNumber: 1 },
+    ]);
+    expect(val(rows, "approved")).toBe(2);
+    expect(val(rows, "rejected")).toBe(1);
+    expect(val(rows, "draft")).toBe(1);
+    expect(val(rows, "revisions")).toBe(1);
+  });
+});
+
+describe("assignment turnaround", () => {
+  const a = (days: number) => ({ status: "completed" as const, createdAt: NOW - days * DAY, completedAt: NOW });
+  test("average and median over completed assignments only", () => {
+    const t = assignmentTurnaround([a(1), a(3), a(8), { status: "open", createdAt: NOW - 50 * DAY }]);
+    expect(t.count).toBe(3);
+    expect(t.medianDays).toBe(3);
+    expect(t.averageDays).toBe(4);
+  });
+  test("no completed assignments gives nulls, and ignores completion before creation", () => {
+    expect(assignmentTurnaround([{ status: "completed", createdAt: NOW, completedAt: NOW - DAY }])).toEqual({ count: 0, averageDays: null, medianDays: null });
+  });
+  test("buckets", () => {
+    const b = turnaroundBuckets([a(0.2), a(2), a(5), a(10), a(30)]);
+    expect(b.map((r) => r.value)).toEqual([1, 1, 1, 1, 1]);
+  });
+});
+
+describe("alerts", () => {
+  const al = (severity: "advisory" | "warning" | "critical", status: "draft" | "active" | "resolved" | "cancelled", ageDays: number) =>
+    ({ severity, status, created_at: new Date(NOW - ageDays * DAY).toISOString() });
+  const alerts = [al("critical", "active", 1), al("warning", "resolved", 10), al("advisory", "draft", 100)];
+  test("severity and status counts", () => {
+    expect(val(alertSeverityCounts(alerts), "critical")).toBe(1);
+    expect(val(alertStatusCounts(alerts), "resolved")).toBe(1);
+    expect(val(alertStatusCounts(alerts), "cancelled")).toBe(0);
+  });
+  test("weekly series covers 8 weeks, drops older and future alerts", () => {
+    const w = alertsByWeek([...alerts, al("critical", "active", -3)], NOW);
+    expect(w).toHaveLength(8);
+    expect(w.reduce((n, x) => n + x.critical + x.warning + x.advisory, 0)).toBe(2);
+    expect(w[7].critical).toBe(1);
+  });
+});
+
+describe("site requests", () => {
+  test("status counts and position check, missing check = unknown", () => {
+    const reqs = [
+      { status: "pending" as const, positionCheck: "match" as const },
+      { status: "approved" as const, positionCheck: "mismatch" as const },
+      { status: "rejected" as const },
+    ];
+    const s = siteRequestStatusCounts(reqs);
+    expect(val(s, "pending")).toBe(1);
+    expect(val(s, "cancelled")).toBe(0);
+    const p = sitePositionCheckCounts(reqs);
+    expect(val(p, "match")).toBe(1);
+    expect(val(p, "mismatch")).toBe(1);
+    expect(val(p, "unknown")).toBe(1);
+  });
+});
+
+import { jsaApprovalRoute, jsaStatusCounts } from "../src/lib/workflow-charts";
+describe("jsa", () => {
+  const j = [
+    { status: "approved" as const, auto_approved: true },
+    { status: "approved" as const },
+    { status: "submitted" as const },
+    { status: "rejected" as const },
+  ];
+  test("status counts keep every state", () => {
+    expect(jsaStatusCounts(j).map((r) => r.value)).toEqual([0, 1, 2, 1]);
+  });
+  test("approval route splits automatic from reviewed", () => {
+    const r = jsaApprovalRoute(j);
+    expect(val(r, "auto")).toBe(1);
+    expect(val(r, "reviewed")).toBe(1);
+  });
+});
+
+import { parsePushAdoption, pushReachSlices } from "../src/lib/workflow-charts";
+describe("push adoption", () => {
+  test("parser rejects anything unexpected", () => {
+    expect(parsePushAdoption(null)).toBeNull();
+    expect(parsePushAdoption({ users: "x" })).toBeNull();
+    expect(parsePushAdoption({ users: 10, reachable_users: 4, signed_in_users: 3, signed_out_only_users: 1, personal_devices: 2, shared_devices: 3 }))
+      .toEqual({ users: 10, reachableUsers: 4, signedInUsers: 3, signedOutOnlyUsers: 1, personalDevices: 2, sharedDevices: 3 });
+  });
+  test("slices always add up to the number of accounts, never negative", () => {
+    const s = pushReachSlices({ users: 10, reachableUsers: 4, signedInUsers: 3, signedOutOnlyUsers: 1, personalDevices: 0, sharedDevices: 0 });
+    expect(s.map((r) => r.value)).toEqual([3, 1, 6]);
+    const odd = pushReachSlices({ users: 2, reachableUsers: 9, signedInUsers: 9, signedOutOnlyUsers: 9, personalDevices: 0, sharedDevices: 0 });
+    expect(odd.reduce((n, r) => n + r.value, 0)).toBe(2);
+  });
+});

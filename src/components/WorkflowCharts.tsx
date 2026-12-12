@@ -1,0 +1,214 @@
+// ---------------------------------------------------------------------------
+// WORKFLOW CHARTS — small companions to the lists on the Inspections, Emergency and Site-requests
+// screens. Each chart reads only rows the page already holds (aggregation in lib/workflow-charts),
+// shows nothing when there is nothing to show, and writes its counts into a spoken summary so
+// colour is never the only cue.
+// ---------------------------------------------------------------------------
+import { ChartCard } from "@/components/BarList";
+import { HBars } from "@/components/HBars";
+import { KeyedColumns, TimeSeriesChart } from "@/components/OperatorCharts";
+import {
+  alertSeverityCounts, alertStatusCounts, alertsByWeek, assignmentStateCounts, assignmentTurnaround,
+  inspectionOutcomeCounts, siteRequestStatusCounts, sitePositionCheckCounts, turnaroundBuckets,
+} from "@/lib/workflow-charts";
+import { Donut } from "@/components/Donut";
+import { jsaHighestRisk } from "@/lib/operator-analytics";
+import { jsaApprovalRoute, jsaStatusCounts, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
+import type { Jsa } from "@/lib/jsa";
+import type { InspectionAssignment, InspectionStatus, SiteRequest } from "@/lib/types";
+import type { ListedAlert } from "@/lib/emergency";
+
+const grid = "grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2";
+
+/** Assignments by state, inspections by review outcome, and days from assignment to completion. */
+export function InspectionWorkflowCharts({
+  assignments, inspections, now,
+}: {
+  assignments: InspectionAssignment[] | undefined;
+  inspections: { status: InspectionStatus; revisionNumber?: number }[];
+  now: number;
+}) {
+  const a = assignments ?? [];
+  const states = assignmentStateCounts(a, now);
+  const outcomes = inspectionOutcomeCounts(inspections);
+  const outcomeBars = outcomes.filter((o) => o.key !== "revisions");
+  const revisions = outcomes.find((o) => o.key === "revisions")?.value ?? 0;
+  const t = assignmentTurnaround(a);
+  if (a.length === 0 && inspections.length === 0) return null;
+  return (
+    <section aria-label="Inspection workflow charts" className={grid}>
+      {a.length > 0 && (
+        <ChartCard title="Assignments by state" note="Open assignments past their due date count as overdue.">
+          <KeyedColumns
+            rows={states}
+            colors={{ open: "navy", overdue: "red", completed: "green", cancelled: "gray" }}
+            title="Inspection assignments by state"
+            height={180}
+          />
+        </ChartCard>
+      )}
+      {inspections.length > 0 && (
+        <ChartCard
+          title="Inspections by review outcome"
+          note={revisions > 0 ? `${revisions} of these ${revisions === 1 ? "is a revision" : "are revisions"} of a rejected inspection.` : "In workflow order, from draft to decision."}
+        >
+          <KeyedColumns
+            rows={outcomeBars}
+            colors={{ draft: "gray", submitted: "amber", under_review: "orange", approved: "green", rejected: "red" }}
+            title="Inspections by review outcome"
+            height={180}
+          />
+        </ChartCard>
+      )}
+      {t.count > 0 && (
+        <ChartCard
+          title="Days from assignment to completion"
+          note={`${t.count} completed · average ${t.averageDays} days · median ${t.medianDays} days.`}
+        >
+          <KeyedColumns
+            rows={turnaroundBuckets(a)}
+            colors={{ d0: "green", d1: "teal", d4: "navy", d8: "amber", d15: "red" }}
+            title="Days from assignment to completion"
+            height={180}
+          />
+        </ChartCard>
+      )}
+    </section>
+  );
+}
+
+/** Alerts by severity and status, plus alerts created per week by severity. */
+export function EmergencyAlertCharts({ alerts, now }: { alerts: ListedAlert[]; now: number }) {
+  if (alerts.length === 0) return null;
+  const weeks = alertsByWeek(alerts, now);
+  return (
+    <section aria-label="Emergency alert charts" className={grid}>
+      <ChartCard title="Alerts by severity" note={`${alerts.length.toLocaleString()} alert${alerts.length === 1 ? "" : "s"} you can see.`}>
+        <HBars
+          ariaLabel="Emergency alerts by severity"
+          rows={alertSeverityCounts(alerts).map((r) => ({ ...r, color: r.key === "critical" ? "red" : r.key === "warning" ? "amber" : "navy" }))}
+          labelWidth={90}
+        />
+      </ChartCard>
+      <ChartCard title="Alerts by status" note="Drafts have not been sent.">
+        <KeyedColumns
+          rows={alertStatusCounts(alerts)}
+          colors={{ draft: "gray", active: "red", resolved: "green", cancelled: "gray" }}
+          title="Emergency alerts by status"
+          height={180}
+        />
+      </ChartCard>
+      <div className="md:col-span-2 min-w-0">
+        <ChartCard title="Alerts created, last 8 weeks" note="Per week, by severity. Week labels show the day/month the week began.">
+          <TimeSeriesChart
+            kind="stack"
+            title="Emergency alerts created per week"
+            data={weeks}
+            series={[
+              { key: "advisory", label: "Advisory", color: "navy" },
+              { key: "warning", label: "Warning", color: "amber" },
+              { key: "critical", label: "Critical", color: "red" },
+            ]}
+            height={200}
+            emptyText="No alerts created in the last 8 weeks."
+          />
+        </ChartCard>
+      </div>
+    </section>
+  );
+}
+
+/** Site requests by status, and whether requested positions agree with the chosen county. */
+export function SiteRequestCharts({ requests }: { requests: SiteRequest[] }) {
+  if (requests.length === 0) return null;
+  return (
+    <section aria-label="Site request charts" className={grid}>
+      <ChartCard title="Site requests by status" note={`${requests.length.toLocaleString()} request${requests.length === 1 ? "" : "s"}.`}>
+        <KeyedColumns
+          rows={siteRequestStatusCounts(requests)}
+          colors={{ pending: "amber", approved: "green", rejected: "red", cancelled: "gray" }}
+          title="Site requests by status"
+          height={180}
+        />
+      </ChartCard>
+      <ChartCard title="County and position check" note="Whether each requested position falls inside the county chosen for it.">
+        <HBars
+          ariaLabel="Site requests by county and position check"
+          rows={sitePositionCheckCounts(requests).map((r) => ({ ...r, color: r.key === "match" ? "green" : r.key === "near" ? "amber" : r.key === "mismatch" ? "red" : "gray" }))}
+          labelWidth={160}
+        />
+      </ChartCard>
+    </section>
+  );
+}
+
+/** JSAs by review state, highest hazard risk per JSA, and how approved ones were approved. */
+export function JsaCharts({ jsas }: { jsas: Jsa[] }) {
+  if (jsas.length === 0) return null;
+  const route = jsaApprovalRoute(jsas);
+  return (
+    <section aria-label="Job safety analysis charts" className={grid}>
+      <ChartCard title="JSAs by review state" note={`${jsas.length.toLocaleString()} JSA${jsas.length === 1 ? "" : "s"} you can see.`}>
+        <KeyedColumns
+          rows={jsaStatusCounts(jsas)}
+          colors={{ draft: "gray", submitted: "navy", approved: "green", rejected: "red" }}
+          title="Job safety analyses by review state"
+          height={180}
+        />
+      </ChartCard>
+      <ChartCard title="Highest hazard risk per JSA" note="Each JSA is counted once, at its highest-rated hazard.">
+        <KeyedColumns
+          rows={jsaHighestRisk(jsas.map((j) => ({ status: j.status, created_at: j.created_at, submitted_at: j.submitted_at, hazards: j.hazards })))}
+          colors={{ critical: "red", high: "orange", medium: "amber", low: "teal" }}
+          title="JSAs by highest hazard risk"
+          height={180}
+        />
+      </ChartCard>
+      {route.some((r) => r.value > 0) && (
+        <ChartCard title="How approved JSAs were approved" note="Automatic approval applies to JSAs prepared by a site manager or safety officer.">
+          <Donut
+            ariaLabel="Approved JSAs by approval route"
+            centerSub="approved"
+            slices={[
+              { key: "reviewed", label: route[0].label, value: route[0].value, color: "navy" },
+              { key: "auto", label: route[1].label, value: route[1].value, color: "teal" },
+            ]}
+          />
+        </ChartCard>
+      )}
+    </section>
+  );
+}
+
+/** Who a notification can reach: signed in, signed out but still registered, or not at all. Counts only. */
+export function PushAdoptionChart({ summary }: { summary: PushAdoptionSummary | null | undefined }) {
+  if (!summary || summary.users === 0) return null;
+  const rows = pushReachSlices(summary);
+  const colors = { signedIn: "green", signedOut: "amber", none: "gray" } as const;
+  return (
+    <section aria-label="Push notification reach" className={grid}>
+      <ChartCard
+        title="Push notification reach"
+        note={`${summary.reachableUsers.toLocaleString()} of ${summary.users.toLocaleString()} accounts have a registered device. Signed-out devices receive generic alerts only.`}
+      >
+        <Donut
+          ariaLabel="Accounts by push notification reach"
+          centerSub="accounts"
+          slices={rows.map((r) => ({ ...r, color: colors[r.key as keyof typeof colors] }))}
+        />
+      </ChartCard>
+      <ChartCard title="Registered devices by trust" note="As each person described the device: personal, or shared with others.">
+        <KeyedColumns
+          rows={[
+            { key: "personal", label: "Personal", value: summary.personalDevices },
+            { key: "shared", label: "Shared", value: summary.sharedDevices },
+          ]}
+          colors={{ personal: "navy", shared: "amber" }}
+          title="Registered push devices by trust"
+          height={180}
+          emptyText="No devices registered yet."
+        />
+      </ChartCard>
+    </section>
+  );
+}

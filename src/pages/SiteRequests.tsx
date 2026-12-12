@@ -25,6 +25,7 @@ import { CountyPositionNotice } from "@/components/CountyPositionNotice";
 import { needsCountyConfirmation, useCountyCheck } from "@/hooks/use-county-check";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
+import { SiteRequestCharts } from "@/components/WorkflowCharts";
 import { useQuery } from "@/lib/backend-react";
 import type { SiteRequest, SiteRequestApprovalEdits } from "@/lib/types";
 import { Check, Loader2, ShieldAlert, X } from "lucide-react";
@@ -285,6 +286,7 @@ export default function SiteRequests() {
       </header>
       {requests === undefined ? <PageLoading shape="list" label="site requests" /> : (
         <>
+          <SiteRequestCharts requests={requests} />
           <section className="space-y-3" aria-label="Waiting for review">
             <h2 className="text-sm font-semibold">Waiting for review ({pending.length})</h2>
             {pending.length === 0 ? <p className="text-sm text-muted-foreground">Nothing waiting.</p> : pending.map((r) => <Row key={r.id} r={r} />)}

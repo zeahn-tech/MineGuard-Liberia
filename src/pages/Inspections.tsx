@@ -54,6 +54,8 @@ import { chooseProblem, focusField } from "@/lib/validation";
 import { findMissingRequiredAnswers, templateFitsMineral } from "@/lib/template-schema";
 import { QuestionControl } from "@/components/QuestionControl";
 import { InspectionAssignments } from "@/components/InspectionAssignments";
+import { InspectionWorkflowCharts } from "@/components/WorkflowCharts";
+import { useNow } from "@/hooks/use-now";
 import { readPendingEvidenceForParentRef, removePendingEvidence } from "@/lib/offline-evidence";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -76,6 +78,8 @@ export default function Inspections() {
   const inspections = feed.rows;
   const sites = useQuery(api.sites.list);
   const templates = useQuery(api.inspections.listTemplates);
+  const assignments = useQuery(api.inspections.listAssignments);
+  const now = useNow();
   const { user } = useAuth();
   // Draft creation is staff-only (rules); operators browse their sites'
   // inspections read-only.
@@ -157,6 +161,10 @@ export default function Inspections() {
       </header>
 
       {isStaff && <InspectionAssignments drafts={localDrafts} />}
+
+      {isStaff && inspections && (
+        <InspectionWorkflowCharts assignments={assignments} inspections={inspections} now={now} />
+      )}
 
       {feed.hasMore && (
         <div className="flex justify-center">
