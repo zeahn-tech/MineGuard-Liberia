@@ -86,6 +86,13 @@ import { toastError } from "@/lib/feedback";
 import { canWorkCorrectiveActions } from "@/lib/corrective-actions";
 import { reviewerSites } from "@/lib/voice-review";
 import { orgRoleLabel } from "@/lib/org-roles";
+import {
+  badgeLabel,
+  formatBadge,
+  operatorCountForRoute,
+  operatorTotalForRoutes,
+  type OperatorAttentionCounts,
+} from "@/lib/nav-attention";
 
 const OPERATOR_NAV = [
   { to: "/operate", label: "Overview", icon: ClipboardList, end: true },
@@ -109,11 +116,30 @@ const OPERATOR_NAV = [
   { to: "/operate/security", label: "Account Security", icon: ShieldEllipsis },
 ];
 
+/** The red count pill at the right edge of a menu row: hidden at 0, "99+" when large. White on red, regular weight. */
+function OperatorNavBadge({ count }: { count: number }) {
+  const text = formatBadge(count);
+  if (!text) return null;
+  return (
+    <span
+      data-testid="nav-badge"
+      role="status"
+      aria-label={badgeLabel(count)}
+      className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-normal leading-none text-white tabular-nums"
+    >
+      {text}
+    </span>
+  );
+}
+
 function OperatorNavLinks({
   items,
+  counts,
   onNavigate,
 }: {
   items: readonly { to: string; label: string; icon: typeof Building2; end?: boolean }[];
+  /** Waiting-item counts per row; a row with none shows no badge. */
+  counts?: OperatorAttentionCounts;
   onNavigate?: () => void;
 }) {
   const intentLink = useIntentLink(onNavigate);
@@ -134,7 +160,8 @@ function OperatorNavLinks({
           }
         >
           <item.icon className="size-4" strokeWidth={1.5} />
-          {item.label}
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          <OperatorNavBadge count={operatorCountForRoute(counts, item.to)} />
         </NavLink>
       ))}
     </>
@@ -171,6 +198,9 @@ export default function OperatorLayout() {
       }),
     [isCompanyAdmin, isOfficer, canWorkCa, canReviewVoice],
   );
+  // "Needs attention" counts for the menu rows (migration 0093) — live, scoped by the caller's own access.
+  const attentionQ = useQuery(api.navAttention.operatorCounts) as OperatorAttentionCounts | undefined;
+  const attentionTotal = operatorTotalForRoutes(attentionQ, navItems.map((i) => i.to));
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -299,7 +329,7 @@ export default function OperatorLayout() {
               <span className="ml-auto stamp text-[9px] text-muted-foreground">V1.0</span>
             </div>
             <nav aria-label="Operator" className="flex-1 space-y-1 overflow-y-auto px-2 py-4">
-              <OperatorNavLinks items={navItems} />
+              <OperatorNavLinks items={navItems} counts={attentionQ} />
             </nav>
             <div className="border-t border-border p-3">
               <div className="mb-2 px-2 text-[11px] leading-snug text-muted-foreground">
@@ -334,10 +364,19 @@ export default function OperatorLayout() {
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(true)}
-                  className="rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
+                  className="relative rounded border border-border p-2 text-foreground transition-colors hover:bg-accent md:hidden"
                   aria-label="Open navigation menu"
                 >
                   <Menu className="size-5" strokeWidth={1.5} />
+                  {attentionTotal > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1 -top-1 size-2.5 rounded-full border border-background bg-red-600"
+                      />
+                      <span className="sr-only">{badgeLabel(attentionTotal)}</span>
+                    </>
+                  )}
                 </button>
                 <Link to="/operate" className="display text-sm md:hidden">
                   MineGuard Liberia
@@ -446,6 +485,7 @@ export default function OperatorLayout() {
             <nav aria-label="Operator" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-4">
               <OperatorNavLinks
                 items={navItems}
+                counts={attentionQ}
                 onNavigate={() => setMobileNavOpen(false)}
               />
             </nav>

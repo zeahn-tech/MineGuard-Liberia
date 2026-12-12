@@ -13,7 +13,9 @@ import {
   NotificationBellView,
   type BellNotification,
 } from "@/components/NotificationBellView";
+import { useEffect } from "react";
 import { useMutation, useQuery } from "@/lib/backend-react";
+import { setAppBadgeCount } from "@/lib/app-badge";
 import { api } from "@/lib/backend";
 
 export interface NotificationBellProps {
@@ -31,6 +33,10 @@ export default function NotificationBell({
   const markAllRead = useMutation(api.records.markAllNotificationsRead);
   const dismiss = useMutation(api.records.dismissNotification);
   const dismissAll = useMutation(api.records.dismissAllNotifications);
+
+  // The app-icon badge follows the same unread count as the bell (idempotent: several bells may be mounted at once).
+  const unread = Array.isArray(notifQ) ? (notifQ as ReadonlyArray<BellNotification>).filter((n) => !n.read).length : undefined;
+  useEffect(() => { if (unread !== undefined) void setAppBadgeCount(unread); }, [unread]);
 
   return (
     <NotificationBellView

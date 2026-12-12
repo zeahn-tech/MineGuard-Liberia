@@ -163,3 +163,13 @@ Regression: `emergency-alerts`, `emergency-client`, `voice-push`, `worker-voice*
 * Not verified on real Android/iOS devices; the iOS web-app rules in section 9 still apply.
 
 **Deploy.** Apply `0090_push_signed_out_reachability.sql` **before** the client (the new client calls `mg_push_sign_out`; against an older database a sign-out falls back to the safe default). Rollback: `supabase/maintenance/rollback_0090_push_signed_out_reachability.sql` (revokes signed-out devices, restores the previous function bodies, drops the columns; deploy the previous client with it).
+
+## 14. App-icon badge (Badging API)
+
+The installed app shows a number on its home-screen icon: how many things are waiting, never what they say (safe on a signed-out device).
+
+* **App open, signed in:** `NotificationBell` sets the badge to the bell's unread count (`src/lib/app-badge.ts`, 0 clears it, capped at 99) and records it in a tiny cache entry (`mgbadge-v1`, deliberately not prefixed `mineguard-` so the shell upgrade never wipes it).
+* **App closed:** the service worker adds one per push (all push kinds) to that stored count and sets the badge. Pushes are serialised so back-to-back arrivals are all counted; nothing is counted while a window is visible, because the page keeps the badge in step with the bell.
+* **Sign-out** (manual or idle) clears it (`AppBadgeAuthSync`); opening the app already signed out does not, because pushes that arrived meanwhile are still waiting.
+* **Best-effort:** an unsupported browser, notifications not allowed (iOS requires them) or a storage error never affects the alert itself.
+* **Platforms:** iOS 16.4+ (home-screen app, notifications allowed) shows a number; Android Chrome follows the notification and many launchers show a dot rather than a number; desktop Chrome/Edge show a number. Not verified on real devices.

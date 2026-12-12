@@ -61,6 +61,8 @@ export const EDGE_IDS = {
   mfaFactor: "88888888-0000-4000-8000-000000000001",
   template: "cccccccc-0000-4000-8000-000000000001",
   inspection: "dddddddd-0000-4000-8000-000000000001",
+  /** Approved inspection holding the seeded finding (operators only see findings on approved inspections, 0093). */
+  inspectionApproved: "dddddddd-0000-4000-8000-0000000000f1",
   findingA: "eeeeeeee-0000-4000-8000-000000000001",
   caA: "eeeeeeee-0000-4000-8000-000000000003",
   incidentA: "ffffffff-0000-4000-8000-000000000001",
@@ -145,9 +147,17 @@ insert into public.inspections
   ('${EDGE_IDS.inspection}', '${EDGE_IDS.siteA}', '${EDGE_IDS.template}', '${EDGE_IDS.admin}',
    'draft', '[]'::jsonb);
 
+-- The seeded finding sits on an APPROVED inspection: operators only see a
+-- finding once its inspection is approved (migration 0093). EDGE_IDS.inspection
+-- stays a draft for the tests that add findings and evidence to it.
+insert into public.inspections
+  (id, site_id, template_id, inspector_id, status, answers, submitted_at, reviewed_at) values
+  ('${EDGE_IDS.inspectionApproved}', '${EDGE_IDS.siteA}', '${EDGE_IDS.template}', '${EDGE_IDS.admin}',
+   'approved', '[]'::jsonb, now() - interval '2 days', now() - interval '1 day');
+
 insert into public.findings
   (id, inspection_id, site_id, title, severity, created_by_id) values
-  ('${EDGE_IDS.findingA}', '${EDGE_IDS.inspection}', '${EDGE_IDS.siteA}',
+  ('${EDGE_IDS.findingA}', '${EDGE_IDS.inspectionApproved}', '${EDGE_IDS.siteA}',
    'Unguarded jaw crusher', 'high', '${EDGE_IDS.admin}');
 
 insert into public.corrective_actions

@@ -342,7 +342,36 @@ function generalPushKey(event) {
   }
 }
 
+// ---- App-icon badge (Badging API). The count says HOW MANY things are waiting, never what. The page (src/lib/app-badge.ts) sets
+// it from the bell's unread count; while the app is closed each push adds one. The running count lives in a tiny Cache entry so
+// the page and this worker continue from the same number. The cache name deliberately does not start with "mineguard-"
+// (the shell upgrade in `activate` must not wipe it). Best-effort: any failure is swallowed.
+const BADGE_CACHE = "mgbadge-v1";
+const BADGE_MAX = 99;
+const badgeKey = () => new URL("./__mg_badge__", self.registration.scope).href;
+async function readBadge() {
+  try {
+    const hit = await (await caches.open(BADGE_CACHE)).match(badgeKey());
+    const n = hit ? parseInt(await hit.text(), 10) : 0;
+    return Number.isFinite(n) && n > 0 ? Math.min(n, BADGE_MAX) : 0;
+  } catch (e) { return 0; }
+}
+async function bumpBadgeNow() {
+  try {
+    // someone is looking at the app: the page keeps the badge in step with the bell, so do not count this push twice
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (wins.some((w) => w.visibilityState === "visible")) return;
+    const n = Math.min((await readBadge()) + 1, BADGE_MAX);
+    await (await caches.open(BADGE_CACHE)).put(badgeKey(), new Response(String(n)));
+    if (self.navigator && typeof self.navigator.setAppBadge === "function") await self.navigator.setAppBadge(n);
+  } catch (e) { /* unsupported browser or notifications not allowed: a badge is never worth losing the alert */ }
+}
+let badgeChain = Promise.resolve();
+// pushes can arrive back to back: serialise so none is lost to a read-modify-write race
+function bumpBadge() { badgeChain = badgeChain.then(bumpBadgeNow, bumpBadgeNow); return badgeChain; }
+
 self.addEventListener("push", (event) => {
+  event.waitUntil(bumpBadge());
   const gk = generalPushKey(event);
   if (gk) {
     const g = GENERAL_PUSH[gk];
