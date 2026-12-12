@@ -36,6 +36,7 @@ const PublicHelp = lazy(() => import("./pages/public/PublicHelp.tsx"));
 const PublicAbout = lazy(() => import("./pages/public/PublicAbout.tsx"));
 const AccountHome = lazy(() => import("./pages/account/AccountHome.tsx"));
 const ContentAdmin = lazy(() => import("./pages/ContentAdmin.tsx"));
+const MinistryNotices = lazy(() => import("./pages/MinistryNotices.tsx"));
 const Companies = lazy(() => import("./pages/Companies.tsx"));
 const RegistryLayout = lazy(() => import("./pages/RegistryLayout.tsx"));
 const CompanyDetail = lazy(() => import("./pages/CompanyDetail.tsx"));
@@ -45,6 +46,7 @@ const AdminUsers = lazy(() => import("./pages/AdminUsers.tsx"));
 const SiteRequests = lazy(() => import("./pages/SiteRequests.tsx"));
 const OperatorAnalytics = lazy(() => import("./pages/operate/OperatorAnalytics.tsx"));
 const OperatorActivity = lazy(() => import("./pages/operate/OperatorActivity.tsx"));
+const OperatorNotices = lazy(() => import("./pages/operate/OperatorNotices.tsx"));
 const OperatorCompany = lazy(() => import("./pages/operate/OperatorCompany.tsx"));
 const OperatorSiteRequests = lazy(() => import("./pages/operate/OperatorSiteRequests.tsx"));
 const Invitation = lazy(() => import("./pages/Invitation.tsx"));
@@ -221,6 +223,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="team" element={<OperatorTeam />} />
               <Route path="company" element={<OperatorCompany />} />
               <Route path="activity" element={<OperatorActivity />} />
+              <Route path="notices" element={<OperatorNotices />} />
               <Route path="analytics" element={<OperatorAnalytics />} />
               <Route path="site-requests" element={<OperatorSiteRequests />} />
               {/* The operator shell leaves each page to own its gutter, but the profile page is
@@ -276,6 +279,7 @@ createRoot(document.getElementById("root")!).render(
               <Route path="community" element={<Community />} />
               <Route path="feedback" element={<FeedbackInbox />} />
               <Route path="content" element={<ContentAdmin />} />
+              <Route path="notices" element={<MinistryNotices />} />
               {/* Worker Voice → Ministry (0050): reviewers only; the database is the access boundary */}
               <Route path="voice-ministry" element={<MinistryVoiceReview />} />
               <Route path="audit" element={<Audit />} />
