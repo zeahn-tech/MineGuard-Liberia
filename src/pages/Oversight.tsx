@@ -10,15 +10,17 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { Link } from "react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { csvFile, downloadFile } from "@/lib/export-csv";
 import {
-  DEFAULT_OVERSIGHT_FILTER, OVERSIGHT_EXPORT_COLUMNS, filterOversight, sortOversight,
+  DEFAULT_OVERSIGHT_FILTER, oversightExportColumns, filterOversight, sortOversight,
   type OversightFilter, type OversightRow, type OversightSortKey, type SortDir,
 } from "@/lib/oversight-table";
+import { ministrySummary } from "@/lib/ministry-voice-review";
+import { canSeeMinistryVoice, voiceByCompany, type CompanyVoice } from "@/lib/oversight-voice";
 import { companyRiskRollup, riskChartRows } from "@/lib/oversight-risk";
 import { OversightCharts } from "@/components/OversightCharts";
 import { PageLoading } from "@/components/PageLoading";
@@ -44,6 +46,17 @@ export default function Oversight() {
   const isAdmin = user?.role === "admin";
   const pending = (requests ?? []).filter((r) => r.status === "pending").length;
 
+  // Worker Voice counts: Ministry reviewers only. The database refuses everyone else, so a failed call
+  // simply leaves the columns hidden.
+  const showVoice = canSeeMinistryVoice(user);
+  const [voice, setVoice] = useState<Map<string, CompanyVoice> | null>(null);
+  useEffect(() => {
+    if (!showVoice) return;
+    let live = true;
+    ministrySummary().then((s) => live && setVoice(voiceByCompany(s.by_company))).catch(() => live && setVoice(null));
+    return () => { live = false; };
+  }, [showVoice]);
+  const hasVoice = showVoice && voice !== null;
   const riskByCompany = useMemo(
     () => (siteList && riskScores ? companyRiskRollup(siteList, riskScores) : undefined),
     [siteList, riskScores],
@@ -51,9 +64,14 @@ export default function Oversight() {
   const rows: OversightRow[] | undefined = useMemo(
     () => baseRows?.map((r) => {
       const c = riskByCompany?.get(r.organizationId);
-      return c ? { ...r, topRisk: c.top, avgRisk: c.avg } : r;
+      const v = voice?.get(r.organizationId);
+      return {
+        ...r,
+        ...(c ? { topRisk: c.top, avgRisk: c.avg } : {}),
+        ...(voice ? { voiceOpen: v?.open ?? 0, voiceSerious: v?.seriousOpen ?? 0 } : {}),
+      };
     }),
-    [baseRows, riskByCompany],
+    [baseRows, riskByCompany, voice],
   );
   const riskRows = useMemo(() => (rows && riskByCompany ? riskChartRows(rows, riskByCompany) : []), [rows, riskByCompany]);
   const [filter, setFilter] = useState<OversightFilter>(DEFAULT_OVERSIGHT_FILTER);
@@ -62,10 +80,10 @@ export default function Oversight() {
     const kept = filterOversight(rows ?? [], filter);
     return sort ? sortOversight(kept, sort.key, sort.dir) : kept;
   }, [rows, filter, sort]);
-  const filtering = filter.query.trim() !== "" || filter.status !== "all" || filter.onlyOverdue;
+  const filtering = filter.query.trim() !== "" || filter.status !== "all" || filter.onlyOverdue || filter.seriousVoice;
   const toggleSort = (key: OversightSortKey) =>
     setSort((s) => (s?.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "name" ? "asc" : "desc" }));
-  const exportCsv = () => downloadFile(csvFile(shown, OVERSIGHT_EXPORT_COLUMNS, "company-oversight"));
+  const exportCsv = () => downloadFile(csvFile(shown, oversightExportColumns(hasVoice), "company-oversight"));
   const sortHead = (key: OversightSortKey, label: string) => (
     <th
       className="px-3 py-2 font-medium"
@@ -107,6 +125,13 @@ export default function Oversight() {
               <Link to="/portal/site-requests" className="underline underline-offset-2">{pending} site request{pending === 1 ? "" : "s"} waiting for review</Link>
             </p>
           )}
+          {hasVoice && rows.filter((r) => (r.voiceSerious ?? 0) > 0).length > 0 && (
+            <p className="text-sm">
+              <Link to="/portal/voice-ministry" className="underline underline-offset-2">
+                {rows.filter((r) => (r.voiceSerious ?? 0) > 0).length} compan{rows.filter((r) => (r.voiceSerious ?? 0) > 0).length === 1 ? "y has" : "ies have"} serious worker reports waiting for review
+              </Link>
+            </p>
+          )}
           {rows.length === 0 ? (
             <EmptyState title="No companies in your scope" why="Companies appear here once they have sites you are responsible for." />
           ) : (
@@ -138,6 +163,16 @@ export default function Oversight() {
                 />
                 Overdue actions only
               </label>
+              {hasVoice && (
+                <label className="inline-flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={filter.seriousVoice}
+                    onChange={(e) => setFilter({ ...filter, seriousVoice: e.target.checked })}
+                  />
+                  Serious worker reports only
+                </label>
+              )}
               <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={shown.length === 0}>
                 <Download className="size-4" aria-hidden /> Export CSV
               </Button>
@@ -152,7 +187,7 @@ export default function Oversight() {
               <EmptyState title="No companies match" why="Clear the search or filters to see every company in your scope." />
             ) : (
             <div className="overflow-x-auto rounded-md border">
-              <table className="w-full min-w-[48rem] text-left text-sm">
+              <table className="w-full min-w-[56rem] text-left text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
                     {sortHead("name", "Company")}
@@ -160,6 +195,8 @@ export default function Oversight() {
                     {sortHead("openActions", "Open actions")}
                     {sortHead("overdueActions", "Overdue")}
                     {sortHead("incidents30d", "Incidents (30 d)")}
+                    {hasVoice && sortHead("voiceOpen", "Worker reports (open)")}
+                    {hasVoice && sortHead("voiceSerious", "Serious")}
                     {sortHead("topRisk", "Top site risk")}
                     {sortHead("avgRisk", "Avg site risk")}
                     {sortHead("lastInspection", "Last inspection")}
@@ -181,6 +218,12 @@ export default function Oversight() {
                       <td className="px-3 py-2 tabular-nums">{r.openActions}</td>
                       <td className={`px-3 py-2 tabular-nums ${r.overdueActions > 0 ? "font-medium text-destructive" : ""}`}>{r.overdueActions}</td>
                       <td className="px-3 py-2 tabular-nums">{r.incidents30d}</td>
+                      {hasVoice && <td className="px-3 py-2 tabular-nums">{r.voiceOpen ?? 0}</td>}
+                      {hasVoice && (
+                        <td className={`px-3 py-2 tabular-nums ${(r.voiceSerious ?? 0) > 0 ? "font-medium text-destructive" : ""}`}>
+                          {r.voiceSerious ?? 0}
+                        </td>
+                      )}
                       <td className="px-3 py-2 tabular-nums">{r.topRisk ?? "—"}</td>
                       <td className="px-3 py-2 tabular-nums">{r.avgRisk ?? "—"}</td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">{r.lastInspection ? new Date(r.lastInspection).toLocaleDateString() : "—"}</td>
