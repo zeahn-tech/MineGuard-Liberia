@@ -17,8 +17,9 @@ import { Input } from "@/components/ui/input";
 import { csvFile, downloadFile } from "@/lib/export-csv";
 import {
   DEFAULT_OVERSIGHT_FILTER, OVERSIGHT_EXPORT_COLUMNS, filterOversight, sortOversight,
-  type OversightFilter, type OversightSortKey, type SortDir,
+  type OversightFilter, type OversightRow, type OversightSortKey, type SortDir,
 } from "@/lib/oversight-table";
+import { companyRiskRollup, riskChartRows } from "@/lib/oversight-risk";
 import { OversightCharts } from "@/components/OversightCharts";
 import { PageLoading } from "@/components/PageLoading";
 import { EmptyState } from "@/components/EmptyState";
@@ -36,11 +37,25 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "ba
 
 export default function Oversight() {
   const { user } = useAuth();
-  const rows = useQuery(api.oversight.list);
+  const baseRows = useQuery(api.oversight.list);
+  const siteList = useQuery(api.sites.list);
+  const riskScores = useQuery(api.sites.riskScores);
   const requests = useQuery(api.siteRequests.list);
   const isAdmin = user?.role === "admin";
   const pending = (requests ?? []).filter((r) => r.status === "pending").length;
 
+  const riskByCompany = useMemo(
+    () => (siteList && riskScores ? companyRiskRollup(siteList, riskScores) : undefined),
+    [siteList, riskScores],
+  );
+  const rows: OversightRow[] | undefined = useMemo(
+    () => baseRows?.map((r) => {
+      const c = riskByCompany?.get(r.organizationId);
+      return c ? { ...r, topRisk: c.top, avgRisk: c.avg } : r;
+    }),
+    [baseRows, riskByCompany],
+  );
+  const riskRows = useMemo(() => (rows && riskByCompany ? riskChartRows(rows, riskByCompany) : []), [rows, riskByCompany]);
   const [filter, setFilter] = useState<OversightFilter>(DEFAULT_OVERSIGHT_FILTER);
   const [sort, setSort] = useState<{ key: OversightSortKey; dir: SortDir } | null>(null);
   const shown = useMemo(() => {
@@ -86,7 +101,7 @@ export default function Oversight() {
             <Stat label="Overdue actions" value={sum("overdueActions")} tone="bad" />
             <Stat label="Incidents (30 days)" value={sum("incidents30d")} />
           </div>
-          <OversightCharts rows={rows} />
+          <OversightCharts rows={rows} riskRows={riskRows} />
           {isAdmin && pending > 0 && (
             <p className="text-sm">
               <Link to="/portal/site-requests" className="underline underline-offset-2">{pending} site request{pending === 1 ? "" : "s"} waiting for review</Link>
@@ -130,11 +145,14 @@ export default function Oversight() {
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {filtering ? `Showing ${shown.length} of ${rows.length} companies` : `${rows.length} ${rows.length === 1 ? "company" : "companies"}`}
             </p>
+            <p className="text-xs text-muted-foreground">
+              Risk scores are computed from each site's records under the current risk configuration. They are decision support only, not a determination about a company.
+            </p>
             {shown.length === 0 ? (
               <EmptyState title="No companies match" why="Clear the search or filters to see every company in your scope." />
             ) : (
             <div className="overflow-x-auto rounded-md border">
-              <table className="w-full min-w-[40rem] text-left text-sm">
+              <table className="w-full min-w-[48rem] text-left text-sm">
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr>
                     {sortHead("name", "Company")}
@@ -142,6 +160,8 @@ export default function Oversight() {
                     {sortHead("openActions", "Open actions")}
                     {sortHead("overdueActions", "Overdue")}
                     {sortHead("incidents30d", "Incidents (30 d)")}
+                    {sortHead("topRisk", "Top site risk")}
+                    {sortHead("avgRisk", "Avg site risk")}
                     {sortHead("lastInspection", "Last inspection")}
                   </tr>
                 </thead>
@@ -161,6 +181,8 @@ export default function Oversight() {
                       <td className="px-3 py-2 tabular-nums">{r.openActions}</td>
                       <td className={`px-3 py-2 tabular-nums ${r.overdueActions > 0 ? "font-medium text-destructive" : ""}`}>{r.overdueActions}</td>
                       <td className="px-3 py-2 tabular-nums">{r.incidents30d}</td>
+                      <td className="px-3 py-2 tabular-nums">{r.topRisk ?? "—"}</td>
+                      <td className="px-3 py-2 tabular-nums">{r.avgRisk ?? "—"}</td>
                       <td className="px-3 py-2 text-xs text-muted-foreground">{r.lastInspection ? new Date(r.lastInspection).toLocaleDateString() : "—"}</td>
                     </tr>
                   ))}

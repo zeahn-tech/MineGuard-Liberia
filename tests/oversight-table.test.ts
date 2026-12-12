@@ -36,8 +36,8 @@ describe("oversight table tools", () => {
   });
   test("CSV carries the filtered rows with an ISO inspection date and a blank for none", () => {
     const csv = toCsv(sortOversight(rows, "name", "asc"), OVERSIGHT_EXPORT_COLUMNS).split("\r\n");
-    expect(csv[0].replace("\uFEFF", "")).toBe("Company,Status,Sites,Open actions,Overdue actions,Incidents (30 days),Last inspection");
-    expect(csv[1]).toBe("Atlantic Iron,suspended,5,0,0,0,");
-    expect(csv[2]).toBe("Bomi Gold,approved,3,0,2,0,2026-11-01");
+    expect(csv[0].replace("\uFEFF", "")).toBe("Company,Status,Sites,Open actions,Overdue actions,Incidents (30 days),Highest site risk score,Average site risk score,Last inspection");
+    expect(csv[1]).toBe("Atlantic Iron,suspended,5,0,0,0,,,");
+    expect(csv[2]).toBe("Bomi Gold,approved,3,0,2,0,,,2026-11-01");
   });
 });

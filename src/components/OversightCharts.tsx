@@ -11,14 +11,18 @@ const ACTIONS = {
   overdue: { label: "Overdue", theme: COLORS.red },
   withinDeadline: { label: "Open, within deadline", theme: COLORS.navy },
 } satisfies ChartConfig;
+const RISK = { top: { label: "Highest site risk score", theme: COLORS.red } } satisfies ChartConfig;
 const INCIDENTS = { incidents30d: { label: "Incidents (30 days)", theme: COLORS.amber } } satisfies ChartConfig;
 
 const clip = (v: string) => (v.length > 20 ? `${v.slice(0, 19)}…` : v);
 
 export function OversightCharts({
   rows,
+  riskRows = [],
 }: {
   rows: { name: string; openActions: number; overdueActions: number; incidents30d: number }[];
+  /** Highest site risk score per company, already sorted (lib/oversight-risk). */
+  riskRows?: { name: string; top: number }[];
 }) {
   const data = companyChartRows(rows);
   if (data.length === 0) return null;
@@ -62,6 +66,28 @@ export function OversightCharts({
                 <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                 <Bar dataKey="incidents30d" fill="var(--color-incidents30d)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
                   <LabelList dataKey="incidents30d" position="right" fontSize={10} />
+                </Bar>
+              </BarChart>
+            </ChartContainer>
+          </div>
+        </figure>
+      )}
+      {riskRows.length > 0 && (
+        <figure className="min-w-0 border border-border bg-card p-4">
+          <figcaption className="kicker">Highest site risk score by company</figcaption>
+          <div
+            role="img"
+            aria-label={`Highest site risk score by company. ${riskRows.map((d) => `${d.name}: ${d.top}`).join("; ")}`}
+            className="mt-2"
+          >
+            <ChartContainer config={RISK} className="aspect-auto w-full" style={{ height: rowsHeight(riskRows.length) }}>
+              <BarChart data={riskRows} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
+                <CartesianGrid horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={clip} />
+                <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                <Bar dataKey="top" fill="var(--color-top)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="top" position="right" fontSize={10} />
                 </Bar>
               </BarChart>
             </ChartContainer>
