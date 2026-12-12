@@ -28,6 +28,7 @@ import {
   X,
   MessageSquareWarning,
   Building2,
+  Landmark,
   MapPin,
   Mail,
   UserCog,
@@ -50,6 +51,8 @@ const KIND_ICON = {
   org_site_request: MapPin,
   // inspection assignments (migration 0082)
   inspection_assignment: ClipboardCheck,
+  // Ministry notice to company administrators (migration 0095)
+  ministry_notice: Landmark,
 } as const;
 
 export interface BellNotification {

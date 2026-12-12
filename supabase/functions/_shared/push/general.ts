@@ -7,10 +7,10 @@
 // ---------------------------------------------------------------------------
 import { classifyPushStatus, endpointAllowed } from "../emergency/dispatch.ts";
 
-/** The ten approved categories (must equal public.mg_push_categories()). Anything else is never sent. */
+/** The eleven approved categories (must equal public.mg_push_categories()). Anything else is never sent. */
 export const GENERAL_PUSH_CATEGORIES = [
   "company_invitation", "company_join_request", "join_decision", "membership_decision", "role_change",
-  "company_status", "site_status", "ca_deadline", "ca_decision", "inspection_assignment",
+  "company_status", "site_status", "ca_deadline", "ca_decision", "inspection_assignment", "ministry_notice",
 ] as const;
 export type GeneralPushCategory = (typeof GENERAL_PUSH_CATEGORIES)[number];
 

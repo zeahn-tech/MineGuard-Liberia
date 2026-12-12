@@ -310,7 +310,7 @@ function voicePushKind(event) {
 }
 
 /* GENERAL PUSH (versioned, content-free). The payload is {"v":1,"t":"gn","c":"<category>"}; the category must be one of
- * the nine approved ones below or the message is shown with the same generic wording. The wording is deliberately IDENTICAL for every
+ * the eleven approved ones below or the message is shown with the same generic wording. The wording is deliberately IDENTICAL for every
  * category so a lock screen never reveals what kind of event it is (only the per-category tag differs, so messages do not replace each other).
  * The wording and the route are FIXED here:
  * nothing in the payload (no text, no URL, no id) ever reaches the notification or controls where a tap goes. The route is
@@ -328,6 +328,7 @@ const GENERAL_PUSH = {
   ca_deadline: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ca-deadline" },
   ca_decision: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ca-decision" },
   inspection_assignment: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-inspection-assignment" },
+  ministry_notice: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ministry-notice" },
   generic: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-generic" },
 };
 function generalPushKey(event) {
