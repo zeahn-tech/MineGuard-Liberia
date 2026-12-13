@@ -776,6 +776,45 @@ describe("site coordinates: nothing silently unmappable", () => {
     }
   });
 
+  test("a site with an unusable position keeps its outline, and is listed in siteRegistry by status", async () => {
+    await insertSite(SITE_BAD, "MGL-BOMI-9904", "Outline Without Point Probe", 9.43, null);
+    await adminExec(
+      asAdmin(`insert into public.site_boundaries (site_id, geometry_geojson, source, geo_verified)
+               values ('${SITE_BAD}', '${POLY(-10.9, 6.8)}'::jsonb, 'cadastre_2024', true)`),
+    );
+    try {
+      setIdentity(f.admin);
+      const d = await feed();
+      expect(d.features.find((x) => x.id === SITE_BAD)).toBeUndefined(); // the point is still never plotted
+      expect(d.siteBoundaries.some((b) => b.siteId === SITE_BAD)).toBe(true); // …but its own outline is not dropped
+      expect(d.siteRegistry[SITE_BAD]).toEqual({ status: "active", county: "Bomi" });
+      // every site the caller can see is in the registry, placed or not
+      for (const x of d.features.filter((x) => x.layer === "sites")) expect(d.siteRegistry[x.id]).toBeDefined();
+    } finally {
+      await adminExec(
+        `set session_replication_role = replica;
+         delete from public.site_boundaries where site_id = '${SITE_BAD}';
+         set session_replication_role = origin;`,
+      );
+      await cleanup();
+    }
+  });
+
+  test("the page: 'Sites shown' governs a site's records and outline, and the marker order is nested, not stacked", () => {
+    const src = readFileSync(join(ROOT, "src/pages/NationalMap.tsx"), "utf8");
+    expect(src).toContain("siteShown(f.siteId)"); // incidents/inspections/observations/risk follow their site
+    expect(src).toContain("siteShown(b.siteId)"); // so does the outline
+    expect(src).toContain("zIndexOffset={zOffsetFor(");
+    expect(src).toContain("not placed"); // chips say how many sites of a status have no position
+  });
+
+  test("symbolSvg draws an optional status letter and is unchanged without it", () => {
+    const st = styleFor("sites", "verified");
+    expect(symbolSvg(st, 30, undefined, false, "S")).toContain(">S</text>");
+    expect(symbolSvg(st, 30)).not.toContain("<text");
+    expect(symbolSvg(st, 30, undefined, false, undefined)).toBe(symbolSvg(st, 30));
+  });
+
   test("migration 0017 repairs ONLY labelled demo rows (real data is never touched)", async () => {
     await insertSite(SITE_DEMO, "MGL-BOMI-9902", "Demo Probe — Zorzor", 9.4236, DEMO_NOTE);
     await insertSite(SITE_REAL, "MGL-BOMI-9903", "Real Operator Site", 9.4236, null);

@@ -51,13 +51,33 @@ import { suggestQuery, vocabularyOf } from "@/lib/did-you-mean";
 
 const LEVELS: GeoVerificationLevel[] = ["verified", "unverified", "reported"];
 
+// Records of a site are drawn AT the site's position, so markers share a point. They are nested instead of
+// hidden behind each other: the site is the largest symbol and sits at the bottom, records on it are smaller,
+// and the risk indicator is the smallest, in the centre (z-index offsets below keep that order).
+const LAYER_MARKER_SIZE: Record<GeoLayer, number> = {
+  sites: 30,
+  site_boundaries: 24,
+  admin_boundaries: 24,
+  incidents: 24,
+  inspections: 24,
+  observations: 24,
+  community_reports: 24,
+  risk_indicators: 18,
+};
+const LAYER_Z_OFFSET: Partial<Record<GeoLayer, number>> = { sites: 0, risk_indicators: 2000 };
+const zOffsetFor = (layer: GeoLayer) => LAYER_Z_OFFSET[layer] ?? 1000;
+
+/** A site's registry status when it is not simply "active": a letter on its marker. */
+const REGISTRY_TAG: Record<string, string> = { suspended: "S", pending_verification: "P", closed: "C" };
+
 function markerIcon(item: ClusterOrPoint, halo = false): L.DivIcon {
   const f = item.feature;
   const style = styleFor(f.layer, item.level);
-  const size = item.cluster ? 34 : 24;
+  const size = item.cluster ? 34 : LAYER_MARKER_SIZE[f.layer];
+  const tag = !item.cluster && f.layer === "sites" && f.status ? REGISTRY_TAG[f.status] : undefined;
   return L.divIcon({
     className: "mg-gis-marker",
-    html: symbolSvg(style, size, item.cluster ? item.count : undefined, halo),
+    html: symbolSvg(style, size, item.cluster ? item.count : undefined, halo, tag),
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
   });
@@ -172,6 +192,7 @@ export default function NationalMap() {
   const excluded = useMemo(() => data?.excluded ?? {}, [data]);
   const adminBoundaries = useMemo(() => data?.adminBoundaries ?? [], [data]);
   const siteBoundaries = useMemo(() => data?.siteBoundaries ?? [], [data]);
+  const siteRegistry = useMemo(() => data?.siteRegistry ?? {}, [data]);
 
   // Toggles are OVERRIDES on top of each layer's default, so layers that
   // arrive after first render get their defaults (no empty initial state).
@@ -216,12 +237,21 @@ export default function NationalMap() {
 
   const counties = useMemo(() => countiesIn(features), [features]);
 
+  // "Sites shown" governs a site AND everything drawn at it (incidents, inspections, observations, risk
+  // indicators) and its outline: hiding suspended sites must not leave their records floating on the map.
+  const siteShown = useCallback(
+    (siteId?: string) => {
+      if (!siteId) return true;
+      const st = siteRegistry[siteId]?.status;
+      return !st || registryShown.includes(st);
+    },
+    [siteRegistry, registryShown],
+  );
+
   const visibleFeatures = useMemo(
     () =>
       applyFilters(
-        features.filter(
-          (f) => visibleLayers[f.layer] && (f.layer !== "sites" || !f.status || registryShown.includes(f.status)),
-        ),
+        features.filter((f) => visibleLayers[f.layer] && siteShown(f.siteId)),
         filters,
       ).filter(
         (f) => {
@@ -231,7 +261,7 @@ export default function NationalMap() {
           return st !== undefined && statusFilter.includes(st);
         },
       ),
-    [features, visibleLayers, filters, statusFilter, statusBySite, registryShown],
+    [features, visibleLayers, filters, statusFilter, statusBySite, siteShown],
   );
 
   const items = useMemo(() => {
@@ -249,10 +279,6 @@ export default function NationalMap() {
     return out;
   }, [visibleFeatures, layers, zoom]);
 
-  const siteCounty = useMemo(
-    () => new Map(features.filter((f) => f.layer === "sites").map((f) => [f.id, f.county])),
-    [features],
-  );
   const levelAllowed = useCallback(
     (verified: boolean) =>
       !filters.levels.length || filters.levels.includes(verified ? "verified" : "unverified"),
@@ -264,10 +290,11 @@ export default function NationalMap() {
         ? siteBoundaries.filter(
             (b) =>
               levelAllowed(b.geoVerified) &&
-              (!filters.counties.length || filters.counties.includes(siteCounty.get(b.siteId) ?? "")),
+              siteShown(b.siteId) &&
+              (!filters.counties.length || filters.counties.includes(siteRegistry[b.siteId]?.county ?? "")),
           )
         : [],
-    [siteBoundaries, visibleLayers, filters.counties, siteCounty, levelAllowed],
+    [siteBoundaries, visibleLayers, filters.counties, siteRegistry, siteShown, levelAllowed],
   );
   const shownAdminBoundaries = useMemo(
     () =>
@@ -315,6 +342,19 @@ export default function NationalMap() {
     return counts;
   }, [features, adminBoundaries, siteBoundaries]);
   const excludedTotal = Object.values(excluded).reduce((a, b) => a + (b ?? 0), 0);
+  // Sites the caller may see but that have no usable position, by registry status (so a "(0)" chip is not
+  // mistaken for "no such sites").
+  const unplacedByStatus = useMemo(() => {
+    const placed = new Set(features.filter((f) => f.layer === "sites").map((f) => f.id));
+    const m: Record<string, number> = {};
+    for (const [id, s] of Object.entries(siteRegistry))
+      if (!placed.has(id)) m[s.status] = (m[s.status] ?? 0) + 1;
+    return m;
+  }, [features, siteRegistry]);
+  const hasTaggedSites = visibleFeatures.some(
+    (f) => f.layer === "sites" && !!f.status && REGISTRY_TAG[f.status] !== undefined,
+  );
+  const hasNestedLayers = visibleFeatures.some((f) => f.layer !== "sites");
 
   const mismatchCount = visibleFeatures.filter((f) => f.layer === "sites" && f.positionCheck === "mismatch").length;
   const unverifiedCount = visibleFeatures.filter((f) => f.verification !== "verified").length;
@@ -385,16 +425,27 @@ export default function NationalMap() {
       </header>
 
       {excludedTotal > 0 && (
-        <p role="status" className="rounded-sm border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed">
-          <strong>{excludedTotal}</strong> record{excludedTotal === 1 ? "" : "s"} you can see{" "}
-          {excludedTotal === 1 ? "is" : "are"} not on the map because{" "}
-          {excludedTotal === 1 ? "it has" : "they have"} no coordinates, or coordinates outside Liberia (
-          {Object.entries(excluded)
-            .map(([layer, n]) => `${layers.find((l) => l.id === layer)?.label ?? layer}: ${n}`)
-            .join(" · ")}
-          ). Liberia is west of the prime meridian, so longitudes are negative (for example −9.43, not 9.43).
-          Correct the site&apos;s coordinates on the Sites page.
-        </p>
+        <div role="status" className="rounded-sm border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed">
+          <p>
+            <strong>{excludedTotal}</strong> record{excludedTotal === 1 ? "" : "s"} you can see{" "}
+            {excludedTotal === 1 ? "is" : "are"} not on the map:
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {Object.entries(excluded)
+              .filter(([, n]) => (n ?? 0) > 0)
+              .map(([layer, n]) => (
+                <li key={layer}>
+                  <strong>{layers.find((l) => l.id === layer)?.label ?? layer}: {n}</strong> — {EXCLUDED_REASON[layer] ?? "no usable position."}
+                </li>
+              ))}
+          </ul>
+          {(excluded.sites ?? 0) > 0 && (
+            <p className="mt-1">
+              Liberia is west of the prime meridian, so longitudes are negative (for example −9.43, not 9.43).
+              Correct a site&apos;s coordinates on the Sites page.
+            </p>
+          )}
+        </div>
       )}
 
       <div className="space-y-2 border-b border-border pb-3">
@@ -402,6 +453,7 @@ export default function NationalMap() {
           {layers.map((cfg) => {
             const on = visibleLayers[cfg.id];
             const count = layerCounts[cfg.id] ?? 0;
+            const unplaced = excluded[cfg.id] ?? 0;
             return (
               <button
                 key={cfg.id}
@@ -411,10 +463,20 @@ export default function NationalMap() {
                   on ? "bg-background border-border shadow-sm" : "border-dashed border-border bg-transparent text-muted-foreground hover:bg-accent"
                 }`}
                 onClick={() => toggleLayer(cfg.id, on)}
-                title={count === 0 && !loading ? "No records loaded for this layer yet" : undefined}
+                title={
+                  unplaced > 0
+                    ? `${count} shown on the map; ${unplaced} more cannot be placed (see the note above the map).`
+                    : count === 0 && !loading
+                      ? "No records loaded for this layer yet"
+                      : undefined
+                }
               >
                 {cfg.label}
-                {!loading && <span className="ml-1.5 text-muted-foreground">({count})</span>}
+                {!loading && (
+                  <span className="ml-1.5 text-muted-foreground">
+                    ({unplaced > 0 ? `${count} of ${count + unplaced}` : count})
+                  </span>
+                )}
               </button>
             );
           })}
@@ -461,11 +523,12 @@ export default function NationalMap() {
             </button>
           )}
         </div>
-        {features.some((f) => f.layer === "sites") && (
+        {(features.some((f) => f.layer === "sites") || Object.keys(siteRegistry).length > 0) && (
           <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Site registration filter">
             <span className="text-muted-foreground">Sites shown:</span>
             {REGISTRY_STATUSES.map(([k, label]) => {
               const n = features.filter((f) => f.layer === "sites" && f.status === k).length;
+              const unplaced = unplacedByStatus[k] ?? 0;
               return (
                 <button
                   key={k}
@@ -476,7 +539,8 @@ export default function NationalMap() {
                     registryShown.includes(k) ? "bg-accent border-ring" : "border-border opacity-70 hover:opacity-100"
                   }`}
                 >
-                  {label} ({n})
+                  {label} ({n}
+                  {unplaced > 0 ? ` +${unplaced} not placed` : ""})
                 </button>
               );
             })}
@@ -504,8 +568,10 @@ export default function NationalMap() {
                 {STATUS_META[k].glyph} {STATUS_META[k].label}
               </button>
             ))}
-            {statusFilter.length > 0 && (
+            {statusFilter.length > 0 ? (
               <span className="text-muted-foreground">Showing site-linked records only.</span>
+            ) : (
+              <span className="text-muted-foreground">Filter only — tap a site to see its status.</span>
             )}
           </div>
         )}
@@ -536,6 +602,7 @@ export default function NationalMap() {
                     key={it.feature.id}
                     position={[it.feature.lat, it.feature.lng]}
                     icon={markerIcon(it, mapStyle === "satellite")}
+                    zIndexOffset={zOffsetFor(it.feature.layer)}
                     title={it.cluster ? `${it.count} records — ${it.feature.label}` : it.feature.label}
                   >
                     <Popup>
@@ -660,6 +727,14 @@ export default function NationalMap() {
         ))}
       </div>
 
+      {(hasTaggedSites || hasNestedLayers) && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {hasNestedLayers &&
+            "Records of a site are drawn on the site itself: the site is the large diamond, its incidents, inspections and observations are circles or squares on it, and its risk indicator is the small diamond in the centre. "}
+          {hasTaggedSites && "A letter on a site marker is its registration status: S suspended · P pending verification · C closed."}
+        </p>
+      )}
+
       {boundarySources.length > 0 && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           Boundary data: {boundarySources.join(" · ")}
@@ -680,6 +755,15 @@ export default function NationalMap() {
 
 /** Popup summary for a site marker. Status is decision support with the
  *  documented rules (src/lib/site-status.ts) — never a safety verdict. */
+const EXCLUDED_REASON: Record<string, string> = {
+  sites: "no coordinates, or coordinates outside Liberia.",
+  incidents: "their site has no usable position.",
+  inspections: "no usable position of their own or of their site.",
+  observations: "no usable position of their own or of their site.",
+  community_reports:
+    "the public report has no usable coordinates (they are left unplotted, never guessed). They stay on the Community Reports page for triage.",
+};
+
 const REGISTRY_STATUSES: [string, string][] = [
   ["active", "Active"],
   ["pending_verification", "Pending verification"],

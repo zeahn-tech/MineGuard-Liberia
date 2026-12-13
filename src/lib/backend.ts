@@ -6960,6 +6960,10 @@ export interface MapFeedPayload {
    *  without its minus sign), by layer. They are never plotted at a guessed
    *  location; the page tells the user how many were left off and why. */
   excluded: Partial<Record<GeoLayer, number>>;
+  /** EVERY site the caller may see (placed on the map or not): registry status and county by site id. The page
+   *  uses it so the "Sites shown" filter also governs the records and outlines that belong to a site, and so it
+   *  can say how many sites of each status could not be placed. */
+  siteRegistry: Record<string, { status: string; county?: string }>;
 }
 
 function assertBoundaryInput(args: {
@@ -7006,6 +7010,7 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
     adminBoundaries: [],
     siteBoundaries: [],
     excluded: {},
+    siteRegistry: {},
   };
   const uid = authUserId();
   if (!uid) return empty;
@@ -7013,10 +7018,16 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
   if (!profile || !profile.role) return empty;
   const staff = isStaffRole(profile.role);
 
-  const siteRows = await allRows<AnyRow>("sites");
+  const allSiteRows = await allRows<AnyRow>("sites");
   // Defence in depth only: RLS already scoped these rows server-side.
+  const siteRows = allSiteRows.filter((s) => canAccessSite(profile, mapSite(s)));
+  const siteRegistry: MapFeedPayload["siteRegistry"] = {};
+  for (const s of siteRows)
+    siteRegistry[String(s.id)] = {
+      status: String(s.status ?? ""),
+      county: typeof s.county === "string" ? s.county : undefined,
+    };
   const siteFeatures = siteRows
-    .filter((s) => canAccessSite(profile, mapSite(s)))
     .map(siteFeature)
     .filter((f): f is MapFeature => f !== null);
   const sites = indexSites(siteFeatures);
@@ -7074,11 +7085,13 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
   const adminBoundaries = adminRows
     .map(adminBoundaryFromRow)
     .filter((b) => parseBoundaryGeometry(b.geometryGeoJson) !== null);
+  // A site outline is its own validated geometry: it is kept for every site the caller may see, even when the
+  // site's point position is missing or unusable (that site is counted in `excluded`, its outline still draws).
   const siteBoundaries = siteBoundRows
     .map(siteBoundaryFromRow)
     .filter(
       (b) =>
-        sites.has(b.siteId) &&
+        siteRegistry[b.siteId] !== undefined &&
         parseBoundaryGeometry(b.geometryGeoJson) !== null,
     );
 
@@ -7088,6 +7101,7 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
     adminBoundaries,
     siteBoundaries,
     excluded,
+    siteRegistry,
   };
 }
 

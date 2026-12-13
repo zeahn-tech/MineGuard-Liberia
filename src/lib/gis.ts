@@ -634,7 +634,14 @@ export function provenanceLine(f: MapFeature): string {
 
 /** The ONE symbol renderer: map markers and legend swatches both call this,
  *  so what the legend shows is by construction what the map draws. */
-export function symbolSvg(style: StyleSpec, size = 22, badge?: number, halo = false): string {
+export function symbolSvg(
+  style: StyleSpec,
+  size = 22,
+  badge?: number,
+  halo = false,
+  /** One letter drawn in a small disc at the lower right (e.g. a site's registry status). */
+  tag?: string,
+): string {
   const c = size / 2;
   const r = size / 2 - style.weight - 1;
   const dash = style.dashArray ? ` stroke-dasharray="${style.dashArray}"` : "";
@@ -661,5 +668,8 @@ export function symbolSvg(style: StyleSpec, size = 22, badge?: number, halo = fa
     badge !== undefined
       ? `<text x="${c}" y="${c + 4}" text-anchor="middle" font-size="${Math.round(size / 2.6)}" font-weight="700" fill="#1a1410">${badge}</text>`
       : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${shape}${label}</svg>`;
+  const tagMark = tag
+    ? `<circle cx="${size - 5}" cy="${size - 5}" r="5" fill="#ffffff" stroke="#1a1410" stroke-width="1"/><text x="${size - 5}" y="${size - 2.2}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a1410">${tag}</text>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${shape}${label}${tagMark}</svg>`;
 }
