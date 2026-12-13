@@ -533,7 +533,9 @@ export default function NationalMap() {
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="Position verification filter">
           <span className="text-muted-foreground">Position:</span>
-          {LEVELS.map((l) => (
+          {/* The "unvetted public report" level can only match community reports, so it is offered only once at least one has a
+              position on the map (or while it is still selected, so it can always be switched off). */}
+          {LEVELS.filter((l) => l !== "reported" || (layerCounts.community_reports ?? 0) > 0 || filters.levels.includes("reported")).map((l) => (
             <button
               key={l}
               type="button"
