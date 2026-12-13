@@ -226,6 +226,25 @@ export async function listAlerts(): Promise<ListedAlert[]> {
   if (error) throw backendError(error);
   return (data ?? []) as ListedAlert[];
 }
+/** Slim, paged read of every alert the caller can see, for per-company roll-ups (listAlerts is capped at 100). */
+export type AlertRollupRow = Pick<ListedAlert, "id" | "site_id" | "severity" | "status">;
+export async function listAllAlertsForRollup(): Promise<AlertRollupRow[]> {
+  const PAGE = 500;
+  const out: AlertRollupRow[] = [];
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await supabase
+      .from("emergency_alerts")
+      .select("id, site_id, severity, status")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(page * PAGE, page * PAGE + PAGE - 1);
+    if (error) throw backendError(error);
+    const rows = (data ?? []) as AlertRollupRow[];
+    out.push(...rows);
+    if (rows.length < PAGE) break;
+  }
+  return out;
+}
 export const fetchDashboard = (id: string) => rpc<Dashboard>("mg_emergency_dashboard", { p_id: id });
 
 /** Ask the server-side dispatcher to hand queued push messages to the push service. The alert

@@ -6,18 +6,21 @@
 import { ChartCard } from "@/components/BarList";
 import { HBars } from "@/components/HBars";
 import { useMemo } from "react";
-import { assignmentsByCompany, pendingRequestsByCompany } from "@/lib/oversight-workflow";
+import { activeAlertsByCompany, assignmentsByCompany, jsaReviewByCompany, pendingRequestsByCompany } from "@/lib/oversight-workflow";
 import type { InspectionAssignment, SiteRequest } from "@/lib/types";
 
 const TOP = 10;
 
 export function OversightWorkflowCharts({
-  companies, sites, assignments, requests, now,
+  companies, sites, assignments, requests, alerts, jsas, now,
 }: {
   companies: readonly { organizationId: string; name: string }[];
   sites: readonly { _id: string; organizationId?: string }[] | undefined;
   assignments: InspectionAssignment[] | undefined;
   requests: SiteRequest[] | undefined;
+  /** Optional: null or undefined while loading or when the caller may not read them. */
+  alerts?: { site_id: string; status: string; severity: string }[] | null;
+  jsas?: { site_id: string; status: string }[] | null;
   now: number;
 }) {
   const names = useMemo(() => new Map(companies.map((c) => [c.organizationId, c.name])), [companies]);
@@ -34,7 +37,16 @@ export function OversightWorkflowCharts({
   const totalWaiting = requestRows.reduce((n, r) => n + r.pending, 0);
   const totalMismatch = requestRows.reduce((n, r) => n + r.mismatch, 0);
 
-  if (assignRows.length === 0 && requestRows.length === 0) return null;
+  const alertRows = useMemo(() => (alerts && sites ? activeAlertsByCompany(alerts, sites, names) : []), [alerts, sites, names]);
+  const jsaRows = useMemo(() => (jsas && sites ? jsaReviewByCompany(jsas, sites, names) : []), [jsas, sites, names]);
+  const alertTop = alertRows.slice(0, TOP);
+  const totalActive = alertRows.reduce((n, r) => n + r.active, 0);
+  const totalCritical = alertRows.reduce((n, r) => n + r.critical, 0);
+  const jsaTop = jsaRows.filter((r) => r.awaiting > 0).slice(0, TOP);
+  const totalAwaiting = jsaRows.reduce((n, r) => n + r.awaiting, 0);
+  const totalJsaRejected = jsaRows.reduce((n, r) => n + r.rejected, 0);
+
+  if (assignRows.length === 0 && requestRows.length === 0 && alertRows.length === 0 && jsaRows.length === 0) return null;
   return (
     <section aria-label="Company workflow charts" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
       {assignRows.length > 0 && (
@@ -67,6 +79,34 @@ export function OversightWorkflowCharts({
             showShare={false}
             labelWidth={150}
           />
+        </ChartCard>
+      )}
+      {alertRows.length > 0 && (
+        <ChartCard
+          title="Active emergency alerts"
+          note={`${totalActive} active${totalCritical > 0 ? `, ${totalCritical} critical` : ""}, across ${alertRows.length} ${alertRows.length === 1 ? "company" : "companies"}.${alertRows.length > TOP ? ` Top ${TOP} shown.` : ""}`}
+        >
+          <HBars
+            ariaLabel={`Active emergency alerts by company. ${alertTop.map((r) => `${r.name}: ${r.active}${r.critical ? `, ${r.critical} critical` : ""}`).join("; ")}`}
+            rows={alertTop.map((r) => ({ key: r.organizationId, label: r.name, value: r.active, color: r.critical > 0 ? ("red" as const) : ("amber" as const) }))}
+            showShare={false}
+            labelWidth={150}
+          />
+        </ChartCard>
+      )}
+      {jsaRows.length > 0 && (
+        <ChartCard
+          title="JSAs waiting for review"
+          note={totalAwaiting === 0 ? `Nothing is waiting. ${totalJsaRejected} rejected.` : `${totalAwaiting} waiting, ${totalJsaRejected} rejected.${jsaRows.filter((r) => r.awaiting > 0).length > TOP ? ` Top ${TOP} shown.` : ""}`}
+        >
+          {jsaTop.length > 0 && (
+            <HBars
+              ariaLabel={`JSAs waiting for review by company. ${jsaTop.map((r) => `${r.name}: ${r.awaiting}`).join("; ")}`}
+              rows={jsaTop.map((r) => ({ key: r.organizationId, label: r.name, value: r.awaiting, color: "navy" as const }))}
+              showShare={false}
+              labelWidth={150}
+            />
+          )}
         </ChartCard>
       )}
     </section>

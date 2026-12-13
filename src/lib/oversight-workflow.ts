@@ -59,3 +59,49 @@ export function pendingRequestsByCompany(
   }
   return [...acc.values()].sort((a, b) => b.pending - a.pending || b.mismatch - a.mismatch || a.name.localeCompare(b.name));
 }
+
+export interface CompanyAlertRow { organizationId: string; name: string; active: number; critical: number }
+
+/** Per company: emergency alerts that are active right now, and how many of those are critical. Most critical first. */
+export function activeAlertsByCompany(
+  alerts: readonly { site_id: string; status: string; severity: string }[],
+  sites: readonly { _id: string; organizationId?: string }[],
+  companyNames: ReadonlyMap<string, string>,
+): CompanyAlertRow[] {
+  const orgOfSite = new Map<string, string>();
+  for (const s of sites) if (s.organizationId) orgOfSite.set(s._id, s.organizationId);
+  const acc = new Map<string, CompanyAlertRow>();
+  for (const a of alerts) {
+    if (a.status !== "active") continue;
+    const org = orgOfSite.get(a.site_id);
+    if (!org) continue;
+    let row = acc.get(org);
+    if (!row) acc.set(org, (row = { organizationId: org, name: companyNames.get(org) ?? "Company", active: 0, critical: 0 }));
+    row.active++;
+    if (a.severity === "critical") row.critical++;
+  }
+  return [...acc.values()].sort((a, b) => b.critical - a.critical || b.active - a.active || a.name.localeCompare(b.name));
+}
+
+export interface CompanyJsaRow { organizationId: string; name: string; awaiting: number; rejected: number }
+
+/** Per company: JSAs submitted and waiting for a decision, and how many were rejected. Most waiting first. */
+export function jsaReviewByCompany(
+  jsas: readonly { site_id: string; status: string }[],
+  sites: readonly { _id: string; organizationId?: string }[],
+  companyNames: ReadonlyMap<string, string>,
+): CompanyJsaRow[] {
+  const orgOfSite = new Map<string, string>();
+  for (const s of sites) if (s.organizationId) orgOfSite.set(s._id, s.organizationId);
+  const acc = new Map<string, CompanyJsaRow>();
+  for (const j of jsas) {
+    if (j.status !== "submitted" && j.status !== "rejected") continue;
+    const org = orgOfSite.get(j.site_id);
+    if (!org) continue;
+    let row = acc.get(org);
+    if (!row) acc.set(org, (row = { organizationId: org, name: companyNames.get(org) ?? "Company", awaiting: 0, rejected: 0 }));
+    if (j.status === "submitted") row.awaiting++;
+    else row.rejected++;
+  }
+  return [...acc.values()].sort((a, b) => b.awaiting - a.awaiting || b.rejected - a.rejected || a.name.localeCompare(b.name));
+}

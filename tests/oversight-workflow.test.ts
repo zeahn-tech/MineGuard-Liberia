@@ -45,3 +45,29 @@ describe("pendingRequestsByCompany", () => {
     expect(pendingRequestsByCompany([r("o1", "A", "approved")])).toEqual([]);
   });
 });
+
+import { activeAlertsByCompany, jsaReviewByCompany } from "../src/lib/oversight-workflow";
+describe("activeAlertsByCompany", () => {
+  const al = (site_id: string, status: string, severity: string) => ({ site_id, status, severity });
+  test("counts only active alerts, critical companies first", () => {
+    const rows = activeAlertsByCompany(
+      [al("s1", "active", "warning"), al("s2", "active", "warning"), al("s3", "active", "critical"), al("s3", "resolved", "critical"), al("s1", "draft", "critical"), al("s4", "active", "critical")],
+      sites, names,
+    );
+    expect(rows.map((r) => [r.name, r.active, r.critical])).toEqual([["Beta Gold", 1, 1], ["Alpha Mining", 2, 0]]);
+  });
+  test("sites with no company are left out", () => {
+    expect(activeAlertsByCompany([al("s4", "active", "critical"), al("zz", "active", "warning")], sites, names)).toEqual([]);
+  });
+});
+describe("jsaReviewByCompany", () => {
+  const j = (site_id: string, status: string) => ({ site_id, status });
+  test("awaiting and rejected per company, most waiting first; approved and drafts ignored", () => {
+    const rows = jsaReviewByCompany([j("s1", "submitted"), j("s2", "submitted"), j("s3", "rejected"), j("s3", "submitted"), j("s1", "approved"), j("s1", "draft")], sites, names);
+    expect(rows.map((r) => [r.name, r.awaiting, r.rejected])).toEqual([["Alpha Mining", 2, 0], ["Beta Gold", 1, 1]]);
+  });
+  test("a company with only rejections still appears, after those with waiting work", () => {
+    const rows = jsaReviewByCompany([j("s1", "rejected"), j("s3", "submitted")], sites, names);
+    expect(rows.map((r) => r.name)).toEqual(["Beta Gold", "Alpha Mining"]);
+  });
+});
