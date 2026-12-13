@@ -281,6 +281,11 @@ describe("resume is cheap and safe", () => {
     const stop = track(api.users.currentUser().subscribe((v) => values.push(v)));
     await until(() => values.length > 0);
     stop();
+    // Let anything scheduled BEFORE the unsubscribe run its course (a watch-event re-read waits 300 ms, a
+    // follow-up run 100 ms). The baseline is taken after that, so a late read that was already queued on a slow
+    // runner is not mistaken for a read caused by the resume below; the assertion is still exactly "resume after
+    // unsubscribe starts no new read".
+    await sleep(450);
     state.mode.profiles = "stall"; // would be noticed if anything still read
     const calls = state.calls.profiles;
     notifyResume();
