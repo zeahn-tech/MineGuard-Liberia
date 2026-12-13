@@ -2691,6 +2691,7 @@ export const api = {
       await requireAdminUser();
       const { error } = await supabase.rpc("mg_revoke_member", { p_member_id: args.memberId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Re-checks the administrator's password on the server, then removes / anonymizes the account. */
     deleteAccount: async (args: { userId: string; confirmEmail: string; password: string }): Promise<{ mode: "removed" | "anonymized" }> => {
@@ -2790,6 +2791,7 @@ export const api = {
         p_description: args.description,
       });
       if (error) throw new Error(error.message.replace(/^[A-Z_]+:\s*/, "") || "Could not save.");
+      notifyLocalWrite("organizations");
     },
   },
 
@@ -2925,11 +2927,13 @@ export const api = {
         const text = raw.replace(/^[A-Z_]+:\s*/, "").trim();
         throw new Error(text ? text[0].toUpperCase() + text.slice(1) : "Could not send the request.");
       }
+      notifyLocalWrite("site_registration_requests", "notifications");
     },
     cancel: async (args: { requestId: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_cancel_site_request", { p_id: args.requestId });
       if (error) throw new Error("This request can no longer be cancelled.");
+      notifyLocalWrite("site_registration_requests", "notifications");
     },
     /** Ministry: approve a request in ONE database transaction (migration 0068). The site is created for the request's company
      *  id, the request is linked and decided, and the company is told, or nothing at all changes. The Ministry may correct
@@ -2979,6 +2983,7 @@ export const api = {
         p_site: null,
       });
       if (error) throw new Error(error.message.replace(/^[A-Z_]+:\s*/, "") || "Could not decline the request.");
+      notifyLocalWrite("sites", "site_registration_requests", "notifications");
     },
   },
 
@@ -3299,6 +3304,7 @@ export const api = {
         p_job_title: args.jobTitle,
       });
       if (error) throw new Error(error.message.replace(/^[A-Z_]+:\s*/, "") || "Could not save your details.");
+      notifyLocalWrite("profiles");
       // keep the sign-in account's display name in step (best effort)
       await supabase.auth
         .updateUser({ data: { name: args.name.trim(), full_name: args.name.trim(), display_name: args.name.trim() } })
@@ -3532,6 +3538,7 @@ export const api = {
       await requireCompanyAuthority();
       const { error } = await supabase.rpc("mg_revoke_invitation", { p_id: args.invitationId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_invitations");
     },
 
     setStatus: async (args: { organizationId: string; status: CompanyStatus; reason?: string }) => {
@@ -3542,6 +3549,7 @@ export const api = {
         p_reason: args.reason ?? null,
       });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organizations", "notifications");
     },
 
     /** Invitations addressed to the signed-in person's verified email. */
@@ -3698,6 +3706,7 @@ export const api = {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_revoke_invitation", { p_id: args.invitationId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     decideRequest: async (args: { memberId: string; approve: boolean; role?: string }) => {
       await requireAuthed();
@@ -3707,16 +3716,19 @@ export const api = {
         p_role: args.role ?? "worker",
       });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     setRole: async (args: { memberId: string; role: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_set_member_role", { p_member_id: args.memberId, p_role: args.role });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     revokeMember: async (args: { memberId: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_revoke_member", { p_member_id: args.memberId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
 
     /** Team list including suspended members (migration 0054). Before 0054 is applied it falls
@@ -3773,29 +3785,34 @@ export const api = {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_suspend_member", { p_member_id: args.memberId, p_reason: args.reason });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     reinstateMember: async (args: { memberId: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_reinstate_member", { p_member_id: args.memberId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Removal with an optional reason; works on active and suspended members. */
     removeMember: async (args: { memberId: string; reason?: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_remove_member", { p_member_id: args.memberId, p_reason: args.reason ?? null });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Removal plus a standing block: cannot rejoin, be invited or be reinstated. Reason required. */
     blockMember: async (args: { memberId: string; reason: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_block_member", { p_member_id: args.memberId, p_reason: args.reason });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Lifts a block. Does not restore access: they must be invited or approved again. */
     unblock: async (args: { blockId: string }) => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_unblock", { p_block_id: args.blockId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
 
     /** A site's people (company administrator, or a site manager assigned to that site). */
@@ -3821,6 +3838,7 @@ export const api = {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_assign_member_site", { p_member_id: args.memberId, p_site_id: args.siteId, p_reason: args.reason });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** `allowCompanyWide` is for company administrators only: remove a person's LAST site on purpose. */
     unassignSite: async (args: { memberId: string; siteId: string; reason: string; allowCompanyWide?: boolean }) => {
@@ -3829,6 +3847,7 @@ export const api = {
         p_member_id: args.memberId, p_site_id: args.siteId, p_reason: args.reason, p_allow_company_wide: args.allowCompanyWide === true,
       });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Remove from one site and assign to another in a single transaction. */
     moveSite: async (args: { memberId: string; fromSiteId: string; toSiteId: string; reason: string }) => {
@@ -3837,6 +3856,7 @@ export const api = {
         p_member_id: args.memberId, p_from_site: args.fromSiteId, p_to_site: args.toSiteId, p_reason: args.reason,
       });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     /** Read-only facts for the warning dialog. */
     siteImpact: async (args: { memberId: string; siteId: string }): Promise<SiteImpact> => {
@@ -3920,11 +3940,13 @@ export const api = {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_request_membership", { p_org: args.organizationId });
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
     cancelRequest: async () => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_cancel_membership_request");
       if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organization_members", "organization_invitations", "organization_member_blocks", "site_assignments", "audit_log", "notifications", "organizations");
     },
   },
 
@@ -5880,6 +5902,7 @@ export const api = {
         p_note: args.note ?? null,
       });
       if (error) throw backendError(error);
+      notifyLocalWrite("community_reports", "notifications", "audit_log");
     },
 
     /** Ministry reviewers (administrators and supervisors): the public feedback and inquiry queue. */
