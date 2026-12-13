@@ -338,6 +338,11 @@ export async function siteIsSmall(siteId: string): Promise<boolean> {
 /** A member's app reads the CHANNEL's own code (the company's and the Ministry's are different) to send anonymously without typing it. */
 export async function memberSiteCode(channel: VoiceChannel, siteId: string): Promise<string> {
   const { data, error } = await supabase.rpc(channel === "ministry" ? "mg_mv_site_code" : "mg_wv_site_code", { p_site: siteId });
-  if (error) throw new Error(error.message);
-  return data as string;
+  if (!error) return data as string;
+  // A worker may not manage the code, but may READ their own site's live company code (0100); it never creates or rotates one.
+  if (channel !== "ministry") {
+    const read = await supabase.rpc("mg_wv_member_site_code", { p_site: siteId });
+    if (!read.error) return (read.data as string | null) ?? "";
+  }
+  throw new Error(error.message);
 }

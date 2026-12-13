@@ -177,10 +177,10 @@ function SiteCodes({ sites }: { sites: { id: string; name: string }[] }) {
             <li key={s.id} className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{s.name}</span>
-                <span className="flex gap-2">
+                <span className="flex max-w-full flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => { void load(s.id); }}>{i ? "Refresh" : "Show code"}</Button>
                   {i && <Button size="sm" variant="ghost" onClick={() => { void rotate(s.id); }}>Change code</Button>}
-                  {i && <Button size="sm" variant="ghost" onClick={() => { void toggle(s.id, !i.enabled); }}>{i.enabled ? "Pause anonymous" : "Resume anonymous"}</Button>}
+                  {i && <Button size="sm" variant="ghost" onClick={() => { void toggle(s.id, !i.enabled); }}>{i.enabled ? "Pause code" : "Resume code"}</Button>}
                 </span>
               </div>
               {i && <p className="text-xs text-muted-foreground"><span className="font-mono text-sm font-semibold text-foreground">{formatSiteCode(i.code)}</span> · expires {i.expiresOn} · {i.enabled ? "accepting anonymous reports" : "PAUSED"} · anonymous reports today {i.today}, last 7 days {i.week}{i.unusual && <span className="block font-medium text-destructive">Unusually many reports today. If this is not expected, change the code or pause anonymous reporting.</span>}</p>}

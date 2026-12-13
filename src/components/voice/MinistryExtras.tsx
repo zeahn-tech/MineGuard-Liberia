@@ -57,10 +57,10 @@ export function CodesPanel() {
             <li key={s.site_id} className="space-y-1 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span><span className="font-medium">{s.site_name}</span> <span className="text-xs text-muted-foreground">{s.organization_name}</span></span>
-                <span className="flex gap-2">
+                <span className="flex max-w-full flex-wrap gap-2">
                   <Button size="sm" variant="outline" onClick={() => { void load(s.site_id); }}>{i ? "Refresh" : "Show code"}</Button>
                   {i && <Button size="sm" variant="ghost" onClick={() => { void ministryRotateCode(s.site_id).then(() => { setMsg("New code issued. The old one no longer works. Update the poster."); return load(s.site_id); }, () => setMsg("The code could not be changed.")); }}>Change code</Button>}
-                  {i && <Button size="sm" variant="ghost" onClick={() => { void ministrySetAnonymous(s.site_id, !i.enabled).then(() => load(s.site_id), () => setMsg("That could not be changed.")); }}>{i.enabled ? "Pause anonymous" : "Resume anonymous"}</Button>}
+                  {i && <Button size="sm" variant="ghost" onClick={() => { void ministrySetAnonymous(s.site_id, !i.enabled).then(() => load(s.site_id), () => setMsg("That could not be changed.")); }}>{i.enabled ? "Pause code" : "Resume code"}</Button>}
                 </span>
               </div>
               {i && <p className="text-xs text-muted-foreground"><span className="font-mono text-sm font-semibold text-foreground">{formatSiteCode(i.code)}</span> · changed {i.changedOn} · {i.enabled ? "accepting anonymous reports" : "PAUSED"} · anonymous reports today {i.today}, last 7 days {i.week}{i.unusual && <span className="block font-medium text-destructive">Unusually many reports today. If this is not expected, change the code or pause anonymous reporting.</span>}</p>}
