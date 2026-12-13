@@ -17,6 +17,7 @@
 // These functions only shape what the caller is already allowed to see.
 // ---------------------------------------------------------------------------
 
+import { checkCountyPosition, countyAt, countyKey, type CountyShape } from "./county-position";
 import type {
   AdminBoundary,
   GeoLayer,
@@ -672,4 +673,95 @@ export function symbolSvg(
     ? `<circle cx="${size - 5}" cy="${size - 5}" r="5" fill="#ffffff" stroke="#1a1410" stroke-width="1"/><text x="${size - 5}" y="${size - 2.2}" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1a1410">${tag}</text>`
     : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${shape}${label}${tagMark}</svg>`;
+}
+
+
+// ------------------------------------------- county ↔ position, on the map
+
+/** County shapes from the loaded administrative boundaries (level "county", valid geometry only). */
+export function countyShapesOf(admin: AdminBoundary[]): CountyShape[] {
+  const out: CountyShape[] = [];
+  for (const b of admin) {
+    if (b.level !== "county") continue;
+    const geometry = parseBoundaryGeometry(b.geometryGeoJson);
+    if (geometry) out.push({ name: b.name, geometry });
+  }
+  return out;
+}
+
+/** Area-weighted centroid of a polygon's outer ring ([lng, lat]); null for a degenerate ring. */
+function ringCentroid(ring: number[][]): [number, number] | null {
+  let a = 0;
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < ring.length - 1; i++) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[i + 1];
+    const cr = x0 * y1 - x1 * y0;
+    a += cr;
+    cx += (x0 + x1) * cr;
+    cy += (y0 + y1) * cr;
+  }
+  if (a === 0) return null;
+  return [cx / (3 * a), cy / (3 * a)];
+}
+
+/** Which county a district/community outline lies in. Stored parent links win; the shipped geoBoundaries
+ *  districts have none, so otherwise the county holding the outline's centroid (falling back to a vote of its
+ *  vertices when a concave outline's centroid lands outside every county). null = cannot be told. */
+export function countyOfBoundary(b: AdminBoundary, admin: AdminBoundary[], counties: readonly CountyShape[]): string | null {
+  if (b.parentId) {
+    const parent = admin.find((x) => x._id === b.parentId);
+    if (parent) return parent.level === "county" ? parent.name : countyOfBoundary(parent, admin, counties);
+  }
+  const geom = parseBoundaryGeometry(b.geometryGeoJson);
+  if (!geom) return null;
+  const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+  let biggest: number[][] | null = null;
+  for (const p of polys) if (!biggest || p[0].length > biggest.length) biggest = p[0];
+  if (!biggest) return null;
+  const c = ringCentroid(biggest);
+  const hit = c ? countyAt(c[1], c[0], counties) : null;
+  if (hit) return hit;
+  const votes = new Map<string, number>();
+  const step = Math.max(1, Math.floor(biggest.length / 24));
+  for (let i = 0; i < biggest.length; i += step) {
+    const name = countyAt(biggest[i][1], biggest[i][0], counties);
+    if (name) votes.set(name, (votes.get(name) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let n = 0;
+  for (const [name, v] of votes) if (v > n) [best, n] = [name, v];
+  return best;
+}
+
+/** Should this administrative outline be drawn when the county filter is on? Only the chosen counties and the
+ *  districts inside them; the national / regional outlines belong to no single county and step aside. */
+export function adminShownForCounties(
+  b: AdminBoundary,
+  chosen: readonly string[],
+  countyOf: (b: AdminBoundary) => string | null,
+): boolean {
+  if (chosen.length === 0) return true;
+  const key = (n: string) => countyKey(n);
+  if (b.level === "county") return chosen.some((c) => key(c) === key(b.name));
+  if (b.level === "district" || b.level === "community") {
+    const c = countyOf(b);
+    return c !== null && chosen.some((x) => key(x) === key(c));
+  }
+  return false;
+}
+
+/** Fill a site's position-vs-county check on the client when the database has none (position_check null or
+ *  "unknown" — e.g. rows saved before migration 0070, or counties not loaded when they were saved). The
+ *  database value always wins when it is a real answer. */
+export function withPositionChecks(features: MapFeature[], counties: readonly CountyShape[]): MapFeature[] {
+  if (counties.length === 0) return features;
+  return features.map((f) => {
+    if (f.layer !== "sites") return f;
+    if (f.positionCheck && f.positionCheck !== "unknown") return f;
+    const r = checkCountyPosition(f.county, f.lat, f.lng, counties);
+    if (r.status === "unknown") return f;
+    return { ...f, positionCheck: r.status, positionCounty: r.actualCounty ?? undefined };
+  });
 }
