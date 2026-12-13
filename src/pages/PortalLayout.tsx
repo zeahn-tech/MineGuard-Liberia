@@ -7,6 +7,8 @@ import { Siren,
 import { LegalLinks } from "@/components/LegalLayout";
 import { CopyrightLine } from "@/components/CopyrightLine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { COUNTIES } from "@/lib/counties";
+import { checkRoleAssignment } from "@/lib/role-assignment";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api, refreshAllData } from "@/lib/backend";
@@ -150,6 +152,8 @@ export default function PortalLayout() {
   const [targetRole, setTargetRole] = useState<string>("inspector");
   const [targetScope, setTargetScope] = useState<string>("national");
   const [targetCounty, setTargetCounty] = useState("");
+  const [provisioning, setProvisioning] = useState(false);
+  const [provisionTried, setProvisionTried] = useState(false);
 
   const isAdmin = user?.role === "admin";
 
@@ -302,21 +306,41 @@ export default function PortalLayout() {
     }
   };
 
+  const roleCheck = checkRoleAssignment({
+    email: targetEmail, role: targetRole, scope: targetScope, county: targetCounty, selfEmail: user?.email,
+  });
+  const closeProvision = (open: boolean) => {
+    if (provisioning) return;
+    setShowProvision(open);
+    if (!open) {
+      setTargetEmail("");
+      setTargetRole("inspector");
+      setTargetScope("national");
+      setTargetCounty("");
+      setProvisionTried(false);
+    }
+  };
+
   const handleProvision = async () => {
-    if (!targetEmail) return;
+    if (provisioning) return;
+    setProvisionTried(true);
+    if (!roleCheck.ok) return;
+    setProvisioning(true);
     try {
       await provision({
-        email: targetEmail.toLowerCase(),
+        email: roleCheck.email,
         // Company people (operators) join by invitation from their company, never through
         // this dialog: it assigns GOVERNMENT roles only.
         role: targetRole as "admin" | "supervisor" | "inspector" | "registrar",
         // a registrar is always national (the database enforces it too)
-        scope: (targetRole === "registrar" ? "national" : targetScope) as "national" | "county" | "site",
-        county: targetCounty || undefined,
+        scope: roleCheck.scope,
+        county: roleCheck.county,
       });
-      toastSuccess({ title: `Role assigned to ${targetEmail}.`, reassure: "The assignment is recorded in the audit log." });
-      setShowProvision(false);
+      toastSuccess({ title: `Role assigned to ${roleCheck.email}.`, reassure: "The assignment is recorded in the audit log." });
+      setProvisioning(false);
+      closeProvision(false);
     } catch (e) {
+      setProvisioning(false);
       toastError(e, { action: "assign that role" });
     }
   };
@@ -591,7 +615,7 @@ export default function PortalLayout() {
       </Sheet>
 
       {/* Admin provisioning dialog */}
-      <Dialog open={showProvision} onOpenChange={setShowProvision}>
+      <Dialog open={showProvision} onOpenChange={closeProvision}>
         <DialogContent className="paper">
           <DialogHeader>
             <DialogTitle>Assign platform role</DialogTitle>
@@ -605,10 +629,16 @@ export default function PortalLayout() {
               <Label htmlFor="prov-email">User email</Label>
               <Input
                 id="prov-email"
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                autoCapitalize="none"
                 value={targetEmail}
                 onChange={(e) => setTargetEmail(e.target.value)}
                 placeholder="officer@example.gov"
+                aria-invalid={provisionTried && !!roleCheck.problems.email}
               />
+              {provisionTried && roleCheck.problems.email && <p className="text-xs text-destructive">{roleCheck.problems.email}</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="min-w-0 space-y-1.5">
@@ -636,7 +666,6 @@ export default function PortalLayout() {
                   <SelectContent>
                     <SelectItem value="national">National</SelectItem>
                     <SelectItem value="county">County</SelectItem>
-                    <SelectItem value="site">Site</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -650,22 +679,26 @@ export default function PortalLayout() {
             )}
             {targetRole !== "registrar" && targetScope === "county" && (
               <div className="space-y-1.5">
-                <Label htmlFor="prov-county">County</Label>
-                <Input
-                  id="prov-county"
-                  value={targetCounty}
-                  onChange={(e) => setTargetCounty(e.target.value)}
-                  placeholder="Nimba"
-                />
+                <Label>County</Label>
+                <Select value={targetCounty} onValueChange={setTargetCounty}>
+                  <SelectTrigger className="w-full" aria-invalid={provisionTried && !!roleCheck.problems.county}>
+                    <SelectValue placeholder="Choose the county" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {provisionTried && roleCheck.problems.county && <p className="text-xs text-destructive">{roleCheck.problems.county}</p>}
               </div>
             )}
+            {roleCheck.problems.self && <p className="rounded-md border border-destructive/40 p-3 text-xs text-destructive">{roleCheck.problems.self}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowProvision(false)}>
+            <Button variant="outline" disabled={provisioning} onClick={() => closeProvision(false)}>
               Cancel
             </Button>
-            <Button onClick={handleProvision} disabled={!targetEmail}>
-              Assign role
+            <Button onClick={handleProvision} disabled={!targetEmail.trim() || provisioning || !!roleCheck.problems.self}>
+              {provisioning ? "Assigning…" : "Assign role"}
             </Button>
           </DialogFooter>
         </DialogContent>
