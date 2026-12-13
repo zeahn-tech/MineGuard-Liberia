@@ -6964,6 +6964,10 @@ export interface MapFeedPayload {
    *  uses it so the "Sites shown" filter also governs the records and outlines that belong to a site, and so it
    *  can say how many sites of each status could not be placed. */
   siteRegistry: Record<string, { status: string; county?: string }>;
+  /** Layers whose read FAILED (network, timeout, server error). Their zero is "unknown", not "none": the page
+   *  says so instead of showing an empty layer. A table that simply does not exist on an older database is
+   *  not a failure. */
+  failedLayers: GeoLayer[];
 }
 
 function assertBoundaryInput(args: {
@@ -6995,13 +6999,26 @@ function firstValue<T>(h: QueryHandle<T>): Promise<T | undefined> {
 
 /** Read one table; a table the caller cannot read (RLS) or that is absent on
  *  an older lineage yields [] — a layer never fails the whole map. */
-async function tolerantRows(table: string): Promise<AnyRow[]> {
+async function tolerantRows(table: string, failed?: string[]): Promise<AnyRow[]> {
   try {
     return await allRows<AnyRow>(table);
-  } catch {
+  } catch (e) {
+    // A table absent on an older lineage is expected (empty layer). Anything else is a failed read: record it so
+    // the page can say the layer is unknown instead of showing a misleading "(0)".
+    const msg = e instanceof Error ? e.message : String(e);
+    if (failed && !/does not exist|42P01|PGRST205|schema cache/i.test(msg)) failed.push(table);
     return [];
   }
 }
+
+const LAYER_OF_TABLE: Record<string, GeoLayer> = {
+  incidents: "incidents",
+  inspections: "inspections",
+  environmental_observations: "observations",
+  community_reports: "community_reports",
+  admin_boundaries: "admin_boundaries",
+  site_boundaries: "site_boundaries",
+};
 
 export async function loadMapFeatures(): Promise<MapFeedPayload> {
   const empty: MapFeedPayload = {
@@ -7011,6 +7028,7 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
     siteBoundaries: [],
     excluded: {},
     siteRegistry: {},
+    failedLayers: [],
   };
   const uid = authUserId();
   if (!uid) return empty;
@@ -7032,16 +7050,17 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
     .filter((f): f is MapFeature => f !== null);
   const sites = indexSites(siteFeatures);
 
+  const failedTables: string[] = [];
   const [incRows, inspRows, obsRows, repRows, adminRows, siteBoundRows] =
     await Promise.all([
-      tolerantRows("incidents"),
-      tolerantRows("inspections"),
-      tolerantRows("environmental_observations"),
+      tolerantRows("incidents", failedTables),
+      tolerantRows("inspections", failedTables),
+      tolerantRows("environmental_observations", failedTables),
       staff
-        ? tolerantRows("community_reports")
+        ? tolerantRows("community_reports", failedTables)
         : Promise.resolve([] as AnyRow[]),
-      tolerantRows("admin_boundaries"),
-      tolerantRows("site_boundaries"),
+      tolerantRows("admin_boundaries", failedTables),
+      tolerantRows("site_boundaries", failedTables),
     ]);
 
   const features: MapFeature[] = [...siteFeatures];
@@ -7052,6 +7071,9 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
   const unmappedSites = siteRows.length - siteFeatures.length;
   if (unmappedSites > 0) excluded.sites = unmappedSites;
   for (const r of incRows) {
+    // Closed incidents leave the map, like resolved observations and dismissed reports: the map shows what is
+    // still open (reported / investigating). Closed ones remain on the Incidents page.
+    if (r.status === "closed") continue;
     const f = incidentFeature(r, sites);
     if (f) features.push(f);
     noteExcluded("incidents", f);
@@ -7102,6 +7124,7 @@ export async function loadMapFeatures(): Promise<MapFeedPayload> {
     siteBoundaries,
     excluded,
     siteRegistry,
+    failedLayers: [...new Set(failedTables.map((t) => LAYER_OF_TABLE[t]).filter(Boolean))],
   };
 }
 
