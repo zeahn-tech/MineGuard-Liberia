@@ -2,6 +2,8 @@
 // (horizontal bars), with the same bar thickness as every other chart. Severity colours match
 // the dashboards; the counts are written on every bar, so colour is never the only cue.
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
+import { WrappedTick } from "@/components/chart-ticks";
+import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT } from "@/lib/chart-labels";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { BAR_SIZE, COLORS, SEVERITY_THEME, rowsHeight } from "@/lib/chart-theme";
 import type { ThemeKey } from "@/components/HBars";
@@ -169,11 +171,11 @@ export function KeyedColumns({ rows, colors, title, height = 208, emptyText = "N
   return (
     <div role="img" aria-label={`${title}. ${rows.map((r) => `${r.label}: ${r.value}`).join("; ")}`} className="min-w-0">
       <div className="max-w-full overflow-x-auto">
-        <div style={{ minWidth: rows.length * (BAR_SIZE + 30) }}>
+        <div style={{ minWidth: rows.length * Math.max(BAR_SIZE + 30, MIN_CATEGORY_PX) }}>
           <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
             <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
               <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
               <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>

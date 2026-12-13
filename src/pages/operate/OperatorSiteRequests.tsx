@@ -63,6 +63,7 @@ export default function OperatorSiteRequests() {
 
   async function submit() {
     setError(null);
+    if (!form.mineralType.trim()) return setError("Enter the mineral type.");
     // the same rule the Ministry's site form uses: both or neither, and inside Liberia (west is negative)
     const pos = parsePositionInput(form.latitude, form.longitude);
     if (pos.kind === "error") return setError(pos.error);
@@ -79,7 +80,7 @@ export default function OperatorSiteRequests() {
         county: form.county,
         district: form.district || undefined,
         community: form.community || undefined,
-        mineralType: form.mineralType || undefined,
+        mineralType: form.mineralType.trim(),
         latitude: lat,
         longitude: lng,
         notes: form.notes || undefined,
@@ -119,7 +120,7 @@ export default function OperatorSiteRequests() {
             </div>
             <div className="space-y-1"><Label htmlFor="sr-district">District</Label><Input id="sr-district" value={form.district} onChange={set("district")} /></div>
             <div className="space-y-1"><Label htmlFor="sr-community">Community</Label><Input id="sr-community" value={form.community} onChange={set("community")} /></div>
-            <div className="space-y-1"><Label htmlFor="sr-mineral">Mineral</Label><Input id="sr-mineral" value={form.mineralType} onChange={set("mineralType")} /></div>
+            <div className="space-y-1"><Label htmlFor="sr-mineral">Mineral type *</Label><Input id="sr-mineral" value={form.mineralType} maxLength={80} required aria-required="true" onChange={set("mineralType")} /></div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1"><Label htmlFor="sr-lat">Latitude</Label><Input id="sr-lat" inputMode="decimal" value={form.latitude} onChange={set("latitude")} /></div>
               <div className="space-y-1"><Label htmlFor="sr-lng">Longitude</Label><Input id="sr-lng" inputMode="decimal" value={form.longitude} onChange={set("longitude")} /></div>
@@ -137,7 +138,7 @@ export default function OperatorSiteRequests() {
             <Label htmlFor="sr-notes">Notes for the Ministry</Label>
             <textarea id="sr-notes" rows={3} maxLength={1000} value={form.notes} onChange={set("notes")} className="w-full rounded-md border bg-background px-3 py-2 text-sm" />
           </div>
-          <Button disabled={busy || form.name.trim().length < 2 || form.county.trim().length < 2} onClick={() => void submit()}>
+          <Button disabled={busy || form.name.trim().length < 2 || form.county.trim().length < 2 || form.mineralType.trim().length < 2} onClick={() => void submit()}>
             {busy && <Loader2 className="size-4 animate-spin" />} Send request
           </Button>
         </CardContent>
