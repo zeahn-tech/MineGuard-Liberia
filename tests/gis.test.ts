@@ -1411,6 +1411,13 @@ describe("national map audit follow-ups", () => {
     expect(withPositionChecks([site("x", "Alpha", 6.2, -9.8)], [])[0].positionCheck).toBeUndefined(); // no counties loaded
   });
 
+  test("the banner counts only what staff can fix; public reports without GPS get one neutral line", () => {
+    const src = readFileSync(join(ROOT, "src/pages/NationalMap.tsx"), "utf8");
+    expect(src).toContain('layer === "community_reports" ? a');
+    expect(src).toContain("no location and");
+    expect(src).not.toContain("left unplotted, never guessed");
+  });
+
   test("a CLOSED incident leaves the map; open ones stay", async () => {
     await adminExec(`
       insert into public.incidents (id, site_id, type, severity, description, occurred_at, reported_by_id, report_source, status)

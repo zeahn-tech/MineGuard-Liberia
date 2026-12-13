@@ -360,7 +360,13 @@ export default function NationalMap() {
     for (const f of features) counts[f.layer] = (counts[f.layer] ?? 0) + 1;
     return counts;
   }, [features, adminBoundaries, siteBoundaries]);
-  const excludedTotal = Object.values(excluded).reduce((a, b) => a + (b ?? 0), 0);
+  // Public reports without GPS are normal (location is optional for the public), so they are not counted as a
+  // problem: the banner lists only what staff can fix; reports get one neutral line of their own.
+  const publicNoLocation = excluded.community_reports ?? 0;
+  const excludedTotal = Object.entries(excluded).reduce(
+    (a, [layer, n]) => (layer === "community_reports" ? a : a + (n ?? 0)),
+    0,
+  );
   // Sites the caller may see but that have no usable position, by registry status (so a "(0)" chip is not
   // mistaken for "no such sites").
   const unplacedByStatus = useMemo(() => {
@@ -460,7 +466,7 @@ export default function NationalMap() {
           </p>
           <ul className="mt-1 list-disc space-y-0.5 pl-4">
             {Object.entries(excluded)
-              .filter(([, n]) => (n ?? 0) > 0)
+              .filter(([layer, n]) => layer !== "community_reports" && (n ?? 0) > 0)
               .map(([layer, n]) => (
                 <li key={layer}>
                   <strong>{layers.find((l) => l.id === layer)?.label ?? layer}: {n}</strong> — {EXCLUDED_REASON[layer] ?? "no usable position."}
@@ -474,6 +480,17 @@ export default function NationalMap() {
             </p>
           )}
         </div>
+      )}
+
+      {publicNoLocation > 0 && (
+        <p role="status" className="text-xs leading-relaxed text-muted-foreground">
+          {publicNoLocation} public report{publicNoLocation === 1 ? " has" : "s have"} no location and{" "}
+          {publicNoLocation === 1 ? "is" : "are"} not shown here. See{" "}
+          <Link to="/portal/community" className="underline">
+            Community Reports
+          </Link>
+          .
+        </p>
       )}
 
       <div className="space-y-2 border-b border-border pb-3">
@@ -496,7 +513,9 @@ export default function NationalMap() {
                   failed
                     ? "This layer could not be loaded. Press Refresh to try again."
                     : unplaced > 0
-                    ? `${count} shown on the map; ${unplaced} more cannot be placed (see the note above the map).`
+                    ? cfg.id === "community_reports"
+                      ? `${count} shown on the map; ${unplaced} public report${unplaced === 1 ? " has" : "s have"} no location.`
+                      : `${count} shown on the map; ${unplaced} more cannot be placed (see the note above the map).`
                     : count === 0 && !loading
                       ? "No records loaded for this layer yet"
                       : undefined
@@ -800,8 +819,6 @@ const EXCLUDED_REASON: Record<string, string> = {
   incidents: "their site has no usable position.",
   inspections: "no usable position of their own or of their site.",
   observations: "no usable position of their own or of their site.",
-  community_reports:
-    "the public report has no usable coordinates (they are left unplotted, never guessed). They stay on the Community Reports page for triage.",
 };
 
 const REGISTRY_STATUSES: [string, string][] = [
