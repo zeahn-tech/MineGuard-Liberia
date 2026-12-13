@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { ATTRIBUTION } from "../scripts/build-boundary-seed";
 import { join } from "node:path";
-import { api, refreshMapFeatures } from "../src/lib/backend";
+import { api, loadMapFeatures, refreshMapFeatures } from "../src/lib/backend";
 import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
 import {
   adminExec,
@@ -28,6 +28,10 @@ import {
   LIBERIA_BBOX,
   LIBERIA_CENTER,
   NO_FILTERS,
+  adminShownForCounties,
+  countyOfBoundary,
+  countyShapesOf,
+  withPositionChecks,
   applyFilters,
   boundaryStyle,
   buildLegend,
@@ -1345,5 +1349,96 @@ describe("offline tile strategy", () => {
     const doc = readFileSync(join(ROOT, "docs/06_GIS_ARCHITECTURE.MD"), "utf8");
     expect(doc).toMatch(/Offline tiles/);
     expect(doc).toMatch(/VITE_TILE_URL/);
+  });
+});
+
+// ===========================================================================
+// National map audit follow-ups: county filter, closed incidents, failed layers, county check
+// ===========================================================================
+describe("national map audit follow-ups", () => {
+  const INC_CLOSED = "ababab07-0000-4000-8000-000000000001";
+  const adm = (id: string, name: string, level: "county" | "district" | "national", geom: string, parentId?: string) => ({
+    _id: id,
+    name,
+    level,
+    parentId,
+    geometryGeoJson: geom,
+    source: "test",
+    geoVerified: true,
+    createdAt: 0,
+  });
+  const alpha = adm("a", "Alpha", "county", POLY(-10.0, 6.0, 0.5));
+  const beta = adm("b", "Beta", "county", POLY(-9.0, 6.0, 0.5));
+  const dAlpha = adm("da", "Alpha district", "district", POLY(-9.9, 6.1, 0.1));
+  const dBeta = adm("db", "Beta district", "district", POLY(-8.9, 6.1, 0.1));
+  const dKid = adm("dk", "Linked district", "district", POLY(-8.9, 6.3, 0.05), "a"); // stored parent wins over geometry
+  const nat = adm("n", "Liberia", "national", POLY(-10.5, 5.5, 2.5));
+  const all = [alpha, beta, dAlpha, dBeta, dKid, nat];
+  const shapes = countyShapesOf(all);
+  const countyOf = (b: (typeof all)[number]) => countyOfBoundary(b, all, shapes);
+
+  test("a county filter shows the chosen county and ITS districts only (not the national outline or other counties' districts)", () => {
+    const shown = (chosen: string[]) => all.filter((b) => adminShownForCounties(b, chosen, countyOf)).map((b) => b._id);
+    expect(shown([])).toEqual(all.map((b) => b._id)); // no filter: everything
+    expect(shown(["Alpha"])).toEqual(["a", "da", "dk"]);
+    expect(shown(["Beta"])).toEqual(["b", "db"]);
+    expect(shown(["Alpha", "Beta"])).toEqual(["a", "b", "da", "db", "dk"]);
+  });
+
+  test("a district's county comes from its stored parent, else from where its outline lies", () => {
+    expect(countyOf(dAlpha)).toBe("Alpha");
+    expect(countyOf(dBeta)).toBe("Beta");
+    expect(countyOf(dKid)).toBe("Alpha");
+  });
+
+  test("withPositionChecks fills a missing county check on the client and never overrides a stored answer", () => {
+    const site = (id: string, county: string, lat: number, lng: number, positionCheck?: MapFeature["positionCheck"]): MapFeature => ({
+      id, layer: "sites", label: id, lat, lng, siteId: id, county, geoVerified: false, verification: "unverified", positionCheck,
+    });
+    const out = withPositionChecks(
+      [
+        site("inside", "Alpha", 6.2, -9.8),
+        site("elsewhere", "Alpha", 6.2, -8.8), // lies in Beta
+        site("stored", "Alpha", 6.2, -8.8, "match"), // the database said match: kept
+      ],
+      shapes,
+    );
+    expect(out.find((x) => x.id === "inside")?.positionCheck).toBe("match");
+    const bad = out.find((x) => x.id === "elsewhere");
+    expect(bad?.positionCheck).toBe("mismatch");
+    expect(bad?.positionCounty).toBe("Beta");
+    expect(out.find((x) => x.id === "stored")?.positionCheck).toBe("match");
+    expect(withPositionChecks([site("x", "Alpha", 6.2, -9.8)], [])[0].positionCheck).toBeUndefined(); // no counties loaded
+  });
+
+  test("a CLOSED incident leaves the map; open ones stay", async () => {
+    await adminExec(`
+      insert into public.incidents (id, site_id, type, severity, description, occurred_at, reported_by_id, report_source, status)
+      values ('${INC_CLOSED}', '${f.siteB}', 'injury', 'low', 'old closed one', now(), '${f.admin}', 'inspector', 'closed')`);
+    try {
+      setIdentity(f.admin);
+      const d = await feed();
+      expect(d.features.find((x) => x.id === INC_CLOSED)).toBeUndefined();
+      expect(d.features.find((x) => x.id === IDS.incB)).toBeDefined();
+    } finally {
+      await adminExec(`delete from public.incidents where id = '${INC_CLOSED}'`);
+    }
+  });
+
+  test("a layer whose read FAILS is reported in failedLayers (a zero is not 'none'); a healthy feed reports none", async () => {
+    setIdentity(f.admin);
+    expect((await loadMapFeatures()).failedLayers).toEqual([]);
+    const real = createEdgeClient();
+    const failing = {
+      select: () => ({ order: () => ({ range: () => Promise.resolve({ data: null, error: { message: "connection reset", code: "08006" } }) }) }),
+    };
+    __testSetSupabaseClient({ ...real, from: (t: string) => (t === "community_reports" ? failing : real.from(t)) } as never);
+    try {
+      const d = await loadMapFeatures();
+      expect(d.failedLayers).toEqual(["community_reports"]);
+      expect(d.features.some((x) => x.layer === "sites")).toBe(true); // the rest of the map still loads
+    } finally {
+      __testSetSupabaseClient(createEdgeClient());
+    }
   });
 });

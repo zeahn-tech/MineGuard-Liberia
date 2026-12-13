@@ -33,16 +33,19 @@ import {
   VERIFICATION_LABEL,
   applyFilters,
   boundaryStyle,
+  adminShownForCounties,
   buildLegend,
   clusterPoints,
   countiesIn,
+  countyOfBoundary,
+  countyShapesOf,
+  withPositionChecks,
   parseBoundaryGeometry,
   provenanceLine,
   styleFor,
   symbolSvg,
   type ClusterOrPoint,
   type MapFilters,
-  sameCountyName,
 } from "@/lib/gis";
 import { satelliteTileConfig } from "@/lib/map-tiles";
 import { ConsentTileLayer, MapStyleToggle, MapTilesNotice, type MapStyle } from "@/components/ConsentTileLayer";
@@ -74,7 +77,14 @@ function markerIcon(item: ClusterOrPoint, halo = false): L.DivIcon {
   const f = item.feature;
   const style = styleFor(f.layer, item.level);
   const size = item.cluster ? 34 : LAYER_MARKER_SIZE[f.layer];
-  const tag = !item.cluster && f.layer === "sites" && f.status ? REGISTRY_TAG[f.status] : undefined;
+  const tag =
+    !item.cluster && f.layer === "sites"
+      ? f.positionCheck === "mismatch"
+        ? "!"
+        : f.status
+          ? REGISTRY_TAG[f.status]
+          : undefined
+      : undefined;
   return L.divIcon({
     className: "mg-gis-marker",
     html: symbolSvg(style, size, item.cluster ? item.count : undefined, halo, tag),
@@ -188,9 +198,12 @@ export default function NationalMap() {
   const loading = data === undefined;
   const [mapSpin, spinMap] = useSpin();
   const layers = useMemo(() => data?.layers ?? [], [data]);
-  const features = useMemo(() => data?.features ?? [], [data]);
   const excluded = useMemo(() => data?.excluded ?? {}, [data]);
+  const failedLayers = useMemo(() => data?.failedLayers ?? [], [data]);
   const adminBoundaries = useMemo(() => data?.adminBoundaries ?? [], [data]);
+  // Sites whose stored county check is missing are checked here against the loaded county outlines.
+  const countyShapes = useMemo(() => countyShapesOf(adminBoundaries), [adminBoundaries]);
+  const features = useMemo(() => withPositionChecks(data?.features ?? [], countyShapes), [data, countyShapes]);
   const siteBoundaries = useMemo(() => data?.siteBoundaries ?? [], [data]);
   const siteRegistry = useMemo(() => data?.siteRegistry ?? {}, [data]);
 
@@ -296,18 +309,24 @@ export default function NationalMap() {
         : [],
     [siteBoundaries, visibleLayers, filters.counties, siteRegistry, siteShown, levelAllowed],
   );
+  // Which county a district lies in is worked out once, and only while a county filter is on.
+  const countyFilterOn = filters.counties.length > 0;
+  const districtCounty = useMemo(() => {
+    const m = new Map<string, string | null>();
+    if (!countyFilterOn) return m;
+    for (const b of adminBoundaries)
+      if (b.level === "district" || b.level === "community") m.set(b._id, countyOfBoundary(b, adminBoundaries, countyShapes));
+    return m;
+  }, [countyFilterOn, adminBoundaries, countyShapes]);
+  const countyOf = useCallback((b: AdminBoundary) => districtCounty.get(b._id) ?? null, [districtCounty]);
   const shownAdminBoundaries = useMemo(
     () =>
       visibleLayers.admin_boundaries
         ? adminBoundaries.filter(
-            (b) =>
-              levelAllowed(b.geoVerified) &&
-              (b.level !== "county" ||
-                !filters.counties.length ||
-                filters.counties.some((c) => sameCountyName(c, b.name))),
+            (b) => levelAllowed(b.geoVerified) && adminShownForCounties(b, filters.counties, countyOf),
           )
         : [],
-    [adminBoundaries, visibleLayers, filters.counties, levelAllowed],
+    [adminBoundaries, visibleLayers, filters.counties, levelAllowed, countyOf],
   );
 
   const legend = useMemo(
@@ -355,6 +374,7 @@ export default function NationalMap() {
     (f) => f.layer === "sites" && !!f.status && REGISTRY_TAG[f.status] !== undefined,
   );
   const hasNestedLayers = visibleFeatures.some((f) => f.layer !== "sites");
+  const hasMismatch = visibleFeatures.some((f) => f.layer === "sites" && f.positionCheck === "mismatch");
 
   const mismatchCount = visibleFeatures.filter((f) => f.layer === "sites" && f.positionCheck === "mismatch").length;
   const unverifiedCount = visibleFeatures.filter((f) => f.verification !== "verified").length;
@@ -424,6 +444,14 @@ export default function NationalMap() {
         </p>
       </header>
 
+      {failedLayers.length > 0 && (
+        <p role="alert" className="rounded-sm border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs leading-relaxed">
+          <strong>Could not load:</strong>{" "}
+          {failedLayers.map((l) => layers.find((x) => x.id === l)?.label ?? l).join(", ")}. A zero on those layers
+          means unknown, not none. Press Refresh to try again.
+        </p>
+      )}
+
       {excludedTotal > 0 && (
         <div role="status" className="rounded-sm border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed">
           <p>
@@ -454,6 +482,7 @@ export default function NationalMap() {
             const on = visibleLayers[cfg.id];
             const count = layerCounts[cfg.id] ?? 0;
             const unplaced = excluded[cfg.id] ?? 0;
+            const failed = failedLayers.includes(cfg.id);
             return (
               <button
                 key={cfg.id}
@@ -464,7 +493,9 @@ export default function NationalMap() {
                 }`}
                 onClick={() => toggleLayer(cfg.id, on)}
                 title={
-                  unplaced > 0
+                  failed
+                    ? "This layer could not be loaded. Press Refresh to try again."
+                    : unplaced > 0
                     ? `${count} shown on the map; ${unplaced} more cannot be placed (see the note above the map).`
                     : count === 0 && !loading
                       ? "No records loaded for this layer yet"
@@ -474,7 +505,7 @@ export default function NationalMap() {
                 {cfg.label}
                 {!loading && (
                   <span className="ml-1.5 text-muted-foreground">
-                    ({unplaced > 0 ? `${count} of ${count + unplaced}` : count})
+                    ({failed ? "not loaded" : unplaced > 0 ? `${count} of ${count + unplaced}` : count})
                   </span>
                 )}
               </button>
@@ -624,6 +655,14 @@ export default function NationalMap() {
                           </span>
                         </>
                       )}
+                      {!it.cluster && it.feature.layer === "sites" && it.feature.status && (
+                        <>
+                          <br />
+                          <span className="text-[11px]">
+                            Registration: {REGISTRY_STATUSES.find(([k]) => k === it.feature.status)?.[1] ?? it.feature.status}
+                          </span>
+                        </>
+                      )}
                       {!it.cluster && it.feature.layer === "sites" && it.feature.siteId && (
                         <SiteStatusPopup row={statusBySite.get(it.feature.siteId)} siteId={it.feature.siteId} now={statusFeed?.loadedAt ?? 0} />
                       )}
@@ -727,11 +766,12 @@ export default function NationalMap() {
         ))}
       </div>
 
-      {(hasTaggedSites || hasNestedLayers) && (
+      {(hasTaggedSites || hasNestedLayers || hasMismatch) && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           {hasNestedLayers &&
             "Records of a site are drawn on the site itself: the site is the large diamond, its incidents, inspections and observations are circles or squares on it, and its risk indicator is the small diamond in the centre. "}
-          {hasTaggedSites && "A letter on a site marker is its registration status: S suspended · P pending verification · C closed."}
+          {hasTaggedSites && "A letter on a site marker is its registration status: S suspended · P pending verification · C closed. "}
+          {hasMismatch && "! marks a site whose position is outside its registered county — check the position."}
         </p>
       )}
 
