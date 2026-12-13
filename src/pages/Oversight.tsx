@@ -23,6 +23,8 @@ import { ministrySummary } from "@/lib/ministry-voice-review";
 import { canSeeMinistryVoice, voiceByCompany, type CompanyVoice } from "@/lib/oversight-voice";
 import { companyRiskRollup, riskChartRows } from "@/lib/oversight-risk";
 import { OversightCharts } from "@/components/OversightCharts";
+import { OversightWorkflowCharts } from "@/components/OversightWorkflowCharts";
+import { useNow } from "@/hooks/use-now";
 import { PageLoading } from "@/components/PageLoading";
 import { EmptyState } from "@/components/EmptyState";
 
@@ -43,6 +45,8 @@ export default function Oversight() {
   const siteList = useQuery(api.sites.list);
   const riskScores = useQuery(api.sites.riskScores);
   const requests = useQuery(api.siteRequests.list);
+  const assignments = useQuery(api.inspections.listAssignments);
+  const now = useNow();
   const isAdmin = user?.role === "admin";
   const pending = (requests ?? []).filter((r) => r.status === "pending").length;
 
@@ -120,6 +124,7 @@ export default function Oversight() {
             <Stat label="Incidents (30 days)" value={sum("incidents30d")} />
           </div>
           <OversightCharts rows={rows} riskRows={riskRows} />
+          <OversightWorkflowCharts companies={rows} sites={siteList} assignments={assignments} requests={requests} now={now} />
           {isAdmin && pending > 0 && (
             <p className="text-sm">
               <Link to="/portal/site-requests" className="underline underline-offset-2">{pending} site request{pending === 1 ? "" : "s"} waiting for review</Link>
