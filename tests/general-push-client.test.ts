@@ -60,10 +60,9 @@ describe("permission and device handling", () => {
     expect(read("src/pages/ProfileSettings.tsx")).toContain("<GeneralPushCard />");
     for (const f of ["src/pages/PortalLayout.tsx", "src/pages/operate/OperatorLayout.tsx", "src/pages/RegistryLayout.tsx"]) expect(read(f)).toContain("<GeneralPushBridge />");
   });
-  test("the card does not duplicate PushSetupCard's turn-off and says emergency and Voice are unaffected", () => {
+  test("the card does not duplicate PushSetupCard's turn-off", () => {
     const card = read("src/components/notifications/GeneralPushCard.tsx");
     expect(card).not.toContain("disablePush");
-    expect(card).toMatch(/do not change emergency alerts or\s+Worker Voice/);
   });
   test("lock-screen safety: no payload field is ever rendered by the worker", () => {
     expect(read("src/lib/general-push.ts")).not.toMatch(/localStorage|sessionStorage/);

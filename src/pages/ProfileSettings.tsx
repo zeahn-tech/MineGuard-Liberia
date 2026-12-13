@@ -23,7 +23,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { AVATAR_ACCEPT, prepareAvatar, validateAvatarFile } from "@/lib/avatar-image";
-import { Camera, Loader2, ShieldAlert, Trash2 } from "lucide-react";
+import { BellRing, Camera, Loader2, ShieldAlert, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -235,12 +235,15 @@ export default function ProfileSettings() {
 
       <AppRatingCard />
 
-      <Card className="border-destructive/40">
-        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShieldAlert className="size-4 text-destructive" /> Delete my account</CardTitle></CardHeader>
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2 text-base"><BellRing className="size-4" strokeWidth={1.5} aria-hidden /> Push notifications</CardTitle></CardHeader>
         <GeneralPushCard />
+      </Card>
 
-      <CardContent className="space-y-3 text-sm">
-          <p>
+      <Card className="border-destructive/40">
+        <CardHeader><CardTitle className="flex items-center gap-2 text-base text-destructive"><ShieldAlert className="size-4" /> Delete my account</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-sm">
+          <p className="text-destructive">
             This signs you out for good and removes your personal details, photo and notifications. It cannot be undone.
           </p>
           <p className="text-xs text-muted-foreground">
@@ -253,7 +256,7 @@ export default function ProfileSettings() {
               {blockers.map((b) => <li key={b.code + b.message}>{b.message}</li>)}
             </ul>
           )}
-          <Button variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => void openDelete()}>
+          <Button variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => void openDelete()}>
             <Trash2 className="size-4" /> Delete my account…
           </Button>
         </CardContent>

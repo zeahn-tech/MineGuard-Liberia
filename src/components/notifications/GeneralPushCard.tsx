@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BellRing, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -32,9 +32,8 @@ export function GeneralPushCard() {
 
   if (unavailable) {
     return (
-      <section className="paper p-4" aria-labelledby="mg-gpush-h">
-        <h3 id="mg-gpush-h" className="flex items-center gap-2 text-sm font-medium"><BellRing className="size-4" strokeWidth={1.5} aria-hidden /> Push notifications</h3>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{unavailable}</p>
+      <section className="paper p-4" aria-label="Push notifications">
+        <p className="text-xs leading-relaxed text-muted-foreground">{unavailable}</p>
       </section>
     );
   }
@@ -56,20 +55,10 @@ export function GeneralPushCard() {
   };
 
   return (
-    <section className="paper p-4" aria-labelledby="mg-gpush-h">
-      <h3 id="mg-gpush-h" className="flex items-center gap-2 text-sm font-medium">
-        <BellRing className="size-4" strokeWidth={1.5} aria-hidden /> Push notifications
-      </h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        Push notifications can wake this device when something needs your attention. They only ever say that you have something to
-        review, never what it is: you sign in to see the details. They may be delayed or missed (no signal, battery saver, blocked
-        notifications), so the notification bell in the app stays the full record. These choices do not change emergency alerts or
-        Worker Voice notifications, which follow their own rules.
-      </p>
-
+    <section className="paper p-4" aria-label="Push notifications">
       {/* Phones: text on top, full-width button below. From sm up: text and button side by side. (A wrapping row with a
           flex-1 paragraph let the text shrink to a thin column beside the button while no button fit on the line.) */}
-      <div className="mt-3 flex flex-col gap-3 rounded-md border border-border/60 p-3 sm:flex-row sm:items-center" role="group" aria-label="This device">
+      <div className="flex flex-col gap-3 rounded-md border border-border/60 p-3 sm:flex-row sm:items-center" role="group" aria-label="This device">
         <p className="min-w-0 text-xs leading-relaxed sm:flex-1" aria-live="polite">
           <span className="font-medium">This device: </span>{DEVICE_COPY[device]}
         </p>
