@@ -123,14 +123,14 @@ export function TimeSeriesChart({ data, series, kind, title, height = 224, empty
 }) {
   if (!data.some((d) => series.some((s) => val(d, s.key) > 0))) return <EmptyNote text={emptyText} />;
   const config = seriesConfig(series);
-  const axes = (
-    <>
-      <CartesianGrid vertical={false} />
-      <XAxis dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} tick={{ fontSize: 10 }} />
-      <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-      <ChartTooltip content={<ChartTooltipContent />} />
-    </>
-  );
+  // A plain array of keyed elements, NOT a Fragment: Recharts 2 does not look inside a Fragment, so axes and grid wrapped
+  // in <>…</> are silently dropped (no week labels, no count axis, bars stretched to the full height).
+  const axes = [
+    <CartesianGrid key="grid" vertical={false} />,
+    <XAxis key="x" dataKey="label" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={28} tick={{ fontSize: 10 }} />,
+    <YAxis key="y" allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />,
+    <ChartTooltip key="tip" content={<ChartTooltipContent />} />,
+  ];
   return (
     <div role="img" aria-label={seriesSummary(title, data, series)} className="min-w-0">
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>

@@ -12,7 +12,6 @@ import { takeOrLoad } from "@/lib/warm-cache";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { EmergencyDisclaimer } from "@/components/emergency/EmergencyNotice";
 import { PushSetupCard } from "@/components/emergency/PushSetupCard";
 import { EmptyState } from "@/components/EmptyState";
 import { EmergencyAlertCharts } from "@/components/WorkflowCharts";
@@ -76,19 +75,12 @@ export default function EmergencyConsole() {
         <h1 className="flex items-center gap-2 text-2xl font-semibold"><Siren className="size-6" aria-hidden />Emergency alerts</h1>
         <p className="mt-1 text-sm text-muted-foreground">Create and manage alerts for people at a site. Creating an alert only saves a draft; nothing is sent until you activate it.</p>
       </header>
-      <EmergencyDisclaimer />
 
       {canCreate ? (
         <div>
           <Button onClick={() => setShowNew((v) => !v)} variant={showNew ? "outline" : "default"}>{showNew ? "Close" : "New alert"}</Button>
         </div>
-      ) : (
-        sites !== null && (
-          <p className="text-sm text-muted-foreground">
-            You can view alerts addressed to you{base === "/portal" ? " and oversee delivery status" : ""}. Creating or changing alerts is limited to authorized company administrators and the site managers and safety officers assigned to the site.
-          </p>
-        )
-      )}
+      ) : null}
 
       {canCreate && showNew && (
         <form onSubmit={submit} className="paper grid gap-3 p-4 md:p-6" aria-label="New emergency alert">
