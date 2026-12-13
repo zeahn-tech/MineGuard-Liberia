@@ -228,8 +228,8 @@ function Row({ r }: { r: SiteRequest }) {
               {r.mineralType ? ` · ${r.mineralType}` : ""}
             </p>
             {r.latitude !== undefined && <p className="text-xs text-muted-foreground">Position {r.latitude}, {r.longitude}</p>}
-            {r.notes && <p className="mt-1 whitespace-pre-wrap break-words text-xs">{r.notes}</p>}
-            {r.decisionNote && <p className="mt-1 text-xs">Decision note: {r.decisionNote}</p>}
+            {r.notes && <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{r.notes}</p>}
+            {r.decisionNote && <p className="mt-1 break-words text-sm leading-relaxed">Decision note: {r.decisionNote}</p>}
           </div>
           <Badge variant={r.status === "approved" ? "secondary" : r.status === "pending" ? "outline" : "destructive"}>{r.status}</Badge>
         </div>
