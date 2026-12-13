@@ -275,9 +275,9 @@ describe("delivery-channel classification (v1 scope guard)", () => {
     expect(backendSrc).toContain("REQUIRES GOVERNMENT/OWNER CONFIRMATION");
   });
 
-  test("the UI states the in-app-only scope to the user", () => {
+  test("the bell no longer carries the old delivery-channel footer", () => {
     const bellSrc = readFileSync(join(import.meta.dir, "..", "src", "components", "NotificationBellView.tsx"), "utf8");
-    expect(bellSrc).toContain("In-app notifications only");
+    expect(bellSrc).not.toContain("In-app notifications only");
   });
 });
 

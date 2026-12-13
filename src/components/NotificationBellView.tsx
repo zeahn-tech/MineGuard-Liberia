@@ -240,10 +240,6 @@ export function NotificationBellView({
               );
             })}
           </div>
-          <p className="border-t border-border px-3 py-1.5 text-[10px] leading-relaxed text-muted-foreground">
-            In-app notifications only. Email/push/SMS delivery is not configured
-            (REQUIRES GOVERNMENT/OWNER CONFIRMATION).
-          </p>
         </div>
       </PopoverContent>
     </Popover>
