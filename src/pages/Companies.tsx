@@ -416,7 +416,7 @@ export default function Companies() {
           <FormField label="Ministry licence number" id="company-licence" error={licenceError} className="space-y-2">
             {(a11y) => (
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Input {...a11y} value={licence} maxLength={40} placeholder="e.g. MEL 2111/16"
+                <Input {...a11y} value={licence} maxLength={40} placeholder="e.g. GOL 2111/16"
                   onChange={(e) => {
                     setLicenceText(e.target.value);
                     if (licenceError) setLicenceError(licenceProblem(e.target.value));
