@@ -1,5 +1,6 @@
 import { LegalLinks } from "@/components/LegalLayout";
 import { BrandMark } from "@/components/BrandMark";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -675,6 +676,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         our Terms of Use and Privacy Policy.
         {notice ? ` ${notice}` : ""}
         <LegalLinks className="mt-2 justify-center" />
+        <CopyrightLine className="mt-4" />
       </div>
     </div>
   );
