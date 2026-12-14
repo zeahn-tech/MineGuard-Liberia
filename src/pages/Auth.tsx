@@ -313,7 +313,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             <span className="display text-xl">MineGuard Liberia</span>
           </Link>
 
-          <Card className="paper rounded-none border-border shadow-none">
+          <Card className="paper rounded-none border-border pb-0 shadow-none">
             {isRecovery ? (
               /* ------------------------------------------------ recovery link landed */
               <form onSubmit={handleNewPassword}>
@@ -667,11 +667,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
               <LegalLinks className="mt-2 justify-center" />
             </div>
           </Card>
-
-          <p className="mt-6 text-center text-xs text-muted-foreground">
-            Not an official Government of Liberia system. Designed for potential
-            government adoption.
-          </p>
         </div>
       </main>
     </div>
