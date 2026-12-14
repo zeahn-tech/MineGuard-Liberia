@@ -28,6 +28,7 @@ import {
 } from "react";
 import {
   authUserId,
+  authIsAnonymous,
   isAuthReady,
   onAuthStateChangedSupabase,
   onProfileVersionChanged,
@@ -462,10 +463,13 @@ export function useMutation(
 export function useIsAuthenticated(): {
   isLoading: boolean;
   isAuthenticated: boolean;
+  /** Signed in only as an anonymous guest (see authIsAnonymous). */
+  isGuest: boolean;
 } {
   useAuthEpoch();
   return {
     isLoading: !authReadySeen,
     isAuthenticated: authUserId() !== null,
+    isGuest: authUserId() !== null && authIsAnonymous(),
   };
 }

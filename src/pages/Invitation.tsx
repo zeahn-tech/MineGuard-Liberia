@@ -30,7 +30,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 
 export default function Invitation() {
-  const { isLoading, isAuthenticated, user, signOut } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user, signOut } = useAuth();
   const navigate = useNavigate();
   const invitations = useQuery(api.companies.myInvitations);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export default function Invitation() {
   const [pwBusy, setPwBusy] = useState(false);
 
   if (isLoading) return <PageLoading shape="form" label="invitation" className="p-6" />;
-  if (!isAuthenticated) return <Navigate to="/auth?returnTo=%2Finvitation" replace />;
+  if (!isAuthenticated || isGuest) return <Navigate to="/auth?returnTo=%2Finvitation" replace />;
 
   async function accept(id: string) {
     setBusyId(id);

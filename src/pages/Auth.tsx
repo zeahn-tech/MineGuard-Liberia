@@ -56,6 +56,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const {
     isLoading: authLoading,
     isAuthenticated,
+    isGuest,
     user,
     signUpEmail,
     signInGuest,
@@ -102,10 +103,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [mfaError, setMfaError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated && !isRecovery) {
+    // A guest is an anonymous session, not a signed-in person: keep them on this screen so they can
+    // sign in or create an account. Only a real account is sent on to its workspace.
+    if (!authLoading && isAuthenticated && !isGuest && !isRecovery) {
       navigate(redirect);
     }
-  }, [authLoading, isAuthenticated, isRecovery, navigate, redirect]);
+  }, [authLoading, isAuthenticated, isGuest, isRecovery, navigate, redirect]);
 
   // An expired / already-used link lands here with the reason; the "request a
   // new link" panel opens by itself so the next step is obvious.
@@ -571,16 +574,25 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     >
                       Forgot your password?
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={handleGuestLogin}
-                      disabled={isLoading}
-                    >
-                      <UserX className="mr-2 h-4 w-4" />
-                      Continue as guest
-                    </Button>
+                    {isGuest ? (
+                      <Button asChild variant="outline" className="w-full">
+                        <Link to="/public">
+                          <UserX className="mr-2 h-4 w-4" />
+                          Keep browsing as a guest
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={handleGuestLogin}
+                        disabled={isLoading}
+                      >
+                        <UserX className="mr-2 h-4 w-4" />
+                        Continue as guest
+                      </Button>
+                    )}
                   </CardFooter>
                 </form>
               </TabsContent>

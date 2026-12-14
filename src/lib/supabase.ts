@@ -50,6 +50,7 @@ type AuthListener = (userId: string | null) => void;
 type ProfileListener = () => void;
 
 let currentUserId: string | null = null;
+let currentIsAnonymous = false; // true for a "Continue as guest" (anonymous) session
 let authReady = false;
 let profileVersion = 0; // bumped after profile writes so queries re-derive
 const listeners = new Set<AuthListener>();
@@ -85,6 +86,8 @@ supabase.auth.onAuthStateChange((event, session: Session | null) => {
     const deliberate = consumeDeliberateSignOut();
     if (!deliberate && currentUserId !== null) setSignedOutNotice("ended");
   }
+  // Set BEFORE setUserId so listeners that fire on an identity change already see the right value.
+  currentIsAnonymous = session?.user?.is_anonymous === true;
   setUserId(session?.user?.id ?? null);
 });
 
@@ -96,6 +99,13 @@ void supabase.auth
 
 export function authUserId(): string | null {
   return currentUserId;
+}
+
+/** True when the current session is an anonymous GUEST ("Continue as guest"). A guest has a real
+ *  Supabase session, so it counts as signed in for data access, but it is NOT a signed-in person:
+ *  the sign-in / create-account screens must stay reachable for it. */
+export function authIsAnonymous(): boolean {
+  return currentIsAnonymous;
 }
 
 /** TEST HOOK ONLY — src/lib/backend.ts must never call this. Lets the test

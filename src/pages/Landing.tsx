@@ -55,7 +55,9 @@ const NAV_LINKS = [
 ];
 
 export default function Landing() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated: signedIn, isGuest, isLoading } = useAuth();
+  // A guest is an anonymous session: the landing page treats them as signed out so Staff sign-in stays reachable.
+  const isAuthenticated = signedIn && !isGuest;
 
   return (
     <div className="min-h-screen bg-background paper-grain">

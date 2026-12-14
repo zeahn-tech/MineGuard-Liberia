@@ -117,14 +117,15 @@ export function AuthLoading({
 
 /** Signed-in + at least one platform role (staff or operator). */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return <AuthLoading />;
   }
 
-  if (!isAuthenticated) {
+  // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
+  if (!isAuthenticated || isGuest) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
@@ -239,6 +240,11 @@ export function RequirePublicAccount({ children }: { children: React.ReactNode }
               ? "Open the confirmation link we e-mailed you, then come back. Until then you can still read public information and send reports anonymously."
               : "Your account type does not use this area. You can still read public information and send an anonymous report."}
         </p>
+        {guest && (
+          <Link to="/auth" className="block rounded-md border p-4 text-sm font-medium hover:bg-muted/40">
+            Sign in or create an account
+          </Link>
+        )}
         <Link to="/public" className="block rounded-md border p-4 text-sm hover:bg-muted/40">
           Read public information
         </Link>
@@ -257,14 +263,15 @@ export function RequirePublicAccount({ children }: { children: React.ReactNode }
  *  a non-staff identity, and every staff QUERY underneath re-derives
  *  authorization server-side anyway. */
 export function RequireStaff({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return <AuthLoading />;
   }
 
-  if (!isAuthenticated) {
+  // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
+  if (!isAuthenticated || isGuest) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
@@ -324,14 +331,15 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
  *  identity (staff, unassigned) cannot render the operator section: staff
  *  are sent to the staff portal, unassigned to the no-role notice. */
 export function RequireOperator({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return <AuthLoading />;
   }
 
-  if (!isAuthenticated) {
+  // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
+  if (!isAuthenticated || isGuest) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
@@ -351,14 +359,15 @@ export function RequireOperator({ children }: { children: ReactNode }) {
 /** REGISTRY SECTION GATE — the Company registrar only. Everyone else is sent to
  *  their own section (the database is the real boundary; this is routing). */
 export function RequireRegistrar({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return <AuthLoading />;
   }
 
-  if (!isAuthenticated) {
+  // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
+  if (!isAuthenticated || isGuest) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />

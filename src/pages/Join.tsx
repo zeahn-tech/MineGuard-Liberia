@@ -24,7 +24,7 @@ import { toastSuccess } from "@/lib/feedback";
 import { errorSentence } from "@/lib/error-messages";
 
 export default function Join() {
-  const { isLoading, isAuthenticated, user } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const mine = useQuery(api.workforce.myMembership);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<CompanySearchResult[] | null>(null);
@@ -32,7 +32,7 @@ export default function Join() {
   const [error, setError] = useState<string | null>(null);
 
   if (isLoading) return <PageLoading shape="form" label="company details" className="p-6" />;
-  if (!isAuthenticated) return <Navigate to="/auth?returnTo=%2Fjoin" replace />;
+  if (!isAuthenticated || isGuest) return <Navigate to="/auth?returnTo=%2Fjoin" replace />;
   if (user?.role && !mine) {
     // Staff accounts and accounts that already have a workspace have nothing to join.
     return <Navigate to={user.role === "operator" ? "/operate" : user.role === "registrar" ? "/registry" : "/portal"} replace />;
