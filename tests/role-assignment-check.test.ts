@@ -49,3 +49,16 @@ describe("checkRoleAssignment", () => {
     expect(checkRoleAssignment({ ...base, scope: "galaxy" }).scope).toBe("national");
   });
 });
+
+// The site picker once keyed rows on `s.id`, but sites are returned as `_id`: every row shared the key `undefined`,
+// so ticking one ticked them all. Keep the picker on `_id`.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+describe("the site picker keys rows on _id", () => {
+  test("PortalLayout never reads a site's .id", () => {
+    const src = readFileSync(join(import.meta.dir, "..", "src", "pages", "PortalLayout.tsx"), "utf8");
+    const picker = src.slice(src.indexOf("Sites this person covers"), src.indexOf("roleCheck.problems.self &&"));
+    expect(picker).toContain("s._id");
+    expect(picker).not.toMatch(/\bs\.id\b/);
+  });
+});
