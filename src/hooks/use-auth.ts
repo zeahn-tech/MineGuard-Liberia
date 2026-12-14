@@ -9,7 +9,7 @@ import { runSignOutFlow } from "@/lib/sign-out-flow";
 import { useIsAuthenticated, useQuery } from "@/lib/backend-react";
 
 export function useAuth() {
-  const { isLoading: isAuthLoading, isAuthenticated } = useIsAuthenticated();
+  const { isLoading: isAuthLoading, isAuthenticated, isGuest } = useIsAuthenticated();
   // Pass the stable query-factory reference (NOT an inline wrapper) so the
   // shared query cache can key it and share one subscription across all
   // components that read the current profile.
@@ -21,6 +21,8 @@ export function useAuth() {
   return {
     isLoading,
     isAuthenticated,
+    /** Anonymous guest session: signed in for data access, but not a person with an account. */
+    isGuest,
     user,
     signIn: async (
       _provider: string,

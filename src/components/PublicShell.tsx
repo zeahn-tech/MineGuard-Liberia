@@ -18,15 +18,16 @@ const LINKS = [
 /** Page frame for the public information area (/public/*). Open to everyone — no sign-in needed;
  *  everything shown here is approved, published content. */
 export function PublicShell({ title, kicker, intro, helpfulPage, children }: { title: string; kicker?: string; intro?: string; /** adds the anonymous "Was this page helpful?" vote */ helpfulPage?: HelpfulPage; children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isGuest } = useAuth();
+  const hasAccount = isAuthenticated && !isGuest;
   return (
     <div className="min-h-screen bg-background paper-grain">
       <PublicHeader width="3xl">
         <Link
-          to={isAuthenticated ? "/account" : "/auth"}
+          to={hasAccount ? "/account" : "/auth"}
           className="inline-flex min-h-9 shrink-0 items-center text-sm text-muted-foreground hover:text-foreground"
         >
-          {isAuthenticated ? "My account" : "Sign in"}
+          {hasAccount ? "My account" : "Sign in"}
         </Link>
       </PublicHeader>
       <nav aria-label="Public information" className="border-b border-border">

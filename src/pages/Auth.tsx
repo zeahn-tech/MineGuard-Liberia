@@ -1,5 +1,6 @@
 import { LegalLinks } from "@/components/LegalLayout";
 import { BrandMark } from "@/components/BrandMark";
+import { CopyrightLine } from "@/components/CopyrightLine";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -56,6 +57,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const {
     isLoading: authLoading,
     isAuthenticated,
+    isGuest,
     user,
     signUpEmail,
     signInGuest,
@@ -102,10 +104,12 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [mfaError, setMfaError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && isAuthenticated && !isRecovery) {
+    // A guest is an anonymous session, not a signed-in person: keep them on this screen so they can
+    // sign in or create an account. Only a real account is sent on to its workspace.
+    if (!authLoading && isAuthenticated && !isGuest && !isRecovery) {
       navigate(redirect);
     }
-  }, [authLoading, isAuthenticated, isRecovery, navigate, redirect]);
+  }, [authLoading, isAuthenticated, isGuest, isRecovery, navigate, redirect]);
 
   // An expired / already-used link lands here with the reason; the "request a
   // new link" panel opens by itself so the next step is obvious.
@@ -354,7 +358,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   {resetErrors.confirm && <FieldError id="np-confirm-error">{resetErrors.confirm}</FieldError>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 </CardContent>
-                <CardFooter className="flex-col gap-2">
+                <CardFooter className="flex-col gap-2 pt-3">
                   <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" strokeWidth={1.5} />}
                     Set password and continue
@@ -397,7 +401,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   />
                   {mfaError && <p className="text-sm text-destructive">{mfaError}</p>}
                 </CardContent>
-                <CardFooter className="flex-col gap-2">
+                <CardFooter className="flex-col gap-2 pt-3">
                   <Button
                     className="w-full"
                     disabled={mfaBusy || mfaCode.length !== 6}
@@ -464,7 +468,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                         </p>
                       )}
                     </CardContent>
-                    <CardFooter className="flex-col gap-2">
+                    <CardFooter className="flex-col gap-2 pt-3">
                       <Button type="submit" className="w-full" disabled={isLoading}>
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" strokeWidth={1.5} />}
                         Send recovery email
@@ -545,7 +549,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       </Button>
                     )}
                   </CardContent>
-                  <CardFooter className="flex-col gap-2">
+                  <CardFooter className="flex-col gap-2 pt-3">
                     <Button type="submit" className="w-full" disabled={isLoading}>
                       {isLoading ? (
                         <>
@@ -571,16 +575,25 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     >
                       Forgot your password?
                     </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={handleGuestLogin}
-                      disabled={isLoading}
-                    >
-                      <UserX className="mr-2 h-4 w-4" />
-                      Continue as guest
-                    </Button>
+                    {isGuest ? (
+                      <Button asChild variant="outline" className="w-full">
+                        <Link to="/public">
+                          <UserX className="mr-2 h-4 w-4" />
+                          Keep browsing as a guest
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={handleGuestLogin}
+                        disabled={isLoading}
+                      >
+                        <UserX className="mr-2 h-4 w-4" />
+                        Continue as guest
+                      </Button>
+                    )}
                   </CardFooter>
                 </form>
               </TabsContent>
@@ -635,7 +648,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       <p role="alert" className="text-sm text-destructive">{error}</p>
                     )}
                   </CardContent>
-                  <CardFooter>
+                  <CardFooter className="pt-3">
                     <Button type="submit" className="w-full" disabled={isLoading}>
                       {isLoading ? (
                         <>
@@ -663,6 +676,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
         our Terms of Use and Privacy Policy.
         {notice ? ` ${notice}` : ""}
         <LegalLinks className="mt-2 justify-center" />
+        <CopyrightLine className="mt-4" />
       </div>
     </div>
   );
