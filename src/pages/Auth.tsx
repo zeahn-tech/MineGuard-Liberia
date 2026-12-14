@@ -634,11 +634,6 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     {error && (
                       <p role="alert" className="text-sm text-destructive">{error}</p>
                     )}
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      New accounts start with no platform role. The first staff
-                      profile completed becomes the administrator; later accounts
-                      must be assigned a role by an administrator.
-                    </p>
                   </CardContent>
                   <CardFooter>
                     <Button type="submit" className="w-full" disabled={isLoading}>

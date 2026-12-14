@@ -97,6 +97,10 @@ export function BoundaryLoader({
   const [preview, setPreview] = useState(false);
 
   const parsed = useMemo(() => parseBoundaryGeoJson(text), [text]);
+  const levelBoundaries = useMemo(
+    () => adminBoundaries.filter((b) => b.level === level),
+    [adminBoundaries, level],
+  );
 
   // ---- per-row state, derived (defaults come from the file + the site list)
   const rowOf = (c: BoundaryCandidate) => {
@@ -292,6 +296,10 @@ export function BoundaryLoader({
                     <span className="text-xs text-muted-foreground">
                       boundaries
                     </span>
+                    <p className="w-full text-xs text-muted-foreground" role="status">
+                      Shapes you load will be saved as <strong>{level}</strong>{" "}
+                      boundaries.
+                    </p>
                   </div>
                 )}
               </>
@@ -580,9 +588,13 @@ export function BoundaryLoader({
               <div className="min-w-0">
                 {kind === "admin" ? (
                   <LoadedList
-                    emptyText="No administrative areas loaded yet, so the county and district layers on the National Map are empty."
-                    title={`Administrative areas (${adminBoundaries.length})`}
-                    items={adminBoundaries.map((b) => ({
+                    emptyText={`No ${level} boundaries loaded yet.${
+                      adminBoundaries.length > 0
+                        ? ` ${adminBoundaries.length} loaded at other levels — change the level above to see them.`
+                        : ""
+                    }`}
+                    title={`Administrative areas · ${level} (${levelBoundaries.length})`}
+                    items={levelBoundaries.map((b) => ({
                       key: b._id,
                       primary: b.name,
                       secondary: `${b.level} · ${b.source}`,
