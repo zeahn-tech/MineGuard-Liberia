@@ -51,11 +51,12 @@ function Inner() {
   const { user } = useAuth();
   const staff = user?.role === "admin" || user?.role === "supervisor";
   const canPublish = user?.role === "admin";
-  // Four-eyes: the server refuses approval by whoever wrote or last edited the content. The list only
-  // carries names, so this is a display hint (the database decides); it never enables anything.
+  // Four-eyes: the server refuses approval by whoever wrote or last edited the content. `mine` comes from the
+  // database; the name comparison is only a fallback while that function is not deployed yet. This is a
+  // display hint — the database decides — and it never enables anything.
   const myName = user?.name?.trim().toLowerCase();
   const ownsIt = (c: ContentListItem) =>
-    !!myName && [c.authorName, c.editedByName].some((n) => n?.trim().toLowerCase() === myName);
+    c.mine ?? (!!myName && [c.authorName, c.editedByName].some((n) => n?.trim().toLowerCase() === myName));
   const items = useQuery(api.content.list, staff ? {} : "skip");
   const save = useMutation(api.content.save);
   const transition = useMutation(api.content.transition);

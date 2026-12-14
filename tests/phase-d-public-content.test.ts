@@ -22,6 +22,7 @@ beforeAll(async () => {
     "0049_public_user_identity.sql",
     "0050_public_reports_feedback.sql",
     "0052_public_content.sql",
+    "0103_content_my_items.sql",
   ]) {
     await db.exec(read(`supabase/migrations/${m}`));
   }
@@ -358,6 +359,36 @@ describe("0051: who may do what", () => {
       expect(Object.keys(rows[0])).not.toContain("body");
       expect(rows[0].status).toBe("published");
       expect(typeof rows[0].author_name === "string" || rows[0].author_name === null).toBe(true);
+    });
+  });
+});
+
+describe("0103: which content is mine", () => {
+  test("returns only the caller's own items (written or last edited), never anyone else's, and only to content staff", async () => {
+    await withRole("postgres", null, async (run) => {
+      await world(run);
+      await back(run);
+      await as(run, SUP());
+      const mineSup = await save(run, { slug: "sup-term" });
+      await back(run);
+      await as(run, ADM());
+      const mineAdm = await save(run, { slug: "adm-term" });
+      const rows = async () => (await run("select * from public.mg_content_mine() as id")).map((r) => Object.values(r)[0]);
+      expect(await rows()).toEqual([mineAdm]);
+      await back(run);
+      await as(run, SUP());
+      expect(await rows()).toEqual([mineSup]);
+      // editing someone else's draft makes it mine (last editor), which is what four-eyes checks
+      await run(`select public.mg_content_save('${mineAdm}', 'glossary_term', 'adm-term', 'Edited', null, 'A clear definition of the term in plain words.', 'General', null, null, null, 'en', null)`);
+      expect((await rows()).sort()).toEqual([mineAdm, mineSup].sort());
+      for (const [uid, anon] of [[f.county, false], [f.opA, false], [PUB, false], [ANON, true]] as const) {
+        await back(run);
+        await as(run, uid, anon);
+        expect(await denied(run("select * from public.mg_content_mine()"))).toContain("FORBIDDEN");
+      }
+      await back(run);
+      await run("set local role anon");
+      expect(await denied(run("select * from public.mg_content_mine()"))).toMatch(/permission denied/i);
     });
   });
 });

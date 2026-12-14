@@ -1961,6 +1961,8 @@ export interface ContentListItem {
   version: number;
   authorName?: string;
   editedByName?: string;
+  /** true when the signed-in person wrote or last edited it (from mg_content_mine); undefined if unknown. */
+  mine?: boolean;
   source?: string;
   publishAt?: number;
   expiresAt?: number;
@@ -3110,8 +3112,18 @@ export const api = {
             p_limit: 500,
           });
           if (error) throw backendError(error);
+          // Which items are mine (four-eyes display). Optional: if the function is not deployed yet the
+          // screen falls back to comparing names, and the database still decides on every approval.
+          let mineIds: Set<string> | undefined;
+          try {
+            const mine = await supabase.rpc("mg_content_mine");
+            if (!mine.error) mineIds = new Set(((mine.data ?? []) as unknown[]).map((v) => String(v)));
+          } catch {
+            mineIds = undefined;
+          }
           return ((data ?? []) as AnyRow[]).map((r) => ({
             id: r.id as string,
+            mine: mineIds ? mineIds.has(r.id as string) : undefined,
             kind: r.kind as PublicContentKind,
             slug: r.slug as string,
             language: r.language as string,
