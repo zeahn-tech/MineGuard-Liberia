@@ -106,7 +106,7 @@ export default function Oversight() {
       className="px-3 py-2 font-medium"
       aria-sort={sort?.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
     >
-      <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 hover:text-foreground">
+      <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 text-left hover:text-foreground">
         {label}
         {sort?.key === key && (sort.dir === "asc" ? <ArrowUp className="size-3" aria-hidden /> : <ArrowDown className="size-3" aria-hidden />)}
       </button>

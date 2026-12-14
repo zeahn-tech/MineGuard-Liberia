@@ -136,10 +136,12 @@ export function validateObservation(
 
 // ---- public community report ----------------------------------------------
 
-export type CommunityField = "category" | "county" | "description" | "phone" | "latitude" | "longitude";
+export type CommunityField = "category" | "county" | "district" | "community" | "description" | "phone" | "latitude" | "longitude";
 export const COMMUNITY_FIELD_ORDER: readonly CommunityField[] = [
   "category",
   "county",
+  "district",
+  "community",
   "description",
   "phone",
   "latitude",
@@ -160,6 +162,8 @@ export function phoneProblem(value: string): string | undefined {
 export function validateCommunityReport(f: {
   category: string;
   county: string;
+  district: string;
+  community: string;
   description: string;
   phone: string;
   latitude: string;
@@ -170,6 +174,8 @@ export function validateCommunityReport(f: {
   return compact<CommunityField>({
     category: chooseProblem(f.category, "what you are reporting"),
     county: chooseProblem(f.county, "the county where it is happening"),
+    district: requiredProblem(f.district, "the district where it is happening", "Zorzor"),
+    community: requiredProblem(f.community, "the community or town where it is happening", "Gbarnga"),
     description: requiredProblem(f.description, "what you saw or heard, in your own words"),
     phone: phoneProblem(f.phone),
     latitude: lat ?? (!f.latitude.trim() && f.longitude.trim() ? "Add the latitude too, or clear the longitude." : undefined),
@@ -182,13 +188,14 @@ export function validateCommunityReport(f: {
 
 // ---- site registration ----------------------------------------------------
 
-export type SiteField = "name" | "operatorName" | "county";
-export const SITE_FIELD_ORDER: readonly SiteField[] = ["name", "operatorName", "county"];
+export type SiteField = "name" | "operatorName" | "county" | "mineralType";
+export const SITE_FIELD_ORDER: readonly SiteField[] = ["name", "operatorName", "county", "mineralType"];
 
-export function validateSite(f: { name: string; operatorName: string; county: string }): FieldErrors<SiteField> {
+export function validateSite(f: { name: string; operatorName: string; county: string; mineralType: string }): FieldErrors<SiteField> {
   return compact<SiteField>({
     name: requiredProblem(f.name, "the site's name", "Zorzor Corridor Operation"),
     operatorName: chooseProblem(f.operatorName, "the operating company"),
     county: requiredProblem(f.county, "the county", "Nimba") ?? (COUNTIES.includes(f.county) ? undefined : "Choose one of Liberia's 15 counties from the list."),
+    mineralType: requiredProblem(f.mineralType, "the mineral type", "Gold"),
   });
 }

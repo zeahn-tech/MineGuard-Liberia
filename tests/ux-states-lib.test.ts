@@ -366,10 +366,10 @@ describe("community report rules and the missing-minus longitude check", () => {
   });
 
   test("a valid public report passes; each missing required field is flagged separately", () => {
-    const ok = { category: "pollution", county: "Nimba", description: "Brown water in the creek", phone: "", latitude: "", longitude: "" };
+    const ok = { category: "pollution", county: "Nimba", district: "Zorzor", community: "Gbarnga", description: "Brown water in the creek", phone: "", latitude: "", longitude: "" };
     expect(hasErrors(validateCommunityReport(ok))).toBe(false);
-    const bad = validateCommunityReport({ ...ok, category: "", county: "", description: "" });
-    expect(Object.keys(bad).sort()).toEqual(["category", "county", "description"]);
+    const bad = validateCommunityReport({ ...ok, category: "", county: "", district: "", community: "", description: "" });
+    expect(Object.keys(bad).sort()).toEqual(["category", "community", "county", "description", "district"]);
     expect(firstInvalid(bad, COMMUNITY_FIELD_ORDER)).toBe("category");
   });
 
@@ -453,10 +453,10 @@ describe("list-based suggestions and site rules", () => {
     expect(suggestFromList("zzzzzz", COUNTIES)).toBeNull();
   });
   test("site form: each missing field is flagged with what to enter", () => {
-    const e = validateSite({ name: "", operatorName: "", county: "" });
-    expect(Object.keys(e).sort()).toEqual(["county", "name", "operatorName"]);
+    const e = validateSite({ name: "", operatorName: "", county: "", mineralType: "" });
+    expect(Object.keys(e).sort()).toEqual(["county", "mineralType", "name", "operatorName"]);
     expect(e.name).toMatch(/Zorzor Corridor Operation/);
     expect(e.operatorName).toMatch(/Choose the operating company/);
-    expect(hasErrors(validateSite({ name: "A", operatorName: "B", county: "Nimba" }))).toBe(false);
+    expect(hasErrors(validateSite({ name: "A", operatorName: "B", county: "Nimba", mineralType: "Gold" }))).toBe(false);
   });
 });
