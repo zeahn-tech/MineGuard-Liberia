@@ -357,7 +357,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   {resetErrors.confirm && <FieldError id="np-confirm-error">{resetErrors.confirm}</FieldError>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 </CardContent>
-                <CardFooter className="flex-col gap-2">
+                <CardFooter className="flex-col gap-2 pt-3">
                   <Button type="submit" className="w-full" disabled={isLoading}>
                     {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" strokeWidth={1.5} />}
                     Set password and continue
@@ -400,7 +400,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                   />
                   {mfaError && <p className="text-sm text-destructive">{mfaError}</p>}
                 </CardContent>
-                <CardFooter className="flex-col gap-2">
+                <CardFooter className="flex-col gap-2 pt-3">
                   <Button
                     className="w-full"
                     disabled={mfaBusy || mfaCode.length !== 6}
@@ -467,7 +467,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                         </p>
                       )}
                     </CardContent>
-                    <CardFooter className="flex-col gap-2">
+                    <CardFooter className="flex-col gap-2 pt-3">
                       <Button type="submit" className="w-full" disabled={isLoading}>
                         {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" strokeWidth={1.5} />}
                         Send recovery email
@@ -548,7 +548,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       </Button>
                     )}
                   </CardContent>
-                  <CardFooter className="flex-col gap-2">
+                  <CardFooter className="flex-col gap-2 pt-3">
                     <Button type="submit" className="w-full" disabled={isLoading}>
                       {isLoading ? (
                         <>
@@ -647,7 +647,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                       <p role="alert" className="text-sm text-destructive">{error}</p>
                     )}
                   </CardContent>
-                  <CardFooter>
+                  <CardFooter className="pt-3">
                     <Button type="submit" className="w-full" disabled={isLoading}>
                       {isLoading ? (
                         <>
