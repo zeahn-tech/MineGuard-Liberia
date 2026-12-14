@@ -43,6 +43,8 @@ const COUNTIES = [
 const COMMUNITY_IDS: Record<CommunityField, string> = {
   category: "category",
   county: "county",
+  district: "district",
+  community: "community",
   description: "description",
   phone: "phone",
   latitude: "lat",
@@ -104,13 +106,13 @@ export default function CommunitySubmit() {
   // its own message straight away.
   const recheck = (patch: Partial<Record<CommunityField, string>>) => {
     if (!attempted) return;
-    setErrors(validateCommunityReport({ category, county, description, phone, latitude: lat, longitude: lng, ...patch }));
+    setErrors(validateCommunityReport({ category, county, district, community, description, phone, latitude: lat, longitude: lng, ...patch }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
-    const found = validateCommunityReport({ category, county, description, phone, latitude: lat, longitude: lng });
+    const found = validateCommunityReport({ category, county, district, community, description, phone, latitude: lat, longitude: lng });
     setErrors(found);
     setAttempted(true);
     if (hasErrors(found)) {
@@ -124,8 +126,8 @@ export default function CommunitySubmit() {
         category: category as (typeof CATEGORIES)[number]["value"],
         description: description.trim(),
         county,
-        district: district || undefined,
-        community: community || undefined,
+        district: district.trim(),
+        community: community.trim(),
         latitude: lat ? Number(lat) : undefined,
         longitude: lng ? Number(lng) : undefined,
         contactPhone: phone || undefined,
@@ -254,14 +256,16 @@ export default function CommunitySubmit() {
                 </Select>
               )}
             </FormField>
-            <div className="space-y-1.5">
-              <Label htmlFor="district">District</Label>
-              <Input id="district" value={district} onChange={(e) => setDistrict(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="community">Community</Label>
-              <Input id="community" value={community} onChange={(e) => setCommunity(e.target.value)} />
-            </div>
+            <FormField label="District" required id={COMMUNITY_IDS.district} error={errors.district}>
+              {(a11y) => (
+                <Input {...a11y} value={district} onChange={(e) => { setDistrict(e.target.value); recheck({ district: e.target.value }); }} />
+              )}
+            </FormField>
+            <FormField label="Community" required id={COMMUNITY_IDS.community} error={errors.community}>
+              {(a11y) => (
+                <Input {...a11y} value={community} onChange={(e) => { setCommunity(e.target.value); recheck({ community: e.target.value }); }} />
+              )}
+            </FormField>
           </div>
 
           <FormField label="What did you observe?" required id={COMMUNITY_IDS.description} error={errors.description}>

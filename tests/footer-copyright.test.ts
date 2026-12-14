@@ -46,3 +46,19 @@ describe("app footers match the sign-in footer and carry no disclaimer", () => {
     expect(landing).toMatch(/government adoption/i);
   });
 });
+
+describe("required location and mineral fields; oversight table alignment", () => {
+  test("community report requires district and community", async () => {
+    const form = await read("../src/pages/CommunitySubmit.tsx");
+    expect(form).toMatch(/label="District" required/);
+    expect(form).toMatch(/label="Community" required/);
+  });
+  test("register-site form requires the mineral type", async () => {
+    const sites = await read("../src/pages/Sites.tsx");
+    expect(sites).toMatch(/label="Mineral type" required/);
+  });
+  test("oversight column headings are left-aligned like their cells", async () => {
+    const o = await read("../src/pages/Oversight.tsx");
+    expect(o).toMatch(/inline-flex items-center gap-1 text-left/);
+  });
+});

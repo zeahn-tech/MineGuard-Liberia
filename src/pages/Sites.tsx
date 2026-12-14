@@ -272,6 +272,7 @@ const SITE_IDS: Record<SiteField, string> = {
   name: "site-name",
   operatorName: "site-company",
   county: "site-county",
+  mineralType: "site-mineral",
 };
 
 function RegisterSiteDialog({
@@ -331,7 +332,7 @@ function RegisterSiteDialog({
         county: form.county,
         district: form.district || undefined,
         community: form.community || undefined,
-        mineralType: form.mineralType || undefined,
+        mineralType: form.mineralType.trim(),
         ...(pos.kind === "ok"
           ? {
               latitude: pos.latitude,
@@ -459,10 +460,11 @@ function RegisterSiteDialog({
             <Label htmlFor="site-community">Community</Label>
             <Input id="site-community" value={form.community} onChange={set("community")} />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="site-mineral">Mineral type</Label>
-            <Input id="site-mineral" value={form.mineralType} onChange={set("mineralType")} placeholder="Gold, iron ore, sand…" />
-          </div>
+          <FormField label="Mineral type" required id={SITE_IDS.mineralType} error={errors.mineralType}>
+            {(a11y) => (
+              <Input {...a11y} value={form.mineralType} onChange={set("mineralType")} placeholder="Gold, iron ore, sand…" />
+            )}
+          </FormField>
           <div className="space-y-1.5">
             <Label>Map position (optional)</Label>
             <SiteLocationPicker
