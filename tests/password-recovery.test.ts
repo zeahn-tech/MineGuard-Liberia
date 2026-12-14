@@ -110,7 +110,7 @@ describe("wiring (source contracts)", () => {
 
   test("the sign-in redirect does not fire during a recovery", async () => {
     const src = await read("../src/pages/Auth.tsx");
-    expect(src).toContain("isAuthenticated && !isRecovery");
+    expect(src).toContain("isAuthenticated && !isGuest && !isRecovery");
     expect(src).toContain("cancelRecovery");
   });
 
