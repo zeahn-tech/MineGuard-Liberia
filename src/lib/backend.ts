@@ -6425,15 +6425,40 @@ export const api = {
       scope: Scope;
       county?: string;
       operatorName?: string;
+      /** For the "site" scope: the sites this Ministry account may see (0101). */
+      siteIds?: string[];
     }) => {
       const user = await requireAdminUser();
-      const { error } = await supabase.rpc("provision_user_by_email", {
-        p_email: args.email.toLowerCase(),
-        p_role: args.role,
-        p_scope: args.scope,
-        p_county: args.county ?? null,
-        p_operator_name: args.operatorName ?? null,
-      });
+      const email = args.email.trim().toLowerCase();
+      const governmentRole = args.role !== "operator";
+      let error: { message: string; code?: string } | null = null;
+      if (governmentRole) {
+        // One transaction: role, scope and (for "site") the chosen sites; validated by the database (0101).
+        ({ error } = await supabase.rpc("mg_provision_ministry_user", {
+          p_email: email,
+          p_role: args.role,
+          p_scope: args.scope,
+          p_county: args.county ?? null,
+          p_site_ids: args.scope === "site" ? (args.siteIds ?? []) : null,
+        }));
+        // Before 0101 reaches the database the function does not exist: national and county still work through the old one.
+        const missing = !!error && (error.code === "PGRST202" || /could not find the function|schema cache/i.test(error.message));
+        if (missing && args.scope !== "site") error = null;
+        else if (missing) error = { message: "Site-scope assignment is not available yet on this server." };
+        if (missing && !error) {
+          ({ error } = await supabase.rpc("provision_user_by_email", {
+            p_email: email, p_role: args.role, p_scope: args.scope, p_county: args.county ?? null, p_operator_name: null,
+          }));
+        }
+      } else {
+        ({ error } = await supabase.rpc("provision_user_by_email", {
+          p_email: email,
+          p_role: args.role,
+          p_scope: args.scope,
+          p_county: args.county ?? null,
+          p_operator_name: args.operatorName ?? null,
+        }));
+      }
       if (error) throw backendError(error);
       bumpProfileVersion();
       await logAudit({

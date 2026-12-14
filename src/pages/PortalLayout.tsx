@@ -152,6 +152,8 @@ export default function PortalLayout() {
   const [targetRole, setTargetRole] = useState<string>("inspector");
   const [targetScope, setTargetScope] = useState<string>("national");
   const [targetCounty, setTargetCounty] = useState("");
+  const [targetSites, setTargetSites] = useState<string[]>([]);
+  const [siteFilter, setSiteFilter] = useState("");
   const [provisioning, setProvisioning] = useState(false);
   const [provisionTried, setProvisionTried] = useState(false);
 
@@ -307,7 +309,13 @@ export default function PortalLayout() {
   };
 
   const roleCheck = checkRoleAssignment({
-    email: targetEmail, role: targetRole, scope: targetScope, county: targetCounty, selfEmail: user?.email,
+    email: targetEmail, role: targetRole, scope: targetScope, county: targetCounty, siteIds: targetSites, selfEmail: user?.email,
+  });
+  const pickingSites = showProvision && roleCheck.scope === "site";
+  const siteRows = useQuery(api.sites.list, pickingSites ? undefined : "skip") as { id: string; name: string; code: string; county: string }[] | undefined;
+  const visibleSites = (siteRows ?? []).filter((s) => {
+    const q = siteFilter.trim().toLowerCase();
+    return !q || `${s.name} ${s.code} ${s.county}`.toLowerCase().includes(q);
   });
   const closeProvision = (open: boolean) => {
     if (provisioning) return;
@@ -317,6 +325,8 @@ export default function PortalLayout() {
       setTargetRole("inspector");
       setTargetScope("national");
       setTargetCounty("");
+      setTargetSites([]);
+      setSiteFilter("");
       setProvisionTried(false);
     }
   };
@@ -335,6 +345,7 @@ export default function PortalLayout() {
         // a registrar is always national (the database enforces it too)
         scope: roleCheck.scope,
         county: roleCheck.county,
+        siteIds: roleCheck.siteIds,
       });
       toastSuccess({ title: `Role assigned to ${roleCheck.email}.`, reassure: "The assignment is recorded in the audit log." });
       setProvisioning(false);
@@ -661,11 +672,12 @@ export default function PortalLayout() {
               </div>
               <div className="min-w-0 space-y-1.5">
                 <Label>Scope</Label>
-                <Select value={targetRole === "registrar" ? "national" : targetScope} onValueChange={setTargetScope} disabled={targetRole === "registrar"}>
+                <Select value={roleCheck.scope} onValueChange={setTargetScope} disabled={targetRole === "registrar" || targetRole === "admin"}>
                   <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="national">National</SelectItem>
                     <SelectItem value="county">County</SelectItem>
+                    <SelectItem value="site">Site</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -677,7 +689,7 @@ export default function PortalLayout() {
                 and it is always national. Anyone currently in a company is removed from it.
               </p>
             )}
-            {targetRole !== "registrar" && targetScope === "county" && (
+            {roleCheck.scope === "county" && (
               <div className="space-y-1.5">
                 <Label>County</Label>
                 <Select value={targetCounty} onValueChange={setTargetCounty}>
@@ -689,6 +701,31 @@ export default function PortalLayout() {
                   </SelectContent>
                 </Select>
                 {provisionTried && roleCheck.problems.county && <p className="text-xs text-destructive">{roleCheck.problems.county}</p>}
+              </div>
+            )}
+            {pickingSites && (
+              <div className="space-y-1.5">
+                <Label htmlFor="prov-site-filter">Sites this person covers ({targetSites.length} chosen)</Label>
+                <Input id="prov-site-filter" value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} placeholder="Search by name, code or county" />
+                <div className="max-h-48 overflow-y-auto rounded-md border border-border">
+                  {siteRows === undefined && <div role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" aria-hidden="true" />Loading sites</div>}
+                  {siteRows !== undefined && visibleSites.length === 0 && <p className="p-3 text-xs text-muted-foreground">No sites match.</p>}
+                  {visibleSites.map((s) => {
+                    const on = targetSites.includes(s.id);
+                    return (
+                      <label key={s.id} className="flex cursor-pointer items-start gap-2 border-b border-border/60 px-3 py-2 text-sm last:border-b-0">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={on}
+                          onChange={() => setTargetSites((cur) => (on ? cur.filter((x) => x !== s.id) : [...cur, s.id]))}
+                        />
+                        <span>{s.name}<span className="block text-xs text-muted-foreground">{s.code} · {s.county}</span></span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {provisionTried && roleCheck.problems.sites && <p className="text-xs text-destructive">{roleCheck.problems.sites}</p>}
               </div>
             )}
             {roleCheck.problems.self && <p className="rounded-md border border-destructive/40 p-3 text-xs text-destructive">{roleCheck.problems.self}</p>}
