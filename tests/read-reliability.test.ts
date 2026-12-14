@@ -268,6 +268,10 @@ describe("resume is cheap and safe", () => {
     const values: unknown[] = [];
     const stop = track(api.users.currentUser().subscribe((v) => values.push(v)));
     await until(() => values.length > 0);
+    // Let anything scheduled BEFORE the resume run its course (a watch-event re-read waits 300 ms, a follow-up run
+    // 100 ms). The baseline is taken after that, so a late read already queued on a slow CI runner is not mistaken
+    // for a read caused by the resume below; the assertion is still exactly "a fresh query is not re-read on resume".
+    await sleep(450);
     const calls = state.calls.profiles;
     notifyResume();
     await sleep(500); // longer than the 300 ms debounce
