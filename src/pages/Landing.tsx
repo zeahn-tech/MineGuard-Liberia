@@ -247,7 +247,7 @@ export default function Landing() {
       </section>
 
       </main>
-      <footer className="border-t border-border">
+      <footer className="border-t border-border bg-muted">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-xs text-muted-foreground md:flex-row md:items-center md:justify-between md:px-8">
           <span>
             MineGuard Liberia — v1.0 · Government-ready architecture, designed for
