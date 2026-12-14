@@ -304,7 +304,7 @@ describe("government roles never hold a company (0032) and the Assign-role dialo
   test("the Assign platform role dialog offers Company registrar with the scope locked to national", () => {
     const d = readFileSync(join(ROOT, "src/pages/PortalLayout.tsx"), "utf8");
     expect(d).toContain('<SelectItem value="registrar">Company registrar</SelectItem>');
-    expect(d).toContain('targetRole === "registrar" ? "national" : targetScope');
-    expect(d).toContain('disabled={targetRole === "registrar"}');
+    expect(d).toContain('value={roleCheck.scope}'); // roleCheck forces national for a registrar (lib/role-assignment.ts)
+    expect(d).toContain('disabled={targetRole === "registrar" || targetRole === "admin"}');
   });
 });

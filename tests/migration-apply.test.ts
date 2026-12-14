@@ -36,7 +36,7 @@ afterEach(async () => {
     "0025_company_status_membership_invitations.sql",
     "0026_company_workforce.sql",
     "0027_site_scoped_access.sql",
-    "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql", "0080_site_assignment_reason_move_notify.sql", "0084_revoke_client_privileges_template_assignment_tables.sql", "0093_operator_findings_approved_only.sql",
+    "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql", "0080_site_assignment_reason_move_notify.sql", "0084_revoke_client_privileges_template_assignment_tables.sql", "0093_operator_findings_approved_only.sql", "0100_worker_site_code_read.sql", "0101_ministry_role_assignment_hardening.sql",
   ]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
@@ -866,6 +866,8 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_prepare_account_deletion()",
     "mg_prepare_invitation_send(uuid)",
     "mg_profile()",
+    // 0101: Ministry role + scope + sites in one transaction (self-authorizes: administrator only)
+    "mg_provision_ministry_user(text, text, text, text, uuid[])",
     "mg_register_company(text, text)",
     "mg_register_push_subscription(text, text, text, text)",
     "mg_release_invitation_send(uuid)",
@@ -904,6 +906,8 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_valid_geojson_polygon(jsonb)",
     // 0065: pure invoker-rights licence-number validator (no table access) — used by the licence guard trigger
     "mg_validate_licence(text)",
+    // 0100: an assigned worker reads their own site's live company code (self-authorizes: active member assigned to the site)
+    "mg_wv_member_site_code(uuid)",
     "provision_user_by_email(text, text, text, text, text)",
     "refresh_public_stats()",
     "submit_community_report(text, text, text, text, text, text, double precision, double precision, text)",

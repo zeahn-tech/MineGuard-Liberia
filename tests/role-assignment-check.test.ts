@@ -35,7 +35,17 @@ describe("checkRoleAssignment", () => {
     expect(checkRoleAssignment({ ...base, email: "ME@example.gov" }).problems.self).toBeTruthy();
     expect(checkRoleAssignment({ ...base, email: "me@example.gov", role: "admin" }).problems.self).toBeUndefined();
   });
-  test("an unknown scope such as site falls back to national instead of being sent", () => {
-    expect(checkRoleAssignment({ ...base, scope: "site" }).scope).toBe("national");
+  test("an administrator is always national", () => {
+    expect(checkRoleAssignment({ ...base, role: "admin", scope: "county" }).scope).toBe("national");
+  });
+  test("site scope needs at least one site and sends them without duplicates", () => {
+    expect(checkRoleAssignment({ ...base, scope: "site" }).problems.sites).toBeTruthy();
+    const r = checkRoleAssignment({ ...base, scope: "site", siteIds: ["a", "b", "a"] });
+    expect(r.ok).toBe(true);
+    expect(r.siteIds).toEqual(["a", "b"]);
+    expect(checkRoleAssignment({ ...base, county: "Nimba", siteIds: ["a"] }).siteIds).toEqual([]);
+  });
+  test("an unknown scope falls back to national instead of being sent", () => {
+    expect(checkRoleAssignment({ ...base, scope: "galaxy" }).scope).toBe("national");
   });
 });

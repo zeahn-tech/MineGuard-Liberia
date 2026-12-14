@@ -691,12 +691,13 @@ class WireQuery {
 // RPC — named-notation calls through the real definer machinery
 // ---------------------------------------------------------------------------
 
-type RpcSpec = { fn: string; args: string[]; textArgs?: string[]; textArrayArgs?: string[] };
+type RpcSpec = { fn: string; args: string[]; textArgs?: string[]; textArrayArgs?: string[]; uuidArrayArgs?: string[] };
 
 const RPC_SPECS: Record<string, RpcSpec> = {
   submit_community_report: { fn: "submit_community_report", args: ["p_tracking_code", "p_category", "p_description", "p_county", "p_district", "p_community", "p_latitude", "p_longitude", "p_contact_phone"] },
   track_community_report: { fn: "track_community_report", args: ["p_code"] },
   triage_community_report: { fn: "triage_community_report", args: ["p_report_id", "p_decision", "p_note"] },
+  mg_provision_ministry_user: { fn: "mg_provision_ministry_user", args: ["p_email", "p_role", "p_scope", "p_county", "p_site_ids"], uuidArrayArgs: ["p_site_ids"] },
   provision_user_by_email: { fn: "provision_user_by_email", args: ["p_email", "p_role", "p_scope", "p_county", "p_operator_name"] },
   complete_staff_profile: { fn: "complete_staff_profile", args: ["p_job_title", "p_organization", "p_scope", "p_county", "p_operator_name"] },
   evidence_for_parent: { fn: "evidence_for_parent", args: ["p_parent_type", "p_parent_id"] },
@@ -741,6 +742,9 @@ async function execRpc(
     const v = payload[k];
     if (spec.textArrayArgs?.includes(k) && Array.isArray(v)) {
       return `${k} => ARRAY[${v.map((x) => lit(String(x))).join(", ")}]::text[]`;
+    }
+    if (spec.uuidArrayArgs?.includes(k) && Array.isArray(v)) {
+      return `${k} => ARRAY[${v.map((x) => lit(String(x))).join(", ")}]::uuid[]`;
     }
     return `${k} => ${lit(v)}`;
   });
