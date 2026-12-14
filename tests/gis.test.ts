@@ -698,8 +698,8 @@ describe("site coordinates: nothing silently unmappable", () => {
   const DEMO_NOTE = "Synthetic demonstration record — not real operational data.";
   const insertSite = (id: string, code: string, name: string, lng: number, notes: string | null) =>
     adminSql(
-      `insert into public.sites (id, code, name, operator_name, county, status, latitude, longitude, notes, created_by)
-       values ('${id}', '${code}', '${name}', 'Test Op', 'Bomi', 'active', 6.8, ${lng}, ${notes ? `'${notes}'` : "null"}, '${f.admin}')`,
+      `insert into public.sites (id, code, name, operator_name, county, status, latitude, longitude, notes, created_by, mineral_type)
+       values ('${id}', '${code}', '${name}', 'Test Op', 'Bomi', 'active', 6.8, ${lng}, ${notes ? `'${notes}'` : "null"}, '${f.admin}', 'Gold')`,
     );
   // Sites are never deleted by the app (a guard trigger enforces it), so test
   // teardown skips row triggers for the duration — the shared per-process DB
@@ -732,7 +732,7 @@ describe("site coordinates: nothing silently unmappable", () => {
 
   test("registering a site with a longitude missing its minus sign is refused, with a fix hint", async () => {
     setIdentity(f.admin);
-    const base = { name: "Coord Probe", operatorName: "Probe Op", county: "Bomi" };
+    const base = { name: "Coord Probe", operatorName: "Probe Op", county: "Bomi", mineralType: "Gold" };
     await expectApiRejects(
       () => api.sites.create({ ...base, latitude: 6.43, longitude: 9.43 }),
       "INVALID_LONGITUDE",
@@ -754,6 +754,7 @@ describe("site coordinates: nothing silently unmappable", () => {
     const id = await api.sites.create({
       name: "Coord Probe OK",
       operatorName: "Probe Op",
+      mineralType: "Gold",
       county: "Bomi",
       latitude: 6.43,
       longitude: -9.43,
@@ -858,6 +859,7 @@ describe("site position capture and provenance", () => {
     const id = await api.sites.create({
       name: `Position Probe ${created.length}`,
       operatorName: "Probe Op",
+      mineralType: "Gold",
       county: "Bomi",
       ...extra,
     });
@@ -906,7 +908,7 @@ describe("site position capture and provenance", () => {
 
   test("a position is a PAIR; bad source and negative accuracy are refused", async () => {
     setIdentity(f.admin);
-    const base = { name: "Pair Probe", operatorName: "Probe Op", county: "Bomi" };
+    const base = { name: "Pair Probe", operatorName: "Probe Op", county: "Bomi", mineralType: "Gold" };
     await rejects(() => api.sites.create({ ...base, latitude: 6.4 }), "INVALID_POSITION");
     await rejects(() => api.sites.create({ ...base, longitude: -10.7 }), "INVALID_POSITION");
     await rejects(
@@ -1053,7 +1055,7 @@ describe("live queries refresh after this client's own writes", () => {
   let probeSeq = 0; // distinct names: one company cannot register the same site name twice in a county (0068)
   async function newSite() {
     setIdentity(f.admin);
-    const id = await api.sites.create({ name: `Refresh Probe ${++probeSeq}`, operatorName: "Probe Op", county: "Bomi" });
+    const id = await api.sites.create({ name: `Refresh Probe ${++probeSeq}`, operatorName: "Probe Op", county: "Bomi", mineralType: "Gold" });
     created.push(id);
     return id;
   }

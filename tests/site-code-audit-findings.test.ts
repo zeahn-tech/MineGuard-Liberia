@@ -29,8 +29,8 @@ async function registrar(run: Runner) {
   await run(`update public.profiles set role = 'registrar', scope = 'national', profile_complete = true where id = '${REG}'`);
 }
 const insertSite = (run: Runner, county: string, name = "S", code?: string, operator = "AgriLib Mining") =>
-  run(`insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by)
-       values (${code ? `'${code}', ` : ""}'${name}', '${operator}', '${county}', '${f.admin}') returning code, county`);
+  run(`insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by, mineral_type)
+       values (${code ? `'${code}', ` : ""}'${name}', '${operator}', '${county}', '${f.admin}', 'Gold') returning code, county`);
 const setCounter = (run: Runner, prefix: string, n: number) =>
   run(`insert into public.site_code_counters (prefix, last_number) values ('${prefix}', ${n})
        on conflict (prefix) do update set last_number = excluded.last_number`);

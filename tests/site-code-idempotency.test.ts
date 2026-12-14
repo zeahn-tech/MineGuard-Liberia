@@ -37,10 +37,10 @@ describe("0065 re-applied", () => {
     await db.exec(`insert into public.organizations (name, status, licence_number) values ('Idem Co', 'approved', 'IDM 1001/20')`);
     await db.exec(`select set_config('request.jwt.claims', '{"sub":"${USER}","role":"authenticated"}', false)`);
     for (let i = 0; i < 3; i++) {
-      await db.exec(`insert into public.sites (name, operator_name, county, created_by) values ('N${i}', 'Idem Co', 'Nimba', '${USER}')`);
+      await db.exec(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('N${i}', 'Idem Co', 'Nimba', '${USER}', 'Gold')`);
     }
     await db.exec(`select set_config('request.jwt.claims', '', false)`);
-    await db.exec(`insert into public.sites (code, name, operator_name, county, created_by) values ('MGL-LOFA-0040', 'Loaded', 'Idem Co', 'Lofa', '${USER}')`);
+    await db.exec(`insert into public.sites (code, name, operator_name, county, created_by, mineral_type) values ('MGL-LOFA-0040', 'Loaded', 'Idem Co', 'Lofa', '${USER}', 'Gold')`);
     await db.exec(`update public.site_code_counters set last_number = 500 where prefix = 'LOFA'`); // e.g. numbers burned by rolled-back work
 
     // the owner switches the grace period off; a re-apply must not turn it back on or move the date
@@ -59,9 +59,9 @@ describe("0065 re-applied", () => {
 
     // and allocation continues from where it was, never from a lowered counter
     await db.exec(`select set_config('request.jwt.claims', '{"sub":"${USER}","role":"authenticated"}', false)`);
-    const next = await db.query(`insert into public.sites (name, operator_name, county, created_by) values ('After', 'Idem Co', 'Nimba', '${USER}') returning code`);
+    const next = await db.query(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('After', 'Idem Co', 'Nimba', '${USER}', 'Gold') returning code`);
     expect((next.rows[0] as { code: string }).code).toBe("MGL-NIMBA-0004");
-    const lofa = await db.query(`insert into public.sites (name, operator_name, county, created_by) values ('AfterLofa', 'Idem Co', 'Lofa', '${USER}') returning code`);
+    const lofa = await db.query(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('AfterLofa', 'Idem Co', 'Lofa', '${USER}', 'Gold') returning code`);
     expect((lofa.rows[0] as { code: string }).code).toBe("MGL-LOFA-0501");
 
     // G-1: deleting the setting row and re-applying must NOT bring the 30-day default back (grace stays off)

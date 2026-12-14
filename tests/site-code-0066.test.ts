@@ -46,8 +46,8 @@ const as = (run: Runner, uid: string) =>
   run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
 let siteSeq = 0; // default names are unique: one company cannot register the same site name twice in a county (0068)
 const insertSite = (run: Runner, county: string, name = `S${++siteSeq}`, code?: string, operator = "AgriLib Mining") =>
-  run(`insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by)
-       values (${code ? `'${code}', ` : ""}'${name}', '${operator}', '${county}', '${f.admin}') returning code, county`);
+  run(`insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by, mineral_type)
+       values (${code ? `'${code}', ` : ""}'${name}', '${operator}', '${county}', '${f.admin}', 'Gold') returning code, county`);
 const canonical = async (run: Runner, county: string) =>
   (await run(`select public.mg_county_canonical('${county.replace(/'/g, "''")}') as c`))[0].c as string;
 const prefix = async (run: Runner, county: string) =>
@@ -156,8 +156,8 @@ describe("N-1 county text with a digit is refused", () => {
     await withRole("postgres", null, async (run) => {
       const orgId = (await run("select id from public.organizations where name = 'AgriLib Mining'"))[0].id as string;
       await run("set local session_replication_role = replica"); // as a pre-0065 row would have been written: no triggers
-      await run(`insert into public.sites (code, name, operator_name, county, created_by, organization_id)
-                 values ('MGL-NIMBA-0900', 'Legacy digit county', 'AgriLib Mining', 'Nimba2', '${f.admin}', '${orgId}')`);
+      await run(`insert into public.sites (code, name, operator_name, county, created_by, organization_id, mineral_type)
+                 values ('MGL-NIMBA-0900', 'Legacy digit county', 'AgriLib Mining', 'Nimba2', '${f.admin}', '${orgId}', 'Gold')`);
       await run("set local session_replication_role = origin");
       await as(run, f.admin);
       await run("update public.sites set name = 'Legacy renamed' where code = 'MGL-NIMBA-0900'");
@@ -228,7 +228,7 @@ describe("N-3 the Ministry can still decide a request after the grace period end
 
       // the Ministry registers the site and approves the earlier request: no licence / grace check stops it
       await as(run, f.admin);
-      const site = (await run(`insert into public.sites (name, operator_name, county, created_by) values ('Grace Pit', 'Legacy Grace Co', 'Bomi', '${f.admin}') returning id`))[0].id as string;
+      const site = (await run(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('Grace Pit', 'Legacy Grace Co', 'Bomi', '${f.admin}', 'Gold') returning id`))[0].id as string;
       await run(`select public.mg_decide_site_request('${id}', 'approved', null, '${site}')`);
       const q = (await run(`select status, site_id, decided_by from public.site_registration_requests where id = '${id}'`))[0];
       expect(q).toEqual({ status: "approved", site_id: site, decided_by: f.admin });
@@ -272,7 +272,7 @@ describe("0066 on its own database: idempotent, data-neutral, and the rollback r
     await db.exec(`insert into public.organizations (name, status, licence_number) values ('Idem66 Co', 'approved', 'IDS 1001/20')`);
     await db.exec(`select set_config('request.jwt.claims', '{"sub":"${USER}","role":"authenticated"}', false)`);
     for (const c of ["Nimba", "Nimba", "bomi", " GRAND   bassa"]) {
-      await db.exec(`insert into public.sites (name, operator_name, county, created_by) values ('S', 'Idem66 Co', '${c}', '${USER}')`);
+      await db.exec(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('S', 'Idem66 Co', '${c}', '${USER}', 'Gold')`);
     }
     await db.exec(`select set_config('request.jwt.claims', '', false)`);
     await db.exec(`update public.platform_settings set value = '2027-02-14' where key = 'licence_grace_until_for_site_requests'`);

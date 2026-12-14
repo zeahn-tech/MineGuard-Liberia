@@ -364,7 +364,7 @@ describe("5 · journey: a public user becomes a company worker through the exist
       // 1. the person is a verified PUBLIC user: reports and writes to the Ministry, sees no company data
       await asUser(VER);
       expect((await run("select public.mg_my_access_class() as c"))[0].c).toBe("public_user");
-      const rep = (await run(`select public.submit_my_community_report('pollution', 'Brown water in the creek every evening, below the washing plant.', 'Bomi') as r`))[0].r as { id: string };
+      const rep = (await run(`select public.submit_my_community_report('pollution', 'Brown water in the creek every evening, below the washing plant.', 'Bomi', 'Zorzor', 'Gbarnga') as r`))[0].r as { id: string };
       await run(`select public.submit_public_feedback('feedback', 'Notices in local languages', 'Please also publish the safety notices in Kpelle and Bassa.')`);
       expect((await run("select id from public.sites")).length).toBe(0);
 

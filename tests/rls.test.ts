@@ -92,8 +92,8 @@ describe("anonymous (no session)", () => {
   test("cannot write anything", async () => {
     await withRole("anon", null, async (run) => {
       for (const stmt of [
-        `insert into public.sites (code, name, operator_name, county, created_by)
-           values ('X','X','X','X', gen_random_uuid())`,
+        `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+           values ('X','X','X','X', gen_random_uuid(), 'Gold')`,
         `insert into public.community_reports (tracking_code, category, description, county)
            values ('CR-EVIL1','pollution','x','Bomi')`,
         `insert into public.profiles (id) values (gen_random_uuid())`,
@@ -602,8 +602,8 @@ describe("SEC-1: the audit trail is written only by the server", () => {
       { sub: f.admin, role: "authenticated" },
       async (run) => {
         const [created] = await run(
-          `insert into public.sites (code, name, operator_name, county, created_by)
-             values ('MGL-BOMI-9001', 'Audit probe', 'AgriLib Mining', 'Bomi', '${f.admin}')
+          `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+             values ('MGL-BOMI-9001', 'Audit probe', 'AgriLib Mining', 'Bomi', '${f.admin}', 'Gold')
              returning id, code, row_version, updated_by`,
         );
         // SEC-2: INSERT stamps are server-written, not client-supplied.
@@ -668,8 +668,8 @@ describe("SEC-1: the audit trail is written only by the server", () => {
       { sub: f.admin, role: "authenticated" },
       async (run) => {
         const [site] = await run(
-          `insert into public.sites (code, name, operator_name, county, created_by)
-             values ('MGL-BOMI-9002', 'Status probe', 'AgriLib Mining', 'Bomi', '${f.admin}')
+          `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+             values ('MGL-BOMI-9002', 'Status probe', 'AgriLib Mining', 'Bomi', '${f.admin}', 'Gold')
              returning id, status`,
         );
         const siteId = String(site.id);
@@ -979,8 +979,8 @@ describe("SEC-5/SITE-1: tenancy on organization UUIDs (0010)", () => {
         expect(
           await countOrDenied(
             run,
-            `insert into public.sites (code, name, operator_name, county, created_by)
-               values ('LB-EVIL','Evil','Twin Mining','Bomi','${f.opA}') returning 1`,
+            `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+               values ('LB-EVIL','Evil','Twin Mining','Bomi','${f.opA}', 'Gold') returning 1`,
           ),
         ).toBeLessThanOrEqual(0);
 
@@ -1149,8 +1149,8 @@ describe("SEC-5/SITE-1: tenancy on organization UUIDs (0010)", () => {
       expect(
         await affectedRows(
           run,
-          `insert into public.sites (code, name, operator_name, county, created_by)
-             values ('MGL-BOMI-9003','Perm probe','AgriLib Mining','Bomi','${f.admin}')
+          `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+             values ('MGL-BOMI-9003','Perm probe','AgriLib Mining','Bomi','${f.admin}', 'Gold')
              returning 1`,
         ),
       ).toBe(1);
@@ -1172,8 +1172,8 @@ describe("SEC-5/SITE-1: tenancy on organization UUIDs (0010)", () => {
       let message = "";
       try {
         await run(
-          `insert into public.sites (code, name, operator_name, county, created_by)
-             values ('MGL-BOMI-9004','Perm probe 2','AgriLib Mining','Bomi','${f.admin}')
+          `insert into public.sites (code, name, operator_name, county, created_by, mineral_type)
+             values ('MGL-BOMI-9004','Perm probe 2','AgriLib Mining','Bomi','${f.admin}', 'Gold')
              returning 1`,
         );
       } catch (e) {
