@@ -55,9 +55,9 @@ const back = (run: Runner) => run("reset role");
 const q = (s: string) => s.replace(/'/g, "''");
 
 const mine = (run: Runner, desc: string, category = "safety_concern", county = "Bomi") =>
-  run(`select public.submit_my_community_report('${category}', '${q(desc)}', '${county}') as r`).then((r) => r[0].r as { id: string; trackingCode: string });
+  run(`select public.submit_my_community_report('${category}', '${q(desc)}', '${county}', 'Zorzor', 'Gbarnga') as r`).then((r) => r[0].r as { id: string; trackingCode: string });
 const anonymous = (run: Runner, desc: string, category = "safety_concern", county = "Bomi") =>
-  run(`select public.submit_community_report(null, '${category}', '${q(desc)}', '${county}') as r`).then((r) => r[0].r as { id: string; trackingCode: string });
+  run(`select public.submit_community_report(null, '${category}', '${q(desc)}', '${county}', 'Zorzor', 'Gbarnga') as r`).then((r) => r[0].r as { id: string; trackingCode: string });
 const feedback = (run: Runner, subject: string, message: string, kind = "feedback") =>
   run(`select public.submit_public_feedback('${kind}', '${q(subject)}', '${q(message)}') as r`).then((r) => r[0].r as { id: string });
 
@@ -299,8 +299,8 @@ describe("0049: personal report tracking (My reports)", () => {
     await withRole("postgres", null, async (run) => {
       await world(run);
       await as(run, PUB);
-      expect(await denied(run(`insert into public.community_reports (tracking_code, category, description, county, submitter_id)
-        values ('CR-DIRECT', 'pollution', 'direct insert', 'Bomi', '${PUB}')`))).toMatch(/permission denied|row-level security/i);
+      expect(await denied(run(`insert into public.community_reports (tracking_code, category, description, county, district, community, submitter_id)
+        values ('CR-DIRECT', 'pollution', 'direct insert', 'Bomi', 'Zorzor', 'Gbarnga', '${PUB}')`))).toMatch(/permission denied|row-level security/i);
     });
   });
 

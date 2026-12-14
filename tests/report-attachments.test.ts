@@ -35,7 +35,7 @@ async function denied(p: Promise<unknown>): Promise<string> {
 async function newReport(run: Runner) {
   await asRole(run, "anon");
   const r = (await run(
-    `select public.submit_community_report(null, 'pollution', '${DESC} ${Math.random()}', 'Bomi') as r`,
+    `select public.submit_community_report(null, 'pollution', '${DESC} ${Math.random()}', 'Bomi', 'Zorzor', 'Gbarnga') as r`,
   ))[0].r as { id: string; trackingCode: string };
   await back(run);
   return r;

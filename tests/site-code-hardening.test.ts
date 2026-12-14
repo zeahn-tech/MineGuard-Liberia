@@ -30,8 +30,8 @@ const signedIn = (run: Runner, uid: string) =>
   run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
 
 const SITE = (name: string, county: string, code?: string) =>
-  `insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by)
-   values (${code ? `'${code}', ` : ""}'${name}', 'AgriLib Mining', '${county}', '${f.admin}') returning code`;
+  `insert into public.sites (${code ? "code, " : ""}name, operator_name, county, created_by, mineral_type)
+   values (${code ? `'${code}', ` : ""}'${name}', 'AgriLib Mining', '${county}', '${f.admin}', 'Gold') returning code`;
 
 describe("site codes are allocated by the database", () => {
   test("sequential per county, independent between counties, format MGL-<prefix>-<4 digits>", async () => {
@@ -119,14 +119,14 @@ describe("sites.code is immutable", () => {
   test("rejected for any update, including with county or operator changes — and other edits still work", async () => {
     await withRole("postgres", null, async (run) => {
       await signedIn(run, f.admin);
-      const row = (await run(`insert into public.sites (name, operator_name, county, created_by) values ('Imm', 'AgriLib Mining', 'Nimba', '${f.admin}') returning id, code`))[0];
+      const row = (await run(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('Imm', 'AgriLib Mining', 'Nimba', '${f.admin}', 'Gold') returning id, code`))[0];
       expect(await fails(run(`update public.sites set code = 'MGL-NIMBA-9999' where id = '${row.id}'`))).toContain("CODE_IMMUTABLE");
       expect(await fails(run(`update public.sites set code = 'MGL-LOFA-0001', county = 'Lofa' where id = '${row.id}'`))).toContain("CODE_IMMUTABLE");
       expect(await fails(run(`update public.sites set code = 'X', operator_name = 'OreCo Liberia' where id = '${row.id}'`))).toContain("CODE_IMMUTABLE");
     });
     await withRole("postgres", null, async (run) => {
       await signedIn(run, f.admin);
-      const row = (await run(`insert into public.sites (name, operator_name, county, created_by) values ('Imm2', 'AgriLib Mining', 'Nimba', '${f.admin}') returning id, code`))[0];
+      const row = (await run(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('Imm2', 'AgriLib Mining', 'Nimba', '${f.admin}', 'Gold') returning id, code`))[0];
       await run(`update public.sites set county = 'Lofa', operator_name = 'OreCo Liberia', name = 'Renamed' where id = '${row.id}'`);
       const after = (await run(`select code, county from public.sites where id = '${row.id}'`))[0];
       expect(after).toEqual({ code: row.code, county: "Lofa" }); // county moves, the code never does
@@ -166,7 +166,7 @@ describe("county validation", () => {
   test("a county change must stay official, but legacy rows with an odd county can still be edited otherwise", async () => {
     await withRole("postgres", null, async (run) => {
       await run("alter table public.sites disable trigger sites_code_guard");
-      const id = (await run(`insert into public.sites (code, name, operator_name, county, created_by) values ('MGL-OLD-0001','Legacy','AgriLib Mining','Old Spelling','${f.admin}') returning id`))[0].id;
+      const id = (await run(`insert into public.sites (code, name, operator_name, county, created_by, mineral_type) values ('MGL-OLD-0001','Legacy','AgriLib Mining','Old Spelling','${f.admin}', 'Gold') returning id`))[0].id;
       await run("alter table public.sites enable trigger sites_code_guard");
       await signedIn(run, f.admin);
       await run(`update public.sites set name = 'Legacy renamed' where id = '${id}'`);
