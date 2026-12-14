@@ -246,6 +246,7 @@ describe("sites", () => {
     const id = await api.sites.create({
       name: "Edge Suite Site",
       operatorName: "AgriLib Mining",
+      mineralType: "Gold",
       county: "Bomi",
       district: "Senjeh",
       latitude: 6.9,
@@ -283,6 +284,7 @@ describe("sites", () => {
     const id = await api.sites.create({
       name: "Edge Edit Probe",
       operatorName: "AgriLib Mining",
+      mineralType: "Gold",
       county: "Bomi",
       district: "Senjeh",
     });

@@ -189,7 +189,7 @@ describe("approving a request is ONE transaction", () => {
 
 describe("one company cannot have the same site twice", () => {
   const INSERT = (name: string, county: string, op = "AgriLib Mining") =>
-    `insert into public.sites (name, operator_name, county, created_by) values ('${name}', '${op}', '${county}', '${f.admin}') returning code`;
+    `insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('${name}', '${op}', '${county}', '${f.admin}', 'Gold') returning code`;
 
   test("direct registration: same name (case, spaces, punctuation ignored) in the same county is refused with the existing code", async () => {
     await world(async (run) => {
@@ -251,7 +251,7 @@ describe("company requests are validated up front", () => {
   test("a request for a site the company already has is refused; a still-pending identical request is returned, not duplicated", async () => {
     await world(async (run, { orgA }) => {
       await as(run, f.admin);
-      const code = String((await run(`insert into public.sites (name, operator_name, county, created_by) values ('Existing Pit', 'AgriLib Mining', 'Bomi', '${f.admin}') returning code`))[0].code);
+      const code = String((await run(`insert into public.sites (name, operator_name, county, created_by, mineral_type) values ('Existing Pit', 'AgriLib Mining', 'Bomi', '${f.admin}', 'Gold') returning code`))[0].code);
       await as(run, XA);
       const m = await fails(run(REQ(orgA, "existing  PIT", "Bomi")));
       expect(m).toMatch(/DUPLICATE_SITE/);
@@ -352,8 +352,8 @@ describe("rollout safety", () => {
 describe("the company's request note stays on the request (migration 0069)", () => {
   test("approval does not copy the request note to the site; the Ministry's own site note is stored only when typed", async () => {
     await world(async (run, { orgA }) => {
-      const a = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit A', 'Bomi', null, null, null, 6.9, -10.9, 'Please register this site') as id`));
-      const b = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit B', 'Bomi', null, null, null, null, null, 'Please register this too') as id`));
+      const a = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit A', 'Bomi', null, null, 'Gold', 6.9, -10.9, 'Please register this site') as id`));
+      const b = idOf(await run(`select public.mg_request_site('${orgA}', 'Note Pit B', 'Bomi', null, null, 'Gold', null, null, 'Please register this too') as id`));
       await as(run, f.admin);
       const siteA = String((await run(`select public.mg_approve_site_request('${a}') as s`))[0].s);
       const siteB = String((await run(`select public.mg_approve_site_request('${b}', '{"notes":"Licence NL-2291 verified on 3 Dec"}'::jsonb) as s`))[0].s);
@@ -377,12 +377,12 @@ describe("the company's request note stays on the request (migration 0069)", () 
     await world(async (run, { orgA }) => {
       const ids: string[] = [];
       for (const [name, note] of [["Copy Pit", "Please register this site"], ["Edited Pit", "Please register this too"], ["Own Pit", "Dry season access only"]] as const) {
-        ids.push(idOf(await run(`select public.mg_request_site('${orgA}', '${name}', 'Bomi', null, null, null, null, null, '${note}') as id`)));
+        ids.push(idOf(await run(`select public.mg_request_site('${orgA}', '${name}', 'Bomi', null, null, 'Gold', null, null, '${note}') as id`)));
       }
       await as(run, f.admin);
       const sites: string[] = [];
       for (const id of ids) sites.push(String((await run(`select public.mg_approve_site_request('${id}') as s`))[0].s));
-      const direct = String((await run(`insert into public.sites (name, operator_name, county, notes, created_by) values ('Direct Pit', 'AgriLib Mining', 'Bomi', 'Registered directly', '${f.admin}') returning id`))[0].id);
+      const direct = String((await run(`insert into public.sites (name, operator_name, county, notes, created_by, mineral_type) values ('Direct Pit', 'AgriLib Mining', 'Bomi', 'Registered directly', '${f.admin}', 'Gold') returning id`))[0].id);
       // reproduce what 0068 and the earlier app did: the request note copied to the site, and one copy edited afterwards by the Ministry
       await run("reset role");
       await run(`update public.sites s set notes = r.notes from public.site_registration_requests r where r.site_id = s.id and s.id = any(array['${sites.join("','")}']::uuid[])`);

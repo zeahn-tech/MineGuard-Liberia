@@ -258,8 +258,8 @@ describe("cite-or-abstain and no fabrication", () => {
     // (deletion is forbidden by the registry guard — a governance property
     // the tests deliberately do not bypass), so the insert is idempotent.
     const site = await adminSessionSql(
-      `insert into public.sites (id, code, name, operator_name, county, status, created_by)
-       values ('bbbbbbbb-9000-4000-8000-000000000009', 'MG-NOD-999', 'AI Abstain Probe Site', 'AgriLib Mining', 'Bomi', 'active', '${f.admin}')
+      `insert into public.sites (id, code, name, operator_name, county, status, created_by, mineral_type)
+       values ('bbbbbbbb-9000-4000-8000-000000000009', 'MG-NOD-999', 'AI Abstain Probe Site', 'AgriLib Mining', 'Bomi', 'active', '${f.admin}', 'Gold')
        on conflict (id) do update set name = excluded.name
        returning id`,
     );

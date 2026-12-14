@@ -76,8 +76,8 @@ async function report(run: Runner, uid: string | null, status = "verified") {
   if (uid) await as(run, uid);
   const r = (await run(
     uid
-      ? `select public.submit_my_community_report('safety_concern', '${q(LONG + " " + Math.random())}', 'Bomi') as r`
-      : `select public.submit_community_report(null, 'safety_concern', '${q(LONG + " " + Math.random())}', 'Bomi') as r`,
+      ? `select public.submit_my_community_report('safety_concern', '${q(LONG + " " + Math.random())}', 'Bomi', 'Zorzor', 'Gbarnga') as r`
+      : `select public.submit_community_report(null, 'safety_concern', '${q(LONG + " " + Math.random())}', 'Bomi', 'Zorzor', 'Gbarnga') as r`,
   ))[0].r as { id: string; trackingCode: string };
   await back(run);
   if (status !== "submitted") {
