@@ -236,14 +236,14 @@ describe("BoundaryLoader — loading site outlines", () => {
   });
 });
 
-describe("BoundaryLoader — administrative areas", () => {
-  async function toAdminTab(h: Awaited<ReturnType<typeof mount>>) {
-    const tab = [...h.host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Administrative areas")!;
-    await act(async () => {
-      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
-    });
-  }
+async function toAdminTab(h: Awaited<ReturnType<typeof mount>>) {
+  const tab = [...h.host.querySelectorAll('[role="tab"]')].find((t) => t.textContent === "Administrative areas")!;
+  await act(async () => {
+    tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+  });
+}
 
+describe("BoundaryLoader — administrative areas", () => {
   test("names come from the file and a new area is CREATED at the chosen level", async () => {
     const h = await mount();
     await toAdminTab(h);
@@ -282,6 +282,7 @@ describe("BoundaryLoader — administrative areas", () => {
 describe("BoundaryLoader — where to get the data", () => {
   test("explains the sources and the conversion, with external links that cannot hijack the page", async () => {
     const h = await mount();
+    await toAdminTab(h); // the sources for counties/districts are shown on the admin tab
     expect(h.text()).toContain("Where do I get this data?");
     expect(h.text()).toContain("per boundary"); // geoBoundaries licences vary
     expect(h.text()).toContain("CC BY 3.0 IGO"); // the Liberia source (HDX / UNMIL, OCHA ROWCA)
@@ -306,7 +307,20 @@ describe("BoundaryLoader — where to get the data", () => {
 describe("BoundaryLoader — what is already loaded", () => {
   test("says plainly that the map layers are empty when nothing is loaded", async () => {
     const h = await mount();
-    expect(h.text()).toContain("No boundaries are loaded yet");
+    expect(h.text()).toContain("No site outlines loaded yet");
+    await toAdminTab(h);
+    expect(h.text()).toContain("No administrative areas loaded yet");
+    await h.unmount();
+  });
+  test("each tab shows its own heading and help, not the same panel", async () => {
+    const h = await mount();
+    expect(h.text()).toContain("one outline");
+    expect(h.text()).toContain("no public source for individual site outlines");
+    expect(h.text()).not.toContain("per boundary");
+    await toAdminTab(h);
+    expect(h.text()).toContain("Load counties, districts");
+    expect(h.text()).toContain("per boundary");
+    expect(h.text()).not.toContain("no public source for individual site outlines");
     await h.unmount();
   });
   test("shows a loading state while the lists are still being fetched", async () => {
