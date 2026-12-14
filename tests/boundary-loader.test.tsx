@@ -309,7 +309,7 @@ describe("BoundaryLoader — what is already loaded", () => {
     const h = await mount();
     expect(h.text()).toContain("No site outlines loaded yet");
     await toAdminTab(h);
-    expect(h.text()).toContain("No administrative areas loaded yet");
+    expect(h.text()).toContain("No county boundaries loaded yet");
     await h.unmount();
   });
   test("each tab shows its own heading and help, not the same panel", async () => {

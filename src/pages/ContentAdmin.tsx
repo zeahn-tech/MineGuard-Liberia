@@ -51,6 +51,12 @@ function Inner() {
   const { user } = useAuth();
   const staff = user?.role === "admin" || user?.role === "supervisor";
   const canPublish = user?.role === "admin";
+  // Four-eyes: the server refuses approval by whoever wrote or last edited the content. `mine` comes from the
+  // database; the name comparison is only a fallback while that function is not deployed yet. This is a
+  // display hint — the database decides — and it never enables anything.
+  const myName = user?.name?.trim().toLowerCase();
+  const ownsIt = (c: ContentListItem) =>
+    c.mine ?? (!!myName && [c.authorName, c.editedByName].some((n) => n?.trim().toLowerCase() === myName));
   const items = useQuery(api.content.list, staff ? {} : "skip");
   const save = useMutation(api.content.save);
   const transition = useMutation(api.content.transition);
@@ -120,7 +126,11 @@ function Inner() {
       )}
       {c.status === "pending_review" && (
         <>
-          <Button size="sm" disabled={busy} onClick={() => setNote({ id: c.id, title: "Approve this content", label: "What did you review? (at least 10 characters)", needChecks: true, onConfirm: (n, checks) => transition({ id: c.id, to: "approved", note: n, checks }) })}>Approve</Button>
+          {ownsIt(c) ? (
+            <Button size="sm" disabled title="You wrote or last edited this, so a different reviewer must approve it.">Waiting for approval</Button>
+          ) : (
+            <Button size="sm" disabled={busy} onClick={() => setNote({ id: c.id, title: "Approve this content", label: "What did you review? (at least 10 characters)", needChecks: true, onConfirm: (n, checks) => transition({ id: c.id, to: "approved", note: n, checks }) })}>Approve</Button>
+          )}
           <Button size="sm" variant="outline" disabled={busy} onClick={() => setNote({ id: c.id, title: "Return to draft", label: "Why does it go back? (at least 10 characters)", onConfirm: (n) => transition({ id: c.id, to: "draft", note: n }) })}>Return</Button>
         </>
       )}
