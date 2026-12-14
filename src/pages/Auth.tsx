@@ -305,15 +305,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background paper-grain">
-      <main id="main-content" className="flex-1">
-        <div className="mx-auto flex h-full w-full max-w-md flex-col justify-center px-4 py-16">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background paper-grain">
+      <main id="main-content" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center px-4 py-8">
           <Link to="/" className="mb-8 flex items-center justify-center gap-2">
             <BrandMark className="size-6" />
             <span className="display text-xl">MineGuard Liberia</span>
           </Link>
 
-          <Card className="paper rounded-none border-border pb-0 shadow-none">
+          <Card className="paper rounded-none border-border shadow-none">
             {isRecovery ? (
               /* ------------------------------------------------ recovery link landed */
               <form onSubmit={handleNewPassword}>
@@ -660,15 +660,15 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
             </Tabs>
             )}
 
-            <div className="rounded-b-lg border-t border-border bg-muted px-6 py-3 text-center text-[11px] leading-relaxed text-muted-foreground">
-              Access is for authorized oversight operations. By continuing you agree to
-              our Terms of Use and Privacy Policy.
-              {notice ? ` ${notice}` : ""}
-              <LegalLinks className="mt-2 justify-center" />
-            </div>
           </Card>
         </div>
       </main>
+      <div className="shrink-0 border-t border-border bg-muted px-6 py-3 text-center text-[11px] leading-relaxed text-muted-foreground">
+        Access is for authorized oversight operations. By continuing you agree to
+        our Terms of Use and Privacy Policy.
+        {notice ? ` ${notice}` : ""}
+        <LegalLinks className="mt-2 justify-center" />
+      </div>
     </div>
   );
 }
