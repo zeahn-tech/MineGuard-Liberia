@@ -8,6 +8,7 @@ import { LegalLinks } from "@/components/LegalLayout";
 import { CopyrightLine } from "@/components/CopyrightLine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
+import type { Site } from "@/lib/types";
 import { checkRoleAssignment } from "@/lib/role-assignment";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { useMutation, useQuery } from "@/lib/backend-react";
@@ -312,7 +313,7 @@ export default function PortalLayout() {
     email: targetEmail, role: targetRole, scope: targetScope, county: targetCounty, siteIds: targetSites, selfEmail: user?.email,
   });
   const pickingSites = showProvision && roleCheck.scope === "site";
-  const siteRows = useQuery(api.sites.list, pickingSites ? undefined : "skip") as { id: string; name: string; code: string; county: string }[] | undefined;
+  const siteRows = useQuery(api.sites.list, pickingSites ? undefined : "skip") as Site[] | undefined;
   const visibleSites = (siteRows ?? []).filter((s) => {
     const q = siteFilter.trim().toLowerCase();
     return !q || `${s.name} ${s.code} ${s.county}`.toLowerCase().includes(q);
@@ -711,14 +712,14 @@ export default function PortalLayout() {
                   {siteRows === undefined && <div role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" aria-hidden="true" />Loading sites</div>}
                   {siteRows !== undefined && visibleSites.length === 0 && <p className="p-3 text-xs text-muted-foreground">No sites match.</p>}
                   {visibleSites.map((s) => {
-                    const on = targetSites.includes(s.id);
+                    const on = targetSites.includes(s._id);
                     return (
-                      <label key={s.id} className="flex cursor-pointer items-start gap-2 border-b border-border/60 px-3 py-2 text-sm last:border-b-0">
+                      <label key={s._id} className="flex cursor-pointer items-start gap-2 border-b border-border/60 px-3 py-2 text-sm last:border-b-0">
                         <input
                           type="checkbox"
                           className="mt-1"
                           checked={on}
-                          onChange={() => setTargetSites((cur) => (on ? cur.filter((x) => x !== s.id) : [...cur, s.id]))}
+                          onChange={() => setTargetSites((cur) => (on ? cur.filter((x) => x !== s._id) : [...cur, s._id]))}
                         />
                         <span>{s.name}<span className="block text-xs text-muted-foreground">{s.code} · {s.county}</span></span>
                       </label>
