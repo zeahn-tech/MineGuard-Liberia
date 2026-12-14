@@ -520,12 +520,8 @@ export default function PortalLayout() {
             </LightPathProvider>
           </main>
 
-          <footer className="border-t border-border px-4 py-4 text-[11px] text-muted-foreground md:px-8">
-            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-              <span>
-                MineGuard Liberia — government-ready architecture, designed for potential
-                government adoption. Not an official Government of Liberia system.
-              </span>
+          <footer className="border-t border-border bg-muted px-4 py-4 text-[11px] text-muted-foreground md:px-8">
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-end">
               <LegalLinks />
             </div>
             <CopyrightLine className="mt-3" />

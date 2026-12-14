@@ -458,11 +458,8 @@ export default function OperatorLayout() {
               </LightPathProvider>
             </main>
 
-            <footer className="border-t border-border px-6 py-3 text-center text-[11px] text-muted-foreground print:hidden">
-              Operator access is tenant-isolated: your company's records only,
-              enforced server-side. Not an official Government of Liberia
-              system.
-              <CopyrightLine className="mt-3" />
+            <footer className="border-t border-border bg-muted px-6 py-3 text-center text-[11px] text-muted-foreground print:hidden">
+              <CopyrightLine />
             </footer>
           </div>
         </div>
