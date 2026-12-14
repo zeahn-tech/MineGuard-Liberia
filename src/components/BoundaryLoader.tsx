@@ -248,7 +248,57 @@ export function BoundaryLoader({
 
         {/* The panel the active tab controls (aria-controls must resolve). */}
         <TabsContent value={kind} className="min-w-0 space-y-8 pt-8 outline-none">
-          <DataSourcesHelp />
+          <section className="min-w-0 space-y-3" aria-live="polite">
+            {kind === "site" ? (
+              <>
+                <h2 className="display text-lg">Site outlines</h2>
+                <p className="text-sm leading-relaxed break-words text-muted-foreground">
+                  Load the outline (polygon) of individual mining sites. Each
+                  shape is matched to one registered site, and a site has only
+                  one outline.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2 className="display text-lg">Administrative areas</h2>
+                <p className="text-sm leading-relaxed break-words text-muted-foreground">
+                  Load counties, districts or other administrative areas by
+                  name. Pick the level these shapes belong to; names must be
+                  unique within a level.
+                </p>
+              {kind === "admin" && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Label htmlFor="boundary-level" className="text-sm">
+                      These are
+                    </Label>
+                    <Select
+                      value={level}
+                      onValueChange={(v) => {
+                        setLevel(v as Level);
+                        setResults({});
+                      }}
+                    >
+                      <SelectTrigger id="boundary-level" className="w-40">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {LEVELS.map((l) => (
+                          <SelectItem key={l} value={l}>
+                            {l}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <span className="text-xs text-muted-foreground">
+                      boundaries
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <DataSourcesHelp kind={kind} />
 
           {/* 1 — the data */}
           <section className="min-w-0 space-y-3">
@@ -319,35 +369,6 @@ export function BoundaryLoader({
                 )}
                 .
               </p>
-
-              {kind === "admin" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Label htmlFor="boundary-level" className="text-sm">
-                    These are
-                  </Label>
-                  <Select
-                    value={level}
-                    onValueChange={(v) => {
-                      setLevel(v as Level);
-                      setResults({});
-                    }}
-                  >
-                    <SelectTrigger id="boundary-level" className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LEVELS.map((l) => (
-                        <SelectItem key={l} value={l}>
-                          {l}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <span className="text-xs text-muted-foreground">
-                    boundaries
-                  </span>
-                </div>
-              )}
 
               <ul className="min-w-0 divide-y divide-border border border-border">
                 {parsed.candidates.map((c) => {
@@ -555,36 +576,34 @@ export function BoundaryLoader({
             </h2>
             {!loaded ? (
               <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : adminBoundaries.length === 0 && siteBoundaries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No boundaries are loaded yet, so the boundary layers on the
-                National Map are empty.
-              </p>
             ) : (
-              <div className="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
-                <LoadedList
-                  emptyText="No administrative areas loaded yet."
-                  title={`Administrative areas (${adminBoundaries.length})`}
-                  items={adminBoundaries.map((b) => ({
-                    key: b._id,
-                    primary: b.name,
-                    secondary: `${b.level} · ${b.source}`,
-                    verified: b.geoVerified,
-                  }))}
-                />
-                <LoadedList
-                  emptyText="No site outlines loaded yet. Site outlines have no public source: load a surveyed or licence-boundary GeoJSON using the Site outlines tab above."
-                  title={`Site outlines (${siteBoundaries.length})`}
-                  items={siteBoundaries.map((b) => {
-                    const site = siteList.find((s) => s._id === b.siteId);
-                    return {
+              <div className="min-w-0">
+                {kind === "admin" ? (
+                  <LoadedList
+                    emptyText="No administrative areas loaded yet, so the county and district layers on the National Map are empty."
+                    title={`Administrative areas (${adminBoundaries.length})`}
+                    items={adminBoundaries.map((b) => ({
                       key: b._id,
-                      primary: site ? `${site.code} — ${site.name}` : b.siteId,
-                      secondary: b.source,
+                      primary: b.name,
+                      secondary: `${b.level} · ${b.source}`,
                       verified: b.geoVerified,
-                    };
-                  })}
-                />
+                    }))}
+                  />
+                ) : (
+                  <LoadedList
+                    emptyText="No site outlines loaded yet. Site outlines have no public source: load a surveyed or licence-boundary GeoJSON here."
+                    title={`Site outlines (${siteBoundaries.length})`}
+                    items={siteBoundaries.map((b) => {
+                      const site = siteList.find((s) => s._id === b.siteId);
+                      return {
+                        key: b._id,
+                        primary: site ? `${site.code} — ${site.name}` : b.siteId,
+                        secondary: b.source,
+                        verified: b.geoVerified,
+                      };
+                    })}
+                  />
+                )}
               </div>
             )}
           </section>
@@ -597,7 +616,7 @@ export function BoundaryLoader({
 const EXTERNAL = { target: "_blank", rel: "noopener noreferrer" } as const;
 
 /** Where boundary data comes from, and how to get it into GeoJSON. */
-function DataSourcesHelp() {
+function DataSourcesHelp({ kind }: { kind: Kind }) {
   const link = "underline underline-offset-2";
   return (
     <details className="paper group min-w-0 p-4 text-sm">
@@ -605,6 +624,7 @@ function DataSourcesHelp() {
         Where do I get this data?
       </summary>
       <div className="mt-3 min-w-0 space-y-4 text-xs leading-relaxed break-words text-muted-foreground">
+        {kind === "admin" && (
         <section>
           <h3 className="text-sm font-medium text-foreground">
             Counties and districts (administrative areas)
@@ -640,6 +660,8 @@ function DataSourcesHelp() {
             </li>
           </ul>
         </section>
+        )}
+        {kind === "site" && (
         <section>
           <h3 className="text-sm font-medium text-foreground">Site outlines</h3>
           <p className="mt-1">
@@ -649,6 +671,7 @@ function DataSourcesHelp() {
             the operator. Save the result as GeoJSON.
           </p>
         </section>
+        )}
         <section>
           <h3 className="text-sm font-medium text-foreground">
             Converting a Shapefile, KML or TopoJSON to GeoJSON
