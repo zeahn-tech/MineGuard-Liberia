@@ -6,6 +6,7 @@
 // shown BEFORE sending; a double click or a retry can never deliver twice (one request id per notice); and the
 // database refuses anyone without the notices.broadcast permission, so the buttons here only mirror it.
 // ---------------------------------------------------------------------------
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@/lib/backend-react";
 import { api, type NoticeAudiencePreview, type NoticeSendResult, type NoticeSeverity, type SentNotice } from "@/lib/backend";
@@ -81,10 +82,14 @@ function Inner() {
         <p className="kicker">Ministry communication</p>
         <h1 className="display text-3xl">Notices to companies</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Send one notice to the administrators of all approved companies at once. It appears in their notification
-          bell and on their Ministry notices page, and as a push notification for those who turned that on. A sent notice
-          cannot be changed or recalled, so check it before you send.
+          Send one notice to the administrators of all approved companies at once. A sent notice cannot be changed or recalled.
         </p>
+        <CollapsibleNote summary="Where the notice appears" className="max-w-2xl">
+          <p>
+            It appears in their notification bell and on their Ministry notices page, and as a push notification
+            for those who turned that on. Check it before you send.
+          </p>
+        </CollapsibleNote>
       </header>
 
       <NoticeComposer previewAudience={api.notices.preview} sendNotice={api.notices.send} />

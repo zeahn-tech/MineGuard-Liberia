@@ -4,6 +4,7 @@
 // routed to administrators only). This page also hides what it cannot show, but that is a courtesy.
 // Confidential identities are never in the list; opening one is a separate, recorded action.
 // ---------------------------------------------------------------------------
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CHIP_BASE, levelChipClass, statusChipClass } from "@/lib/severity";
@@ -169,7 +170,8 @@ function SiteCodes({ sites }: { sites: { id: string; name: string }[] }) {
   return (
     <section className="space-y-2 border border-border p-3" aria-label="Anonymous reporting site codes">
       <h2 className="text-sm font-medium">Anonymous reporting to your company: site codes</h2>
-      <p className="text-xs text-muted-foreground">This code is for reports to YOUR COMPANY only. Post it at the site. Anyone with it can send an anonymous report to your company without an account. A code lasts 90 days. Change it, or pause anonymous reporting, if it is misused. Reports to the Ministry use a separate code that only the Ministry controls.</p>
+      <p className="text-xs text-muted-foreground">This code is for reports to YOUR COMPANY only. Post it at the site.</p>
+      <CollapsibleNote summary="About site codes"><p>Anyone with it can send an anonymous report to your company without an account. A code lasts 90 days. Change it, or pause anonymous reporting, if it is misused. Reports to the Ministry use a separate code that only the Ministry controls.</p></CollapsibleNote>
       <ul className="space-y-3">
         {sites.map((s) => {
           const i = info[s.id];
@@ -223,9 +225,10 @@ export default function VoiceReview() {
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <header className="space-y-1">
         <h1 className="text-xl font-semibold">Worker Voice review</h1>
-        <p className="text-sm text-muted-foreground">Safety reports sent to your company. Treat every report as credible until it is assessed, whether it is named, confidential or anonymous. Do not try to work out who sent an anonymous report. Reports that workers choose to send to the Ministry are a separate channel and are not shown here.</p>
+        <p className="text-sm text-muted-foreground">Safety reports sent to your company. Reports sent to the Ministry are a separate channel and are not shown here.</p>
+        <CollapsibleNote summary="Handling guidance"><p>Treat every report as credible until it is assessed, whether it is named, confidential or anonymous. Do not try to work out who sent an anonymous report.</p></CollapsibleNote>
       </header>
-      <PushSetupCard />
+      <PushSetupCard compact />
       <SiteCodes sites={sites} />
       {rows[0] && <RetentionPanel channel="company" canSetPolicy={false} load={retentionPolicy} dispose={(dry, confirm) => disposeCompany(rows[0].organization_id, dry, confirm)} />}
       <div className="flex gap-2">

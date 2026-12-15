@@ -11,6 +11,7 @@
 //   weights of its own (the editor starts from the latest published version).
 // ---------------------------------------------------------------------------
 
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useMemo, useState } from "react";
 import { History, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -49,10 +50,15 @@ export default function RiskConfig() {
           <p className="kicker">Administration</p>
           <h1 className="display mt-1 text-3xl">Risk model</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            The weights behind every site risk indicator. A score is the sum of its factors and is
-            decision support only — it never determines guilt or triggers enforcement. Each change
-            is a new, dated version; earlier versions are kept so any score can be reproduced.
+            The weights behind every site risk indicator.
           </p>
+          <CollapsibleNote summary="How scores and versions work" className="max-w-2xl">
+            <p>
+              A score is the sum of its factors and is decision support only — it never determines
+              guilt or triggers enforcement. Each change is a new, dated version; earlier versions
+              are kept so any score can be reproduced.
+            </p>
+          </CollapsibleNote>
         </header>
 
         {versions === undefined ? (
