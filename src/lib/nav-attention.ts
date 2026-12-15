@@ -128,3 +128,59 @@ export function operatorCountForRoute(counts: OperatorAttentionCounts | undefine
 export function operatorTotalForRoutes(counts: OperatorAttentionCounts | undefined, routes: readonly string[]): number {
   return routes.reduce((sum, to) => sum + operatorCountForRoute(counts, to), 0);
 }
+
+// ---------------------------------------------------------------------------
+// COMPANY MENU — in-app notification counts on the rows they belong to
+//
+// Rows that have a server count above (team, findings, corrective actions, emergency, voice review, site requests, Ministry
+// requests) keep it: it already counts the same waiting items, so adding the bell's unread items would count them twice.
+// Every OTHER row shows how many UNREAD in-app notifications (the bell) point at that page — e.g. Ministry notices — so a
+// notification never sits in the bell without its menu row showing it, as in the Ministry menu. Like every count here it says
+// HOW MANY, never WHAT.
+// ---------------------------------------------------------------------------
+
+/** Just the path of a notification link: no query, no hash, no trailing slash. */
+function linkPath(linkTo: string): string {
+  const p = String(linkTo ?? "").split(/[?#]/)[0] ?? "";
+  return p.length > 1 ? p.replace(/\/+$/, "") : p;
+}
+
+/**
+ * Unread notifications → count per menu row. A notification belongs to the row whose route equals its link path, or the
+ * longest row route that contains it (/operate/notices/123 → /operate/notices). Rows listed in `skip`, and the overview row
+ * (which would collect everything), are left out.
+ */
+export function notificationCountsByRoute(
+  notifs: ReadonlyArray<{ linkTo?: string | null; read?: boolean }> | undefined,
+  routes: readonly string[],
+  skip: ReadonlySet<string> = new Set(),
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!Array.isArray(notifs)) return out;
+  const candidates = routes
+    .filter((r) => r.split("/").filter(Boolean).length >= 2 && !skip.has(r))
+    .sort((a, b) => b.length - a.length);
+  for (const n of notifs) {
+    if (!n || n.read) continue;
+    const path = linkPath(n.linkTo ?? "");
+    const row = candidates.find((r) => path === r || path.startsWith(`${r}/`));
+    if (row) out[row] = (out[row] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** What each company menu row shows: the server count where there is one, otherwise the unread notifications for that page. */
+export function operatorRowCounts(
+  server: OperatorAttentionCounts | undefined,
+  notifs: ReadonlyArray<{ linkTo?: string | null; read?: boolean }> | undefined,
+  routes: readonly string[],
+): Record<string, number> {
+  const withServerCount = new Set(Object.keys(OPERATOR_ATTENTION_BY_ROUTE));
+  const fromNotifs = notificationCountsByRoute(notifs, routes, withServerCount);
+  const out: Record<string, number> = {};
+  for (const to of routes) {
+    const n = withServerCount.has(to) ? operatorCountForRoute(server, to) : (fromNotifs[to] ?? 0);
+    if (n > 0) out[to] = n;
+  }
+  return out;
+}

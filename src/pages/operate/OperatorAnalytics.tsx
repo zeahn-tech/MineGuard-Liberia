@@ -221,8 +221,8 @@ export default function OperatorAnalytics() {
         <p className="hidden text-sm print:block">
           {periodLabel(period)}, generated {new Date(now).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}
         </p>
-        <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <div role="group" aria-label="Time period" className="flex flex-wrap gap-1">
+        <div className="w-full space-y-3 print:hidden">
+          <div role="group" aria-label="Time period" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {PERIODS.map((p) => (
               <Button
                 key={p.key}
@@ -235,12 +235,14 @@ export default function OperatorAnalytics() {
               </Button>
             ))}
           </div>
-          <Button size="sm" variant="outline" onClick={exportIncidents} disabled={inWin.length === 0}>
-            <Download className="size-4" aria-hidden /> Export incidents (CSV)
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => window.print()}>
-            <Printer className="size-4" aria-hidden /> Print / Save as PDF
-          </Button>
+          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <Button size="sm" variant="outline" onClick={exportIncidents} disabled={inWin.length === 0}>
+              <Download className="size-3.5" aria-hidden /> <span className="sm:hidden">Export CSV</span><span className="hidden sm:inline">Export incidents (CSV)</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => window.print()}>
+              <Printer className="size-3.5" aria-hidden /> <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print / Save as PDF</span>
+            </Button>
+          </div>
         </div>
       </header>
 

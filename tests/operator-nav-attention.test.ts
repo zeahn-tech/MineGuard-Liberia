@@ -104,7 +104,7 @@ describe("migration 0094 contract", () => {
 describe("wiring", () => {
   const layout = read("src/pages/operate/OperatorLayout.tsx");
   test("sidebar and mobile drawer both receive the counts", () => {
-    expect((layout.match(/counts=\{attentionQ\}/g) ?? []).length).toBe(2);
+    expect((layout.match(/counts=\{rowCounts\}/g) ?? []).length).toBe(2);
   });
   test("opening the Site requests page marks it seen once per visit", () => {
     const page = read("src/pages/operate/OperatorSiteRequests.tsx");

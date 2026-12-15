@@ -373,7 +373,7 @@ export default function EmergencyAlertPage() {
       )}
       <EmergencyDisclaimer />
       <ManagerPanel id={alertId} />
-      <PushSetupCard />
+      <PushSetupCard compact />
     </div>
   );
 }
