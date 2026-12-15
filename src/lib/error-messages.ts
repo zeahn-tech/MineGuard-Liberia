@@ -90,7 +90,7 @@ const NOT_FOUND_RE = /not[_ ]found|no rows|does not exist|no longer exists/i;
 const DUPLICATE_RE = /duplicate key|already exists|already registered|unique constraint|already a member/i;
 const INVALID_RE = /invalid input|violates (check|not-null|foreign key)|null value in column|invalid (value|format)|out of range|malformed/i;
 const RATE_RE = /too many (requests|attempts)|rate limit|over_request_rate_limit|too_many/i;
-const SERVICE_RE = /internal server|service unavailable|bad gateway|gateway timeout|server error|unexpected|upstream|database error|connection (refused|reset)|(relation|function|column|schema) .*does not exist|could not find the function/i;
+const SERVICE_RE = /internal server|service unavailable|bad gateway|gateway timeout|server error|unexpected|upstream|database error|connection (refused|reset)|(relation|function|column|schema|type) .*does not exist|could not find the function/i;
 const STORAGE_RE = /not[_ ]saved|quota|storage (is )?full|private (mode|browsing)|indexeddb/i;
 
 /** A message the backend wrote for people (sentence case, spaces, no SQL/code noise). */
