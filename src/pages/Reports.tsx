@@ -49,23 +49,27 @@ export default function Reports() {
           <p className="kicker">Reports</p>
           <h1 className="display text-3xl">Summary report</h1>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs text-muted-foreground">
-            From
-            <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)}
-              className="ml-2 rounded-sm border border-border bg-background px-2 py-1 text-sm text-foreground" />
-          </label>
-          <label className="text-xs text-muted-foreground">
-            To
-            <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)}
-              className="ml-2 rounded-sm border border-border bg-background px-2 py-1 text-sm text-foreground" />
-          </label>
-          <Button variant="outline" size="sm" onClick={() => window.print()} disabled={!report}>
-            <Printer className="size-3.5" /> Print / Save as PDF
-          </Button>
-          <Button variant="outline" size="sm" onClick={exportCsv} disabled={!report}>
-            <Download className="size-3.5" /> Export CSV
-          </Button>
+        <div className="w-full space-y-3 sm:w-auto">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs text-muted-foreground">
+              From
+              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)}
+                className="mt-1 block w-full min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+            </label>
+            <label className="block text-xs text-muted-foreground">
+              To
+              <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)}
+                className="mt-1 block w-full min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" size="sm" onClick={() => window.print()} disabled={!report}>
+              <Printer className="size-3.5" /> <span className="sm:hidden">Print / PDF</span><span className="hidden sm:inline">Print / Save as PDF</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!report}>
+              <Download className="size-3.5" /> Export CSV
+            </Button>
+          </div>
         </div>
       </div>
 

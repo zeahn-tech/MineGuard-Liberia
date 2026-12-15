@@ -204,9 +204,13 @@ function Inner() {
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <header className="space-y-1">
         <h1 className="text-xl font-semibold">Worker reports to the Ministry</h1>
-        <p className="text-sm text-muted-foreground">Confidential reports from workers about a company&apos;s labour practices, unsafe work practices and work habits. Companies cannot see these reports. Treat every report as credible until it is assessed, whether it is named, confidential or anonymous. Do not try to work out who sent an anonymous report, and do not share a report&apos;s content with the company in a way that could identify the reporter.</p>
+        <p className="text-sm text-muted-foreground">Confidential worker reports about labour practices, unsafe work and work habits. Companies cannot see them.</p>
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer select-none py-1 text-foreground">Handling guidance</summary>
+          <p className="mt-1 leading-relaxed">Treat every report as credible until it is assessed, whether it is named, confidential or anonymous. Do not try to work out who sent an anonymous report, and do not share a report&apos;s content with the company in a way that could identify the reporter.</p>
+        </details>
       </header>
-      <PushSetupCard />
+      <PushSetupCard compact />
       <Summary s={summary} />
       <TrendsPanel />
       {user?.role === "admin" && <CodesPanel />}
