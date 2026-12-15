@@ -2218,7 +2218,9 @@ type DerivedNotification = {
     | "inspection_assignment"
     | "inspection_decision"
     // a Ministry notice to company administrators (migration 0098)
-    | "ministry_notice";
+    | "ministry_notice"
+    // a problem report sent to the developers (migration 0107)
+    | "help_ticket";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -2292,7 +2294,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket") && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,

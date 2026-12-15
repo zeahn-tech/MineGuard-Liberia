@@ -1,12 +1,13 @@
 // ---------------------------------------------------------------------------
 // General push notification settings (client side). The server owns the rules (migrations 0063/0064/0072); this file only
-// lists the eleven approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
+// lists the thirteen approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
 // server refusals into messages a person can act on. Browser permission is NEVER requested here: that only happens
 // from an explicit button press (enablePush in ./emergency.ts, which shares the device's one subscription).
 // ---------------------------------------------------------------------------
 import { backendError, supabase } from "./supabase";
 
-export interface PushCategoryInfo { id: string; label: string; help: string }
+/** developersOnly categories are listed in settings only for developer accounts (the database decides who receives them). */
+export interface PushCategoryInfo { id: string; label: string; help: string; developersOnly?: boolean }
 
 /** Must equal public.mg_push_categories() — a test compares the two. Sensitive information is deliberately not here. */
 export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
@@ -22,6 +23,7 @@ export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
   { id: "inspection_assignment", label: "New inspection assignments", help: "An administrator or supervisor assigned you an inspection." },
   { id: "inspection_decision", label: "Inspection approved or rejected", help: "A reviewer approved or rejected an inspection you recorded. On by default; a rejection also opens a revision for you." },
   { id: "ministry_notice", label: "Ministry notices", help: "The Ministry sent a notice to company administrators." },
+  { id: "help_ticket", label: "New problem reports", help: "Someone sent a problem report. For the app's developers; on by default for them.", developersOnly: true },
 ];
 
 export type PushPrefs = Record<string, boolean>;
