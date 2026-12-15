@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -28,8 +28,6 @@ export default function ReportProblem() {
   const [sent, setSent] = useState(false);
   // the screen the person came from (passed by the link), so the developer knows where it happened
   const from = params.get("from") ?? undefined;
-  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
   if (isLoading) return <AuthLoading />;
   if (!isAuthenticated || isGuest) {
@@ -110,13 +108,15 @@ export default function ReportProblem() {
               />
             )}
           </FormField>
-          {preview && (
-            <div className="relative inline-block">
-              <img src={preview} alt="Your screenshot, as it will be sent" className="max-h-56 rounded-md border" />
+          {file && (
+            <div className="flex items-center justify-between gap-3 rounded-md border p-2 text-sm">
+              <span className="min-w-0 truncate">
+                {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
+              </span>
               <button
                 type="button"
                 aria-label="Remove screenshot"
-                className="absolute right-1 top-1 rounded-full bg-background/90 p-1 shadow"
+                className="shrink-0 rounded-full p-1 hover:bg-muted"
                 onClick={() => setFile(null)}
               >
                 <X className="h-4 w-4" />

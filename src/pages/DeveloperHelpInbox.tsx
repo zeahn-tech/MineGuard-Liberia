@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Inbox, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/feedback";
@@ -28,7 +29,7 @@ function Screenshot({ path }: { path: string }) {
     api.help.screenshotUrl(path).then((u) => { if (alive) setUrl(u); });
     return () => { alive = false; };
   }, [path]);
-  if (url === undefined) return <p className="text-xs text-muted-foreground">Loading screenshot…</p>;
+  if (url === undefined) return <Skeleton className="h-40 w-64" aria-label="Screenshot is loading" role="status" />;
   if (!url) return <p className="text-xs text-muted-foreground">The screenshot could not be loaded.</p>;
   return (
     <a href={url} target="_blank" rel="noreferrer noopener">

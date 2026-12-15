@@ -11,7 +11,7 @@
 // helper throws with the offending migration name if anything fails.
 // ---------------------------------------------------------------------------
 
-import { beforeAll, describe, expect, test, afterEach } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test, afterEach } from "bun:test";
 import {
   getDb,
   getFixture,
@@ -23,6 +23,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 beforeAll(() => getFixture());
+
+// This file re-applies 0011 (the deny-by-default function surface), which strips EXECUTE from every function created
+// AFTER it. 0104's storage policies call mg_help_is_developer(), so every later `select` on storage.objects as
+// `authenticated` would fail on the shared database. Re-apply 0104 (idempotent) to restore its grants; production never
+// replays 0011, so this is test plumbing only.
+afterAll(async () => {
+  const db = await getDb();
+  await db.exec(
+    readFileSync(join(ROOT, "supabase", "migrations", "0104_developer_help_requests.sql"), "utf8"),
+  );
+});
 
 // This file re-applies older migrations on the ONE database shared with every
 // other test file (idempotency checks), which clobbers later hardening. Restore
