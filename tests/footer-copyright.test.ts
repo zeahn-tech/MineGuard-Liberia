@@ -62,3 +62,19 @@ describe("required location and mineral fields; oversight table alignment", () =
     expect(o).toMatch(/inline-flex items-center gap-1 text-left/);
   });
 });
+
+describe("company portal footer matches the Ministry portal footer", () => {
+  test("carries the legal links and the same layout classes", async () => {
+    const grab = async (f: string) => {
+      const src = await Bun.file(f).text();
+      return src.slice(src.indexOf("<footer"), src.indexOf("</footer>"));
+    };
+    const ministry = await grab("src/pages/PortalLayout.tsx");
+    const company = await grab("src/pages/operate/OperatorLayout.tsx");
+    expect(company).toContain("<LegalLinks");
+    for (const cls of ["bg-muted", "px-4 py-4", "md:px-8", "mt-3"]) {
+      expect(ministry).toContain(cls);
+      expect(company).toContain(cls);
+    }
+  });
+});

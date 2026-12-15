@@ -32,7 +32,7 @@ export function IncidentBreakdownCharts({ incidents }: { incidents: IncidentLite
       <ChartCard title="By type" note="All incidents your company has reported.">
         {types.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No incidents reported yet.</p> : <HBars rows={types} ariaLabel="Incidents by type" showShare />}
       </ChartCard>
-      <ChartCard title="By investigation status" note="Set by the oversight staff.">
+      <ChartCard title="By investigation status" note="Kept up to date by your company administrator.">
         <KeyedColumns rows={byStatus(incidents)} colors={STATUS_COLORS} title="Incidents by investigation status" height={180} emptyText="No incidents reported yet." />
       </ChartCard>
     </section>
