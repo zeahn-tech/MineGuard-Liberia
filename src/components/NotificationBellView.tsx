@@ -55,7 +55,7 @@ const KIND_ICON = {
   inspection_decision: ClipboardCheck,
   // Ministry notice to company administrators (migration 0098)
   ministry_notice: Landmark,
-  // a problem report sent to the developers (migration 0107)
+  // a problem report sent to the developers (migration 0108)
   help_ticket: LifeBuoy,
 } as const;
 

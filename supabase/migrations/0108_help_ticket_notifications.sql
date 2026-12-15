@@ -1,5 +1,5 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0107 — tell the developers when someone sends a problem report ("ticket"),
+-- MINEGUARD LIBERIA — migration 0108 — tell the developers when someone sends a problem report ("ticket"),
 -- in the app AND by push.
 --
 -- Builds on 0104/0105 (Report a problem) and the general push system (0063/0072/0074/0082/0097/0098): the same pipeline,
@@ -17,7 +17,7 @@
 --  * Sending a report never fails because a notification failed: the trigger swallows and logs errors.
 --
 -- Idempotent. Existing preferences, notifications and queued messages are untouched.
--- Rollback: supabase/maintenance/rollback_0107_help_ticket_notifications.sql
+-- Rollback: supabase/maintenance/rollback_0108_help_ticket_notifications.sql
 -- ===========================================================================
 
 begin;

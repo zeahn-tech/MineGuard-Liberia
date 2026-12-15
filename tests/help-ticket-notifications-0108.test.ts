@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
-// Migration 0107 — a new problem report notifies every active developer, in the app and (content-free) by push.
+// Migration 0108 — a new problem report notifies every active developer, in the app and (content-free) by push.
 // Every case rolls back.
 
 let f: Awaited<ReturnType<typeof getFixture>>;
@@ -15,7 +15,7 @@ beforeAll(async () => { f = await getFixture(); });
 beforeEach(async () => {
   const db = await getDb();
   await db.exec(`delete from public.general_push_outbox where category in ('inspection_decision','ministry_notice','help_ticket'); delete from public.push_preferences where category in ('inspection_decision','ministry_notice','help_ticket')`);
-  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications", "0097_inspection_decision_notifications", "0098_ministry_notices", "0104_developer_help_requests", "0105_help_request_ticket_fields", "0107_help_ticket_notifications"]) {
+  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications", "0097_inspection_decision_notifications", "0098_ministry_notices", "0104_developer_help_requests", "0105_help_request_ticket_fields", "0108_help_ticket_notifications"]) {
     await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", `${m}.sql`), "utf8"));
   }
 });

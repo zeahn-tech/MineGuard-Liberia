@@ -11,9 +11,9 @@ beforeAll(async () => { f = await getFixture(); });
 // migrations (all idempotent) so these tests always run against the intended definitions and privileges.
 beforeEach(async () => {
   const db = await getDb();
-  // 0082 re-adds a ten-category constraint; clear the later categories' rows first (0097, 0098 and 0107 reseed/re-add them below).
+  // 0082 re-adds a ten-category constraint; clear the later categories' rows first (0097, 0098 and 0108 reseed/re-add them below).
   await db.exec(`delete from public.general_push_outbox where category in ('inspection_decision', 'ministry_notice', 'help_ticket'); delete from public.push_preferences where category in ('inspection_decision', 'ministry_notice', 'help_ticket')`);
-  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications", "0097_inspection_decision_notifications", "0098_ministry_notices", "0107_help_ticket_notifications"]) {
+  for (const m of ["0062_push_subscription_lifecycle", "0063_general_push_notifications", "0064_push_endpoint_policy", "0072_general_push_gap_fixes", "0074_general_push_audience", "0082_assignment_notifications", "0097_inspection_decision_notifications", "0098_ministry_notices", "0108_help_ticket_notifications"]) {
     await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", `${m}.sql`), "utf8"));
   }
 });

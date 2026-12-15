@@ -2219,7 +2219,7 @@ type DerivedNotification = {
     | "inspection_decision"
     // a Ministry notice to company administrators (migration 0098)
     | "ministry_notice"
-    // a problem report sent to the developers (migration 0107)
+    // a problem report sent to the developers (migration 0108)
     | "help_ticket";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */

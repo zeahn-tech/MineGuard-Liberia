@@ -1,5 +1,5 @@
 -- ===========================================================================
--- ROLLBACK of migration 0107 (problem-report notifications). Not in supabase/migrations.
+-- ROLLBACK of migration 0108 (problem-report notifications). Not in supabase/migrations.
 --   * stops notifying developers: drops the triggers and functions the migration added
 --   * restores the 0034 link-path rule (no '/developer' links)
 --   * deletes the 'help_ticket' notifications, their queued push messages and the 'help_ticket' push preferences
@@ -8,7 +8,7 @@
 -- Then RE-APPLY supabase/migrations/0098_ministry_notices.sql (idempotent): it restores the twelve-category constraints and
 -- the push functions (mg_push_categories, mg_push_category_for, mg_push_prefs_set, mg_push_audience_ok, the enqueue trigger).
 -- Run order: this file, then 0098. After that remove the history row:
---   delete from supabase_migrations.schema_migrations where version = '0107';
+--   delete from supabase_migrations.schema_migrations where version = '0108';
 -- ===========================================================================
 begin;
 drop trigger if exists help_requests_notify on public.help_requests;
