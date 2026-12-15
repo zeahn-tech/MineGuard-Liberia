@@ -1,16 +1,12 @@
 import { levelTextClass } from "@/lib/severity";
 import { useParams, Link } from "react-router";
-import { useQuery, useMutation } from "@/lib/backend-react";
+import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
-import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
 import { ArrowLeft, MapPin, UserCheck } from "lucide-react";
-import { isStaffRole } from "@/lib/types";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
-import { toastError } from "@/lib/feedback";
 
 const SEV_STYLES: Record<string, string> = {
   low: levelTextClass("low"),
@@ -25,11 +21,6 @@ export default function IncidentDetail() {
     api.records.getIncident,
     incidentId ? { incidentId } : "skip",
   );
-  const setStatus = useMutation(api.records.setIncidentStatus);
-  const { user } = useAuth();
-  // Status transitions are staff-only (rules); operators read the record.
-  const isStaff = isStaffRole(user?.role);
-
   if (!incidentId)
     return <p className="text-sm text-muted-foreground">No incident selected.</p>;
   if (incident === undefined)
@@ -40,15 +31,6 @@ export default function IncidentDetail() {
         Not found or access denied.
       </p>
     );
-
-  const act = async (fn: () => Promise<unknown>, ok: string) => {
-    try {
-      await fn();
-      toast.success(ok);
-    } catch (e) {
-      toastError(e, { action: "complete that action" });
-    }
-  };
 
   return (
     <div className="min-w-0 space-y-8">
@@ -78,36 +60,13 @@ export default function IncidentDetail() {
             </span>
           </div>
         </div>
-        {isStaff && incident.status !== "closed" && (
-          <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
-            {incident.status === "reported" && (
-              <Button
-                onClick={() =>
-                  act(
-                    () => setStatus({ incidentId, status: "investigating" }),
-                    "Investigation opened",
-                  )
-                }
-              >
-                Investigate
-              </Button>
-            )}
-            {incident.status === "investigating" && (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  act(
-                    () => setStatus({ incidentId, status: "closed" }),
-                    "Incident closed",
-                  )
-                }
-              >
-                Close incident
-              </Button>
-            )}
-          </div>
-        )}
       </header>
+
+      <p className="max-w-2xl text-xs text-muted-foreground">
+        The company that filed this report keeps its status up to date. To raise something with them, send a{" "}
+        <Link to="/portal/notices" className="underline underline-offset-2">Ministry notice</Link> (administrators) or
+        open a corrective action.
+      </p>
 
       {/* Provenance */}
       <section className="grid min-w-0 grid-cols-1 gap-3 text-xs text-muted-foreground sm:grid-cols-3">

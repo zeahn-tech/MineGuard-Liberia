@@ -725,6 +725,8 @@ const RPC_SPECS: Record<string, RpcSpec> = {
   mg_notice_preview: { fn: "mg_notice_preview", args: ["p_counties"], textArrayArgs: ["p_counties"] },
   mg_notice_send: { fn: "mg_notice_send", args: ["p_request_id", "p_title", "p_body", "p_severity", "p_counties"], textArrayArgs: ["p_counties"] },
   mg_notice_history: { fn: "mg_notice_history", args: ["p_limit"] },
+  // 0106: a company administrator sets the status of their company's incident.
+  mg_set_incident_status: { fn: "mg_set_incident_status", args: ["p_incident", "p_status"] },
   // 0063/0098: general push preferences.
   mg_push_prefs_set: { fn: "mg_push_prefs_set", args: ["p_prefs"] },
 };

@@ -637,16 +637,19 @@ describe("records", () => {
     );
   });
 
-  test("incident status: staff-only; operator FORBIDDEN", async () => {
+  test("incident status: company administrator only; operator and Ministry FORBIDDEN (full matrix in incident-status-company.test.ts)", async () => {
     asOpA();
     await expectError(
       () => api.records.setIncidentStatus({ incidentId: f.incidentA, status: "investigating" }),
       "FORBIDDEN",
     );
     asNational();
-    await api.records.setIncidentStatus({ incidentId: f.incidentA, status: "investigating" });
+    await expectError(
+      () => api.records.setIncidentStatus({ incidentId: f.incidentA, status: "investigating" }),
+      "FORBIDDEN",
+    );
     const st = await adminSql(`select status from public.incidents where id = '${f.incidentA}'`);
-    expect(st[0].status).toBe("investigating");
+    expect(st[0].status).toBe("reported");
   });
 
   test("clientRef dedupe: replaying the same queued incident submission creates ONE row", async () => {

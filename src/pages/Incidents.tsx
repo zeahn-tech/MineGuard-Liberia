@@ -61,19 +61,7 @@ export default function Incidents() {
   const incidents = feed.rows;
   const [reportOpen, setReportOpen] = useState(false);
   const sites = useQuery(api.sites.list);
-  const setStatus = useMutation(api.records.setIncidentStatus);
   const { user } = useAuth();
-  const isStaff =
-    user?.role === "admin" || user?.role === "supervisor" || user?.role === "inspector";
-
-  const act = async (fn: () => Promise<unknown>, ok: string) => {
-    try {
-      await fn();
-      toastSuccess({ title: ok });
-    } catch (e) {
-      toastError(e, { action: "update the incident" });
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -134,34 +122,10 @@ export default function Incidents() {
                   {i.description}
                 </Link>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs">{i.siteCode}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {i.status}
-                    </Badge>
-                  </div>
-                  {isStaff && (
-                    <div>
-                      {i.status === "reported" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "investigating" }), "Status updated")}
-                        >
-                          Investigate
-                        </Button>
-                      )}
-                      {i.status === "investigating" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "closed" }), "Incident closed")}
-                        >
-                          Close
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <span className="font-mono text-xs">{i.siteCode}</span>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {i.status}
+                  </Badge>
                 </div>
               </li>
             ))}
@@ -178,7 +142,6 @@ export default function Incidents() {
                 <th className="px-4 py-2.5 font-medium">Site</th>
                 <th className="px-4 py-2.5 font-medium">Severity</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
-                {isStaff && <th className="px-4 py-2.5" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -206,31 +169,9 @@ export default function Incidents() {
                   </td>
                   <td className="px-4 py-3">
                     <Badge variant="outline" className="font-mono text-[10px]">
-                      {i.status}
-                    </Badge>
+                    {i.status}
+                  </Badge>
                   </td>
-                  {isStaff && (
-                    <td className="px-4 py-3 text-right">
-                      {i.status === "reported" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "investigating" }), "Status updated")}
-                        >
-                          Investigate
-                        </Button>
-                      )}
-                      {i.status === "investigating" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "closed" }), "Incident closed")}
-                        >
-                          Close
-                        </Button>
-                      )}
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
