@@ -14,6 +14,7 @@
 // re-derives operator + tenant server-side and is audit logged.
 // ---------------------------------------------------------------------------
 
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -133,10 +134,14 @@ export default function OperatorPortal() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Your licensed sites and the corrective actions opened against them.
-            Respond to an open action with what your crew did; the reviewing
-            authority verifies and closes it. You see only your own company's
-            records — this is enforced server-side.
           </p>
+          <CollapsibleNote summary="How responding works" className="max-w-2xl">
+            <p>
+              Respond to an open action with what your crew did; the reviewing
+              authority verifies and closes it. You see only your own company&apos;s
+              records — this is enforced server-side.
+            </p>
+          </CollapsibleNote>
         </div>
       </div>
 
@@ -317,12 +322,14 @@ export default function OperatorPortal() {
         </CardContent>
       </Card>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Operator accounts see exclusively their own company's records. Every
-        response you submit is attributed in the audit trail. Decision-support
-        figures shown to the oversight authority are computed from verified
-        records, not from this view.
-      </p>
+      <CollapsibleNote summary="About this view">
+        <p>
+          Operator accounts see exclusively their own company&apos;s records. Every
+          response you submit is attributed in the audit trail. Decision-support
+          figures shown to the oversight authority are computed from verified
+          records, not from this view.
+        </p>
+      </CollapsibleNote>
     </div>
   );
 }

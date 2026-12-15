@@ -4,6 +4,7 @@
 // authorised person must approve before the JSA counts as reviewed. Approval authorises
 // nothing by itself. All authority is enforced by the database (migration 0043).
 // ---------------------------------------------------------------------------
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { Loader2, Plus, Trash2 } from "lucide-react";
@@ -220,7 +221,8 @@ export default function JsaPage() {
     <div className="mx-auto max-w-3xl space-y-4 p-4">
       <header className="space-y-1">
         <h1 className="text-xl font-semibold">Job Safety Analysis</h1>
-        <p className="text-sm text-muted-foreground">Complete a JSA before starting any high-risk task. A different qualified person must review it, except JSAs prepared by a site manager or safety officer, which are approved automatically. AI can suggest prompts but can never approve anything.</p>
+        <p className="text-sm text-muted-foreground">Complete a JSA before starting any high-risk task.</p>
+        <CollapsibleNote summary="Who reviews a JSA"><p>A different qualified person must review it, except JSAs prepared by a site manager or safety officer, which are approved automatically. AI can suggest prompts but can never approve anything.</p></CollapsibleNote>
       </header>
       {mode === "list" && sites.length > 0 && <Button onClick={() => setMode("new")}><Plus className="size-4" /> New JSA</Button>}
       {/* Never hide the way to start a JSA without saying why: company members always see the button, and when
