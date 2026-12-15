@@ -92,8 +92,7 @@ import { orgRoleLabel } from "@/lib/org-roles";
 import {
   badgeLabel,
   formatBadge,
-  operatorCountForRoute,
-  operatorTotalForRoutes,
+  operatorRowCounts,
   type OperatorAttentionCounts,
 } from "@/lib/nav-attention";
 
@@ -143,8 +142,8 @@ function OperatorNavLinks({
   onNavigate,
 }: {
   items: readonly { to: string; label: string; icon: typeof Building2; end?: boolean }[];
-  /** Waiting-item counts per row; a row with none shows no badge. */
-  counts?: OperatorAttentionCounts;
+  /** Waiting-item counts per row (route → number); a row with none shows no badge. */
+  counts?: Readonly<Record<string, number>>;
   onNavigate?: () => void;
 }) {
   const intentLink = useIntentLink(onNavigate);
@@ -166,7 +165,7 @@ function OperatorNavLinks({
         >
           <item.icon className="size-4" strokeWidth={1.5} />
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          <OperatorNavBadge count={operatorCountForRoute(counts, item.to)} />
+          <OperatorNavBadge count={counts?.[item.to] ?? 0} />
         </NavLink>
       ))}
     </>
@@ -205,7 +204,13 @@ export default function OperatorLayout() {
   );
   // "Needs attention" counts for the menu rows (migration 0093) — live, scoped by the caller's own access.
   const attentionQ = useQuery(api.navAttention.operatorCounts) as OperatorAttentionCounts | undefined;
-  const attentionTotal = operatorTotalForRoutes(attentionQ, navItems.map((i) => i.to));
+  // ...plus the unread in-app notifications (the bell) on the rows that have no server count, as in the Ministry menu.
+  const bellQ = useQuery(api.records.listNotifications) as ReadonlyArray<{ linkTo?: string; read?: boolean }> | undefined;
+  const rowCounts = useMemo(
+    () => operatorRowCounts(attentionQ, bellQ, navItems.map((i) => i.to)),
+    [attentionQ, bellQ, navItems],
+  );
+  const attentionTotal = Object.values(rowCounts).reduce((a, b) => a + b, 0);
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -334,7 +339,7 @@ export default function OperatorLayout() {
               <span className="ml-auto stamp text-[9px] text-muted-foreground">V1.0</span>
             </div>
             <nav aria-label="Operator" className="flex-1 space-y-1 overflow-y-auto px-2 py-4">
-              <OperatorNavLinks items={navItems} counts={attentionQ} />
+              <OperatorNavLinks items={navItems} counts={rowCounts} />
             </nav>
             <div className="border-t border-border p-3">
               <div className="mb-2 px-2 text-[11px] leading-snug text-muted-foreground">
@@ -491,7 +496,7 @@ export default function OperatorLayout() {
             <nav aria-label="Operator" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-4">
               <OperatorNavLinks
                 items={navItems}
-                counts={attentionQ}
+                counts={rowCounts}
                 onNavigate={() => setMobileNavOpen(false)}
               />
             </nav>

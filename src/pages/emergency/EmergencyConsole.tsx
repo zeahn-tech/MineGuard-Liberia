@@ -138,7 +138,7 @@ export default function EmergencyConsole() {
           ))}
         </ul>
       </section>
-      <PushSetupCard />
+      <PushSetupCard compact />
     </div>
   );
 }

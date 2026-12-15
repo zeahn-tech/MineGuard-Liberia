@@ -90,6 +90,7 @@ const PRECACHE = [
   "./icons/pwa-maskable-512.v2.png",
   "./icons/apple-touch-icon.v2.png",
   "./icons/favicon-32.v2.png",
+  "./icons/badge-96.v2.png",
 ];
 
 // Every hashed file of the production build (route chunks, CSS, fonts, images).
@@ -383,7 +384,8 @@ self.addEventListener("push", (event) => {
         tag: g.tag,
         renotify: true,
         icon: "./icons/pwa-192.v2.png",
-        badge: "./icons/pwa-192.v2.png",
+        // monochrome (alpha-only) silhouette: Android paints the status-bar small icon white from the alpha channel, so a full-colour image shows as a plain white dot
+        badge: "./icons/badge-96.v2.png",
         data: { url: GENERAL_ROUTE },
       }),
     );
@@ -398,7 +400,8 @@ self.addEventListener("push", (event) => {
         tag: v.tag,
         renotify: true,
         icon: "./icons/pwa-192.v2.png",
-        badge: "./icons/pwa-192.v2.png",
+        // monochrome (alpha-only) silhouette: Android paints the status-bar small icon white from the alpha channel, so a full-colour image shows as a plain white dot
+        badge: "./icons/badge-96.v2.png",
         data: { url: v.url },
       }),
     );
@@ -419,7 +422,8 @@ self.addEventListener("push", (event) => {
       renotify: true,
       requireInteraction: open && p.sev === "critical",
       icon: "./icons/pwa-192.v2.png",
-      badge: "./icons/pwa-192.v2.png",
+      // monochrome (alpha-only) silhouette: Android paints the status-bar small icon white from the alpha channel, so a full-colour image shows as a plain white dot
+      badge: "./icons/badge-96.v2.png",
       data: { url: "./#/emergency/" + (p.id || "") },
     }),
   );

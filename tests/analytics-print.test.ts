@@ -17,7 +17,7 @@ describe("analytics print layout", () => {
     expect(page).toContain("window.print()");
   });
   test("the period picker and export buttons are hidden in print", () => {
-    expect(page).toMatch(/className="flex flex-wrap items-center gap-2 print:hidden"/);
+    expect(page).toMatch(/className="w-full space-y-3 print:hidden"/);
   });
   test("the printed page says which period it covers and when it was generated", () => {
     expect(page).toMatch(/hidden text-sm print:block/);
