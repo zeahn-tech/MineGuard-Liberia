@@ -1,3 +1,4 @@
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { ShieldAlert } from "lucide-react";
 import { useMemo } from "react";
 import { api } from "@/lib/backend";
@@ -37,10 +38,14 @@ export default function Boundaries() {
         <p className="kicker">Administration</p>
         <h1 className="display mt-1 text-2xl break-words sm:text-3xl">Map boundaries</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Load site outlines and administrative areas (counties, districts…) from a GeoJSON file. Every
-          shape is checked before anything is saved, and nothing is repaired or guessed. Loaded
-          boundaries start as <strong>unverified</strong> and are drawn that way on the National Map.
+          Load site outlines and administrative areas (counties, districts…) from a GeoJSON file.
         </p>
+        <CollapsibleNote summary="How loading works" className="max-w-2xl">
+          <p>
+            Every shape is checked before anything is saved, and nothing is repaired or guessed. Loaded
+            boundaries start as <strong>unverified</strong> and are drawn that way on the National Map.
+          </p>
+        </CollapsibleNote>
       </header>
       <BoundaryLoader
         sites={siteList}

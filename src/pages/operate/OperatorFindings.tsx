@@ -7,6 +7,7 @@
 // (migration 0093) — drafts and findings under review are Ministry-only.
 // ---------------------------------------------------------------------------
 
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { levelChipClass } from "@/lib/severity";
 import {
   Card,
@@ -43,12 +44,15 @@ export default function OperatorFindings() {
         <p className="kicker">Operator portal</p>
         <h1 className="display text-2xl">Findings on your sites</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Recorded by oversight inspectors after field inspections and shown
-          here once the Ministry has approved the inspection. Findings
-          are read-only — the response channel is the corrective action the
-          reviewing authority opens for a finding, handled by your
-          company administrator, site managers and safety officers.
+          Recorded by oversight inspectors and shown here once the Ministry has approved the inspection.
         </p>
+        <CollapsibleNote summary="How to respond to a finding" className="max-w-2xl">
+          <p>
+            Findings are read-only — the response channel is the corrective action the
+            reviewing authority opens for a finding, handled by your
+            company administrator, site managers and safety officers.
+          </p>
+        </CollapsibleNote>
       </div>
 
       {siteFilter && (
