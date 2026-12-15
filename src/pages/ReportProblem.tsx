@@ -3,27 +3,38 @@ import { Link, Navigate, useSearchParams } from "react-router";
 import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@/lib/backend-react";
-import { api } from "@/lib/backend";
+import { api, HELP_CATEGORIES } from "@/lib/backend";
+import { HELP_DESCRIPTION_MAX, HELP_SUMMARY_MAX, helpTicketProblems } from "@/lib/help-ticket";
 import { screenshotProblem } from "@/lib/help-screenshot";
 import { useAuth } from "@/hooks/use-auth";
 import { AuthLoading } from "@/components/RequireAuth";
-import { FormField } from "@/components/FormField";
+import { FormField, invalidControlClass } from "@/components/FormField";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { toastError, toastProblem } from "@/lib/feedback";
 
 /**
- * "Report a problem": a description and an optional screenshot, readable only by the developers.
+ * "Report a problem": a ticket form (name, email, summary, behaviour, category, optional attachment), readable only
+ * by the developers.
  * Open to every signed-in, non-guest account (public, company, Ministry); the database enforces both sides.
  */
 export default function ReportProblem() {
-  const { isLoading, isAuthenticated, isGuest } = useAuth();
+  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const [params] = useSearchParams();
   const send = useMutation(api.help.submit);
   const isDeveloper = useQuery(api.help.isDeveloper);
+  // Name and email start as the account's own (so developers can answer); the person may change them.
+  const [nameEdit, setName] = useState<string | undefined>();
+  const [emailEdit, setEmail] = useState<string | undefined>();
+  const name = nameEdit ?? user?.name ?? "";
+  const email = emailEdit ?? user?.email ?? "";
+  const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [fileProblem, setFileProblem] = useState<string | undefined>();
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   // the screen the person came from (passed by the link), so the developer knows where it happened
@@ -34,8 +45,10 @@ export default function ReportProblem() {
     return <Navigate to={`/auth?returnTo=${encodeURIComponent("/help/report")}`} replace />;
   }
 
-  const descProblem = description.trim().length > 0 && description.trim().length < 10 ? "Use at least 10 characters." : undefined;
-  const ready = description.trim().length >= 10 && !fileProblem && !busy;
+  const problems = helpTicketProblems({ name, email, summary, description, category });
+  const ready = Object.keys(problems).length === 0 && !fileProblem && !busy;
+  // show a message once the person has typed something in the field, or after a failed send attempt
+  const shown = (k: keyof typeof problems, value: string) => (touched || value.length > 0 ? problems[k] : undefined);
 
   const pick = (f: File | undefined) => {
     if (!f) return;
@@ -46,12 +59,26 @@ export default function ReportProblem() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready) {
+      setTouched(true);
+      return;
+    }
     setBusy(true);
     try {
-      await send({ description: description.trim(), pagePath: from?.slice(0, 300), screenshot: file });
+      await send({
+        name: name.trim(),
+        email: email.trim(),
+        summary: summary.trim(),
+        description: description.trim(),
+        category: category as (typeof HELP_CATEGORIES)[number]["value"],
+        pagePath: from?.slice(0, 300),
+        screenshot: file,
+      });
+      setSummary("");
       setDescription("");
+      setCategory("");
       setFile(null);
+      setTouched(false);
       setSent(true);
       toast.success("Sent to the developers.");
     } catch (err) {
@@ -90,22 +117,64 @@ export default function ReportProblem() {
           <Button variant="outline" onClick={() => setSent(false)}>Report another problem</Button>
         </section>
       ) : (
-        <form onSubmit={submit} className="paper mt-6 space-y-4 p-5">
-          <FormField label="What happened?" required id="hp-description" error={descProblem} hint="What you did, what you expected, and what you saw instead.">
+        <form onSubmit={submit} noValidate className="paper mt-6 space-y-5 p-5">
+          <FormField label="Name" required id="hp-name" error={shown("name", name)} hint="Please use the name associated with your account.">
             {(a11y) => (
-              <Textarea {...a11y} rows={6} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+              <Input {...a11y} autoComplete="name" maxLength={120} placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} />
             )}
           </FormField>
 
-          <FormField label="Screenshot (optional)" id="hp-shot" error={fileProblem} hint="PNG, JPEG or WebP, up to 5 MB.">
+          <FormField label="Email" required id="hp-email" error={shown("email", email)} hint="To get a timely reply, use the email address associated with your account.">
             {(a11y) => (
-              <input
+              <Input {...a11y} type="email" autoComplete="email" inputMode="email" maxLength={254} placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            )}
+          </FormField>
+
+          <FormField label="How can we help you?" required id="hp-summary" error={shown("summary", summary)} hint="Brief summary of the issue">
+            {(a11y) => (
+              <Input {...a11y} maxLength={HELP_SUMMARY_MAX} placeholder="My incident list is not showing on my phone" value={summary} onChange={(e) => setSummary(e.target.value)} />
+            )}
+          </FormField>
+
+          <FormField
+            label="Describe the behavior you are experiencing and what you expect to see instead"
+            required
+            id="hp-description"
+            error={shown("description", description)}
+            hint="Provide a detailed description of the behavior you are seeing and what you expect to be happening."
+          >
+            {(a11y) => (
+              <Textarea {...a11y} rows={6} maxLength={HELP_DESCRIPTION_MAX} placeholder="Provide the detailed behavior you're seeing and what you expect to be happening" value={description} onChange={(e) => setDescription(e.target.value)} />
+            )}
+          </FormField>
+
+          <FormField label="Ticket category" required id="hp-category" error={shown("category", category)} hint="Select the category that best matches your issue">
+            {(a11y) => (
+              <select
                 {...a11y}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="block w-full text-sm"
-                onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
-              />
+                className={`w-full rounded-md border border-input bg-card px-3 py-2 text-sm ${invalidControlClass}`}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="" disabled>Select a category</option>
+                {HELP_CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            )}
+          </FormField>
+
+          <FormField label="Attachment" id="hp-shot" error={fileProblem} hint="Optional. A screenshot of the problem: PNG, JPEG or WebP, up to 5 MB.">
+            {(a11y) => (
+              <div className="rounded-xl border-2 border-dashed border-border bg-muted/30 p-4">
+                <input
+                  {...a11y}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="block w-full text-sm"
+                  onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }}
+                />
+              </div>
             )}
           </FormField>
           {file && (
@@ -115,7 +184,7 @@ export default function ReportProblem() {
               </span>
               <button
                 type="button"
-                aria-label="Remove screenshot"
+                aria-label="Remove attachment"
                 className="shrink-0 rounded-full p-1 hover:bg-muted"
                 onClick={() => setFile(null)}
               >
@@ -128,7 +197,7 @@ export default function ReportProblem() {
             A screenshot shows everything on your screen. Hide passwords, bank details and other people's private
             information before you send it.
           </p>
-          <Button type="submit" disabled={!ready}>{busy ? "Sending…" : "Send to the developers"}</Button>
+          <Button type="submit" disabled={busy}>{busy ? "Sending…" : "Send to the developers"}</Button>
         </form>
       )}
     </main>

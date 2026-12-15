@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Inbox, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { toastError } from "@/lib/feedback";
+import { helpCategoryLabel } from "@/lib/help-ticket";
 
 const STATUS_LABEL: Record<HelpRequestStatus, string> = {
   new: "New",
@@ -60,7 +61,14 @@ function Row({ r }: { r: HelpRequest }) {
         <span>{fmt(r.createdAt)}</span>
         <span>{r.reporterName ?? "Deleted account"}{r.reporterRole ? ` · ${r.reporterRole}` : ""}</span>
       </div>
+      {r.summary && <p className="font-medium">{r.summary}</p>}
+      {r.category && <p className="text-xs text-muted-foreground">Category: {helpCategoryLabel(r.category) ?? r.category}</p>}
       <p className="whitespace-pre-wrap text-sm">{r.description}</p>
+      {(r.contactName || r.contactEmail) && (
+        <p className="break-all text-xs text-muted-foreground">
+          Reply to: {r.contactName}{r.contactEmail && <> &lt;<a className="underline underline-offset-4" href={`mailto:${r.contactEmail}`}>{r.contactEmail}</a>&gt;</>}
+        </p>
+      )}
       {r.pagePath && <p className="break-all text-xs text-muted-foreground">Screen: {r.pagePath}</p>}
       {r.userAgent && <p className="break-all text-xs text-muted-foreground">Device: {r.userAgent}</p>}
       {r.screenshotPath && <Screenshot path={r.screenshotPath} />}
