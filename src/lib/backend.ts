@@ -2635,6 +2635,22 @@ export interface ReceivedNotice {
 
 const asCounties = (v: string[] | undefined): string[] | null => (v && v.length > 0 ? v : null);
 
+export type HelpRequestStatus = "new" | "in_progress" | "resolved" | "wont_fix";
+export type HelpRequest = {
+  id: string;
+  reporterName?: string;
+  reporterRole?: string;
+  description: string;
+  pagePath?: string;
+  userAgent?: string;
+  screenshotPath?: string;
+  status: HelpRequestStatus;
+  developerNote?: string;
+  createdAt: number;
+};
+export const HELP_SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
+export const HELP_SCREENSHOT_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+
 export const api = {
   // ----------------------------------------------------------------- users
   /** Ministry cross-company oversight (migration 0039): numbers are scoped by the database to the caller. */
@@ -3207,6 +3223,87 @@ export const api = {
       if (error) throw backendError(error);
       notifyLocalWrite("public_content");
       return data as string;
+    },
+  },
+
+  /** "Report a problem" (migration 0104). Any signed-in, non-anonymous account may send one; only developers can read
+   *  them. The database (mg_is_developer) is the access boundary, the screens only follow it. */
+  help: {
+    /** Uploads the (already validated) screenshot into the caller's own folder, then files the report. */
+    submit: async (args: { description: string; pagePath?: string; screenshot?: File | null }) => {
+      await requireAuthed();
+      const uid = authUserId();
+      if (!uid) throw new Error("Sign in again.");
+      let path: string | undefined;
+      if (args.screenshot) {
+        const ext = HELP_SCREENSHOT_TYPES[args.screenshot.type];
+        if (!ext) throw new Error("Use a PNG, JPEG or WebP screenshot.");
+        if (args.screenshot.size > HELP_SCREENSHOT_MAX_BYTES) throw new Error("The screenshot is larger than 5 MB.");
+        path = `${uid}/${crypto.randomUUID()}.${ext}`;
+        const up = await supabase.storage.from("help-screenshots").upload(path, args.screenshot, {
+          upsert: false,
+          contentType: args.screenshot.type,
+          cacheControl: "0",
+        });
+        if (up.error) throw new Error("The screenshot could not be uploaded. Try again.");
+      }
+      const { error } = await supabase.rpc("mg_submit_help_request", {
+        p_description: args.description,
+        p_page_path: args.pagePath ?? null,
+        p_user_agent: typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300),
+        p_screenshot_path: path ?? null,
+      });
+      if (error) throw backendError(error);
+      notifyLocalWrite("help_requests");
+    },
+    /** True only for an active developer account. Hides the entry point; the RPCs enforce it regardless. */
+    isDeveloper: () =>
+      live<boolean>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_is_developer");
+          if (error) return false;
+          return data === true;
+        },
+        ["platform_developers"],
+      ),
+    /** Developer inbox. */
+    inbox: (args: { status?: HelpRequestStatus }) =>
+      live<HelpRequest[]>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_developer_help_requests", { p_status: args.status ?? null });
+          if (error) throw backendError(error);
+          return ((data ?? []) as AnyRow[]).map((r) => ({
+            id: r.id as string,
+            reporterName: (r.reporter_name as string | null) ?? undefined,
+            reporterRole: (r.reporter_role as string | null) ?? undefined,
+            description: r.description as string,
+            pagePath: (r.page_path as string | null) ?? undefined,
+            userAgent: (r.user_agent as string | null) ?? undefined,
+            screenshotPath: (r.screenshot_path as string | null) ?? undefined,
+            status: r.status as HelpRequestStatus,
+            developerNote: (r.developer_note as string | null) ?? undefined,
+            createdAt: Date.parse(r.created_at as string),
+          }));
+        },
+        ["help_requests"],
+      ),
+    setStatus: async (args: { id: string; status: HelpRequestStatus; note?: string }) => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_developer_set_help_request", {
+        p_id: args.id,
+        p_status: args.status,
+        p_note: args.note ?? null,
+      });
+      if (error) throw backendError(error);
+      notifyLocalWrite("help_requests");
+    },
+    /** Short-lived link to a screenshot (developers only; the storage policy refuses everyone else). */
+    screenshotUrl: async (path: string | undefined): Promise<string | null> => {
+      if (!path) return null;
+      const { data, error } = await supabase.storage.from("help-screenshots").createSignedUrl(path, 600);
+      return error ? null : (data?.signedUrl ?? null);
     },
   },
 
