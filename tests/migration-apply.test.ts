@@ -80,7 +80,7 @@ describe("migrations apply to a clean database", () => {
       // two GIS boundary tables (admin_boundaries, site_boundaries) + 0019's
       // risk_config_versions + 0020's ai_request_log + 0021's notifications.
       // …+ 0025's organization_members and organization_invitations.
-      expect(Number(scalar(tables))).toBe(76); // 0098 adds ministry_notices; 0094 adds nav_seen; 0085 adds platform_developers; 0079 adds inspection_assignments; 0078 adds inspection_template_versions; 0077 adds report_attachments + report_attachment_url_audit; 0075 adds service_ratings + content_helpful_daily; 0065 adds county_codes + site_code_counters + platform_settings; 0063 adds push_preferences + general_push_outbox + general_push_deliveries; 0054 adds organization_member_blocks; …0051 adds public_content + public_content_events; 0051 adds three ministry_voice_* tables; 0049 adds public_feedback; 0048 adds account_restriction_events; 0037 adds site_registration_requests; 0040 adds six emergency tables; 0043 adds job_safety_analyses; 0044 adds emergency_contacts; 0046 adds four worker_voice_* tables
+      expect(Number(scalar(tables))).toBe(77); // 0104 adds help_requests; 0098 adds ministry_notices; 0094 adds nav_seen; 0085 adds platform_developers; 0079 adds inspection_assignments; 0078 adds inspection_template_versions; 0077 adds report_attachments + report_attachment_url_audit; 0075 adds service_ratings + content_helpful_daily; 0065 adds county_codes + site_code_counters + platform_settings; 0063 adds push_preferences + general_push_outbox + general_push_deliveries; 0054 adds organization_member_blocks; …0051 adds public_content + public_content_events; 0051 adds three ministry_voice_* tables; 0049 adds public_feedback; 0048 adds account_restriction_events; 0037 adds site_registration_requests; 0040 adds six emergency tables; 0043 adds job_safety_analyses; 0044 adds emergency_contacts; 0046 adds four worker_voice_* tables
 
       const rls = await one(
         run,
@@ -90,7 +90,7 @@ describe("migrations apply to a clean database", () => {
       // every table above has RLS, including 0015's two boundary tables and
       // 0019's risk_config_versions + 0020's ai_request_log + 0021's notifications
       // …and 0025's two RPC-only tables.
-      expect(Number(scalar(rls))).toBe(76); // 0098: ministry_notices (RLS on, no policy, no client grant: definer-only); 0094: nav_seen (RLS, own rows only); 0085: platform_developers (RLS on, no policy, no client grant: definer-only); 0079: inspection_assignments (RLS: assignee or reviewer-in-scope); 0078: inspection_template_versions (RLS, staff read, definer-written); 0077: report_attachments (RLS, staff read) + report_attachment_url_audit (RLS, no policy, no client grant); 0075: service_ratings + content_helpful_daily (RLS on, no policy, no client grant: definer-only); 0065: county_codes + site_code_counters + platform_settings (RLS on, no policy, no client grant: definer-only); 0063: push_preferences + general_push_outbox + general_push_deliveries (RLS on, no client grants; reachable only through definer functions); 0054: organization_member_blocks (RLS, administrator-read); 0051: public_content + public_content_events (RLS); 0051: three ministry_voice_* tables (RLS; reports/events reviewer-read, identity closed); 0049: public_feedback (RLS, reviewer read); 0048: account_restriction_events (RLS, admin read); 0040: six emergency tables, all RLS-closed; 0043: job_safety_analyses; 0044: emergency_contacts; 0046: four worker_voice_* tables, all RLS-closed
+      expect(Number(scalar(rls))).toBe(77); // 0104: help_requests (RLS on, no policy, no client grant: definer-only); 0098: ministry_notices (RLS on, no policy, no client grant: definer-only); 0094: nav_seen (RLS, own rows only); 0085: platform_developers (RLS on, no policy, no client grant: definer-only); 0079: inspection_assignments (RLS: assignee or reviewer-in-scope); 0078: inspection_template_versions (RLS, staff read, definer-written); 0077: report_attachments (RLS, staff read) + report_attachment_url_audit (RLS, no policy, no client grant); 0075: service_ratings + content_helpful_daily (RLS on, no policy, no client grant: definer-only); 0065: county_codes + site_code_counters + platform_settings (RLS on, no policy, no client grant: definer-only); 0063: push_preferences + general_push_outbox + general_push_deliveries (RLS on, no client grants; reachable only through definer functions); 0054: organization_member_blocks (RLS, administrator-read); 0051: public_content + public_content_events (RLS); 0051: three ministry_voice_* tables (RLS; reports/events reviewer-read, identity closed); 0049: public_feedback (RLS, reviewer read); 0048: account_restriction_events (RLS, admin read); 0040: six emergency tables, all RLS-closed; 0043: job_safety_analyses; 0044: emergency_contacts; 0046: four worker_voice_* tables, all RLS-closed
 
       const guards = await one(
         run,
@@ -143,7 +143,8 @@ describe("migrations apply to a clean database", () => {
         where schemaname = 'storage' and tablename = 'objects'`,
     );
     // 3 evidence policies + 4 avatar policies (0035) + 1 staff-read policy for the report-uploads bucket (0077)
-    expect(Number(storage.rows[0]?.n)).toBe(8);
+    // + 3 help-screenshots policies (0104: own-folder insert, developer read, developer delete)
+    expect(Number(storage.rows[0]?.n)).toBe(11);
   });
 
   test("0003 is idempotent — it can be re-run without error", async () => {
@@ -306,6 +307,10 @@ describe("migrations apply to a clean database", () => {
         "evidence owner update",
         "evidence read scoped",
         "evidence upload own folder",
+        // 0104: help screenshots (own-folder insert; developers read and delete)
+        "help screenshots developer delete",
+        "help screenshots developer read",
+        "help screenshots insert own",
         // 0077: staff may read reporter files that have a row; no client role may write the bucket
         "report uploads staff read",
       ]);
@@ -479,7 +484,7 @@ describe("0009 audit & integrity foundation (SEC-1/2/3)", () => {
     );
     // 10 domain tables + organizations (0010's integrity stamps).
     // 0025 adds organization_members + organization_invitations.
-    expect(Number(trig.rows[0]?.touch)).toBe(26); // 0075: service_ratings (touch only, deliberately not audited); 0054: organization_member_blocks; 0051: public_content; 0049: public_feedback; 0029: organization_imports; 0037: site_registration_requests; 0040: five emergency tables; 0043: job_safety_analyses; 0044: emergency_contacts; 0046: four worker_voice_* tables, all RLS-closed
+    expect(Number(trig.rows[0]?.touch)).toBe(27); // 0104: help_requests (touch only, not audited); 0075: service_ratings (touch only, deliberately not audited); 0054: organization_member_blocks; 0051: public_content; 0049: public_feedback; 0029: organization_imports; 0037: site_registration_requests; 0040: five emergency tables; 0043: job_safety_analyses; 0044: emergency_contacts; 0046: four worker_voice_* tables, all RLS-closed
     // …and organizations + site_assignments join the audit trail: exactly one
     // row per mutation, one trigger per table. 0015 adds the two boundary
     // tables (admin_boundaries, site_boundaries) to the trail; 0019 adds

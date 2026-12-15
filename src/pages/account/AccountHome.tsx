@@ -5,7 +5,7 @@ import { api } from "@/lib/backend";
 import { PublicHeader } from "@/components/PublicHeader";
 import { ApprovedStatistics } from "@/components/ApprovedStatistics";
 import { Button } from "@/components/ui/button";
-import { BookOpen, FileText, Megaphone, MessageSquare, ShieldCheck, ShieldAlert, UserRound, KeyRound, FilePlus2 } from "lucide-react";
+import { BookOpen, FileText, Megaphone, MessageSquare, ShieldCheck, ShieldAlert, UserRound, KeyRound, FilePlus2, Bug } from "lucide-react";
 
 type Card = { to: string; title: string; text: string; icon: typeof BookOpen };
 
@@ -27,6 +27,7 @@ export default function AccountHome() {
   const personal: Card[] = [
     { to: "/account/reports", title: "My reports", text: "Follow the reports you linked to your account.", icon: FileText },
     { to: "/account/feedback", title: "Feedback and questions", text: "Write to the Ministry and read the answer.", icon: MessageSquare },
+    { to: "/help/report", title: "Report a problem", text: "Tell the developers what went wrong in the app.", icon: Bug },
     { to: "/account/profile", title: "My profile", text: "Your name, photo and account deletion.", icon: UserRound },
     { to: "/account/security", title: "Password and sign-in", text: "Change your password or set up an authenticator.", icon: KeyRound },
   ];

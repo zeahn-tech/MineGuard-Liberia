@@ -77,6 +77,7 @@ import {
   Upload,
   UserRound,
   Users,
+  Bug,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
@@ -116,6 +117,7 @@ const OPERATOR_NAV = [
   { to: "/operate/import", label: "Import workers", icon: Upload, onboardOnly: true },
   { to: "/operate/profile", label: "My Profile", icon: UserRound },
   { to: "/operate/security", label: "Account Security", icon: ShieldEllipsis },
+  { to: "/help/report", label: "Report a problem", icon: Bug },
 ];
 
 /** The red count pill at the right edge of a menu row: hidden at 0, "99+" when large. White on red, regular weight. */

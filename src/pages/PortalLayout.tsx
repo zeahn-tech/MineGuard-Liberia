@@ -74,6 +74,7 @@ import {
   ShieldCheck,
   ShieldEllipsis,
   UserCog,
+  Bug,
 } from "lucide-react";
 import {
   Sheet,
@@ -132,6 +133,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/profile", label: "My Profile", icon: UserRound },
   { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
+  { to: "/help/report", label: "Report a problem", icon: Bug },
 ];
 
 /** Sentinel: the profile gate has not yet looked at any `user` value. */

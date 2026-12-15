@@ -107,6 +107,7 @@ export default function PublicHelp() {
           <div className="flex flex-wrap gap-2">
             <Button asChild><Link to="/report">Report a concern</Link></Button>
             <Button asChild variant="outline"><Link to="/report/track">Track a report</Link></Button>
+            <Button asChild variant="outline"><Link to="/help/report">Report a problem with the app</Link></Button>
           </div>
         </section>
       </div>
