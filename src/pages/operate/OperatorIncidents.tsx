@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
 // OPERATOR INCIDENTS — the operator's own incident records and the
 // submission form. Incidents are how an operator reports what happened at
-// their site (injury, near miss, discharge…); oversight staff set the
-// investigation status. The submission form is offline-capable: it persists
+// their site (injury, near miss, discharge…). The company administrator keeps
+// each report's status up to date; the Ministry reads the record and contacts
+// the company through notices or corrective actions. The submission form is offline-capable: it persists
 // to the on-device queue FIRST (nothing silently dropped) and syncs with
 // clientRef dedupe on reconnect — the same contract as staff field flows.
 //
@@ -447,10 +448,16 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
 }
 
 import { IncidentBreakdownCharts } from "@/components/OperatorMiniCharts";
+import { IncidentStatusSelect } from "@/components/IncidentStatusSelect";
+import { useIncidentStatusChange } from "@/hooks/use-incident-status";
 
 export default function OperatorIncidents() {
   const incidentsQ = useQuery(api.records.listIncidents);
+  const me = useQuery(api.workforce.myMembership);
+  const statuses = useIncidentStatusChange();
   const [showForm, setShowForm] = useState(false);
+  // Only an active company administrator decides a status; the database function enforces it, this just shapes the screen.
+  const canSetStatus = me?.orgRole === "company_admin" && me.memberStatus === "active" && me.companyStatus === "approved";
 
   const incidents = incidentsQ ?? [];
 
@@ -461,8 +468,9 @@ export default function OperatorIncidents() {
           <p className="kicker">Operator portal</p>
           <h1 className="display text-2xl">Incidents</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Reports from your company's sites. Investigation status is set by
-            the oversight staff — you report, they investigate.
+            Reports from your company's sites. Your company administrator keeps each
+            report's status up to date; the Ministry reads the record and contacts you
+            if something needs correcting.
           </p>
         </div>
         <Button variant={showForm ? "outline" : "default"} onClick={() => setShowForm((v) => !v)}>
@@ -504,8 +512,18 @@ export default function OperatorIncidents() {
                 >
                   {i.severity}
                 </span>
-                <span className="ml-auto text-xs text-muted-foreground">
-                  {new Date(i.occurredAt).toLocaleDateString()} · status: {i.status}
+                <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                  {new Date(i.occurredAt).toLocaleDateString()}
+                  {canSetStatus ? (
+                    <IncidentStatusSelect
+                      value={statuses.statusOf(i._id, i.status)}
+                      pending={statuses.isPending(i._id)}
+                      label={`Status for ${i.type.replace(/_/g, " ")} at ${i.siteCode}`}
+                      onChange={(next) => void statuses.change(i._id, statuses.statusOf(i._id, i.status), next)}
+                    />
+                  ) : (
+                    <span>· status: {i.status}</span>
+                  )}
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{i.description}</p>

@@ -16,8 +16,14 @@ const FINGERPRINT = read("supabase/checks/schema_fingerprint.sql");
 const POSTURE = read("supabase/checks/security_posture.sql");
 const mig = read("supabase/migrations/0060_retire_legacy_layer.sql").replace(/^begin;$/m, "").replace(/^commit;$/m, "");
 // 0060 restores mg_is_admin() to its pre-0085 body; replaying it over a finished build must be followed by the later migration
-// that redefines that function, exactly as a real deployment orders them.
-const later = read("supabase/migrations/0085_developer_role_and_ministry_removal_scope.sql").replace(/^begin;$/m, "").replace(/^commit;$/m, "");
+// that redefines that function, exactly as a real deployment orders them. Likewise 0060 restores the incident guard to its
+// pre-0106 body (Ministry staff set the status), which 0106 replaces.
+const later = [
+  "supabase/migrations/0085_developer_role_and_ministry_removal_scope.sql",
+  "supabase/migrations/0106_incident_status_company_controlled.sql",
+]
+  .map((p) => read(p).replace(/^begin;$/m, "").replace(/^commit;$/m, ""))
+  .join("\n");
 const exec = async (sql: string) => void (await (await getDb()).exec(sql));
 const as = (run: Runner, uid: string) => run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
 let f: Awaited<ReturnType<typeof getFixture>>;

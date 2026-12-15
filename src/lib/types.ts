@@ -669,11 +669,6 @@ export function isStaffRole(role?: Role | string | null): boolean {
   );
 }
 
-/** Administrators and supervisors decide statuses (incidents, reviews); mirrors mg_is_reviewer. */
-export function isReviewerRole(role?: Role | string | null): boolean {
-  return role === ROLES.ADMIN || role === ROLES.SUPERVISOR;
-}
-
 /**
  * The single source of truth for per-user LIST scoping. Postgres RLS filters
  * every list per row; the data layer additionally constrains its queries with

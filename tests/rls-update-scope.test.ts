@@ -161,9 +161,9 @@ describe("E1: legitimate work is NOT broken", () => {
     await withRole("postgres", null, async (run) => {
       await seed(run);
       await become(run, IDS.county);
-      await run(`update public.incidents set status='investigating' where id='${INC_A2}'`);
+      await run(`update public.incidents set description='UPDATED-IN-SCOPE' where id='${INC_A2}'`);
       await unbecome(run);
-      expect(await val(run, `select status from public.incidents where id='${INC_A2}'`)).toBe("investigating");
+      expect(await val(run, `select description from public.incidents where id='${INC_A2}'`)).toBe("UPDATED-IN-SCOPE");
     });
   });
 
@@ -203,13 +203,13 @@ describe("E1: legitimate work is NOT broken", () => {
         await seed(run);
         await become(run, uid);
         await attempt(run, [
-          `update public.incidents set status='investigating' where id='${INC_B}'`,
+          `update public.incidents set description='Nat' where id='${INC_B}'`,
           `update public.findings set title='Nat' where id='${IDS.findingB}'`,
           `update public.corrective_actions set description='Nat' where id='${CA_B}'`,
           `update public.environmental_observations set status='resolved' where id='${IDS.obsB}'`,
         ]);
         await unbecome(run);
-        expect(await val(run, `select status from public.incidents where id='${INC_B}'`)).toBe("investigating");
+        expect(await val(run, `select description from public.incidents where id='${INC_B}'`)).toBe("Nat");
         expect(await val(run, `select title from public.findings where id='${IDS.findingB}'`)).toBe("Nat");
         expect(await val(run, `select description from public.corrective_actions where id='${CA_B}'`)).toBe("Nat");
         expect(await val(run, `select status from public.environmental_observations where id='${IDS.obsB}'`)).toBe("resolved");

@@ -300,3 +300,18 @@ Deploy: run 0037, 0038, 0039; redeploy `account-delete`.
 
 Rollback: drop the new functions and the request table/columns; restore the 0035 deletion
 functions (0039 turns them into thin wrappers over internal cores).
+
+## 16. Incident status belongs to the company (migration 0106)
+
+An incident report is the company's record. Its **status** (reported / investigating / closed) is decided by that company, and only by an **active administrator of the approved company that owns the site**. The Ministry (administrator, supervisor, inspector) reads the record and, where something needs correcting, writes to the company through the channels that already exist: **Ministry notices** (doc 30) and **corrective actions**. It does not set or change the status.
+
+* **Where.** Company portal → *Incidents*: a status dropdown on each report for company administrators; other company members see the status as text. The Ministry's *Incidents* list and the incident record show the status read-only, with a pointer to notices and corrective actions.
+* **How it is enforced (database, not just screens).**
+  * `mg_set_incident_status(incident, status)`: the one write path. Company administrator of the owning company only; statuses limited to the three above; no-op when unchanged; audited by the existing row audit trigger.
+  * `mg_guard_incident_update()`: a status change is refused for everyone except that company administrator, and in a status change no other column may differ. Updates that leave the status alone keep the previous rule.
+  * Row-level security is **not** widened: a company user has no direct UPDATE on incidents.
+* **Instant on screen.** The dropdown applies the choice immediately, saves in the background and puts the previous value back with an error message if the save fails. Later requests win over earlier ones.
+* **Existing data.** No status is rewritten by the migration.
+* **Attention counts.** The Ministry's "incidents reported" count (migration 0092) still counts incidents whose company has not yet moved them past *reported*.
+* **Tests.** `tests/incident-status-company.test.ts` (real Postgres): owner administrator can set every status; Ministry roles, another company's administrator and a non-administrator member are refused, through the function and through direct writes; audit; invalid status; unknown incident.
+* **Rollback.** `supabase/maintenance/rollback_0106_incident_status_company_controlled.sql` restores the 0060 guard and drops the function; no data is touched.

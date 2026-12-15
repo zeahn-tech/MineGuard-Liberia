@@ -1,15 +1,10 @@
 import { levelTextClass } from "@/lib/severity";
-import { useEffect } from "react";
 import { useParams, Link } from "react-router";
 import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
-import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, MapPin, UserCheck } from "lucide-react";
-import { isReviewerRole } from "@/lib/types";
-import { IncidentStatusSelect } from "@/components/IncidentStatusSelect";
-import { useIncidentStatusChange } from "@/hooks/use-incident-status";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 
@@ -26,17 +21,6 @@ export default function IncidentDetail() {
     api.records.getIncident,
     incidentId ? { incidentId } : "skip",
   );
-  const statuses = useIncidentStatusChange();
-  const { user } = useAuth();
-  // Only an administrator or supervisor decides the status; everyone else reads it.
-  const canSetStatus = isReviewerRole(user?.role);
-
-  // Drop the local choice once the stored record has caught up with it.
-  const storedStatus = incident?.status;
-  useEffect(() => {
-    if (incidentId && storedStatus) statuses.settle(incidentId, storedStatus);
-  }, [incidentId, storedStatus, statuses.settle]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!incidentId)
     return <p className="text-sm text-muted-foreground">No incident selected.</p>;
   if (incident === undefined)
@@ -47,8 +31,6 @@ export default function IncidentDetail() {
         Not found or access denied.
       </p>
     );
-
-  const shownStatus = statuses.statusOf(incidentId, incident.status);
 
   return (
     <div className="min-w-0 space-y-8">
@@ -70,24 +52,21 @@ export default function IncidentDetail() {
             <span className={`stamp ${SEV_STYLES[incident.severity]}`}>
               {incident.severity}
             </span>
-            {canSetStatus ? (
-              <IncidentStatusSelect
-                value={shownStatus}
-                pending={statuses.isPending(incidentId)}
-                label="Incident status"
-                onChange={(next) => void statuses.change(incidentId, shownStatus, next)}
-              />
-            ) : (
-              <Badge variant="outline" className="font-mono text-[10px]">
-                {shownStatus}
-              </Badge>
-            )}
+            <Badge variant="outline" className="font-mono text-[10px]">
+              {incident.status}
+            </Badge>
             <span className="text-xs text-muted-foreground">
               Occurred {new Date(incident.occurredAt).toLocaleString()}
             </span>
           </div>
         </div>
       </header>
+
+      <p className="max-w-2xl text-xs text-muted-foreground">
+        The company that filed this report keeps its status up to date. To raise something with them, send a{" "}
+        <Link to="/portal/notices" className="underline underline-offset-2">Ministry notice</Link> (administrators) or
+        open a corrective action.
+      </p>
 
       {/* Provenance */}
       <section className="grid min-w-0 grid-cols-1 gap-3 text-xs text-muted-foreground sm:grid-cols-3">

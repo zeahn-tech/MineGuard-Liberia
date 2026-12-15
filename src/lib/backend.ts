@@ -5768,27 +5768,23 @@ export const api = {
       return id;
     },
 
+    /**
+     * A company decides the status of ITS incident reports. Only an active administrator of the company that owns the
+     * site may call this (the database function and the update guard both enforce it); the Ministry reads the record
+     * and contacts the company through notices or corrective actions instead.
+     */
     setIncidentStatus: async (args: {
       incidentId: string;
       status: "reported" | "investigating" | "closed";
     }) => {
-      // Administrator or supervisor only (the status is a review decision).
-      const user = await requireReviewerUser();
-      const { error } = await supabase
-        .from("incidents")
-        .update({ status: args.status })
-        .eq("id", args.incidentId);
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_set_incident_status", {
+        p_incident: args.incidentId,
+        p_status: args.status,
+      });
       if (error) throw backendError(error);
       // Re-read every open incident view straight away (list, record, counts).
       notifyLocalWrite("incidents");
-      await logAudit({
-        actorId: user.uid,
-        actorLabel: await actorLabel(user),
-        action: "incident.status",
-        entityType: "incidents",
-        entityId: args.incidentId,
-        summary: `Incident status set to ${args.status}`,
-      });
     },
 
     listObservations: () =>

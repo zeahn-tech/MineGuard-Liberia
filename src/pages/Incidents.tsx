@@ -2,8 +2,6 @@ import { levelTextClass } from "@/lib/severity";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
-import { IncidentStatusSelect } from "@/components/IncidentStatusSelect";
-import { useIncidentStatusChange } from "@/hooks/use-incident-status";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -29,7 +27,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { FormField, invalidControlClass } from "@/components/FormField";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import { toastError, toastSuccess } from "@/lib/feedback";
-import { isReviewerRole } from "@/lib/types";
 import { INCIDENT_FIELD_ORDER, localDateString, validateIncident, type IncidentField } from "@/lib/form-rules";
 import { firstInvalid, focusField, hasErrors, type FieldErrors } from "@/lib/validation";
 
@@ -64,26 +61,7 @@ export default function Incidents() {
   const incidents = feed.rows;
   const [reportOpen, setReportOpen] = useState(false);
   const sites = useQuery(api.sites.list);
-  const statuses = useIncidentStatusChange();
   const { user } = useAuth();
-  // Only an administrator or supervisor decides an incident's status; everyone else reads it.
-  const canSetStatus = isReviewerRole(user?.role);
-
-  const renderStatus = (i: (typeof incidents)[number]) => {
-    const shown = statuses.statusOf(i._id, i.status);
-    return canSetStatus ? (
-      <IncidentStatusSelect
-        value={shown}
-        pending={statuses.isPending(i._id)}
-        label={`Status for ${i.type.replace(/_/g, " ")} at ${i.siteCode}`}
-        onChange={(next) => void statuses.change(i._id, shown, next)}
-      />
-    ) : (
-      <Badge variant="outline" className="font-mono text-[10px]">
-        {shown}
-      </Badge>
-    );
-  };
 
   return (
     <div className="space-y-6">
@@ -145,7 +123,9 @@ export default function Incidents() {
                 </Link>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                   <span className="font-mono text-xs">{i.siteCode}</span>
-                  {renderStatus(i)}
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    {i.status}
+                  </Badge>
                 </div>
               </li>
             ))}
@@ -188,7 +168,9 @@ export default function Incidents() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    {renderStatus(i)}
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                    {i.status}
+                  </Badge>
                   </td>
                 </tr>
               ))}
