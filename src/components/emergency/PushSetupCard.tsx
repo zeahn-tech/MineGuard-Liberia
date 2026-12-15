@@ -22,6 +22,15 @@ const COPY: Record<PushState, string> = {
   not_configured: "Push notifications are not set up for this MineGuard deployment yet. Alerts appear only while MineGuard is open and online.",
 };
 
+const SHORT: Record<PushState, string> = {
+  on: "On for this device: emergency alerts, Worker Voice and general notifications.",
+  off: "Off for this device. Alerts show only while MineGuard is open and online.",
+  denied: "Blocked in your browser. Allow notifications in the site settings to receive them.",
+  unsupported: "This browser cannot receive push notifications.",
+  insecure: "Push notifications need a secure (https) connection.",
+  not_configured: "Push notifications are not set up for this deployment yet.",
+};
+
 /** What the person sees. Turning push OFF asks first, because it silences emergency alerts on this device; turning it ON does not. */
 export function PushSetupCardView({
   state,
@@ -30,6 +39,7 @@ export function PushSetupCardView({
   onTurnOn,
   onTurnOff,
   deviceControl,
+  compact = false,
 }: {
   state: PushState;
   busy: boolean;
@@ -38,6 +48,8 @@ export function PushSetupCardView({
   onTurnOff: () => void | Promise<void>;
   /** shown while push is on: the "this is my own phone" choice */
   deviceControl?: ReactNode;
+  /** short status line with the detail folded away (used on text-heavy screens) */
+  compact?: boolean;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   return (
@@ -45,6 +57,24 @@ export function PushSetupCardView({
       <h3 id="mg-push-h" className="flex items-center gap-2 text-sm font-medium">
         <BellRing className="size-4" strokeWidth={1.5} aria-hidden /> Push notifications on this device
       </h3>
+      {compact ? (
+        <>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{SHORT[state]}</p>
+          <details className="mt-2 text-xs text-muted-foreground">
+            <summary className="cursor-pointer select-none py-1 text-foreground">More about push notifications</summary>
+            <p className="mt-1 leading-relaxed">{COPY[state]}</p>
+            {state === "on" && (
+              <p className="mt-2 leading-relaxed">
+                Turning this off stops <strong className="font-medium text-foreground">every</strong> push notification on this device,
+                emergency alerts included. Your notification choices are kept, other devices are not affected, and the notification bell in
+                the app still shows everything.
+              </p>
+            )}
+            {state === "on" && deviceControl}
+          </details>
+        </>
+      ) : (
+        <>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{COPY[state]}</p>
       {state === "on" && (
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
@@ -54,6 +84,8 @@ export function PushSetupCardView({
         </p>
       )}
       {state === "on" && deviceControl}
+        </>
+      )}
       {err && <p role="alert" className="mt-2 text-xs text-destructive">{err}</p>}
       {(state === "on" || state === "off") && (
         <Button
@@ -100,7 +132,7 @@ export function PushSetupCardView({
   );
 }
 
-export function PushSetupCard() {
+export function PushSetupCard({ compact = false }: { compact?: boolean } = {}) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -124,6 +156,7 @@ export function PushSetupCard() {
       state={state}
       busy={busy}
       err={err}
+      compact={compact}
       deviceControl={<PushDeviceTrustControl />}
       onTurnOn={() => run(() => enablePush())}
       onTurnOff={() =>
