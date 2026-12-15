@@ -25,6 +25,7 @@ import { Siren,
 } from "lucide-react";
 import { BrandMark } from "@/components/BrandMark";
 import { CopyrightLine } from "@/components/CopyrightLine";
+import { LegalLinks } from "@/components/LegalLayout";
 import { Button } from "@/components/ui/button";
 import { ShareAppButton } from "@/components/ShareAppDialog";
 import {
@@ -460,8 +461,12 @@ export default function OperatorLayout() {
               </LightPathProvider>
             </main>
 
-            <footer className="border-t border-border bg-muted px-6 py-3 text-center text-[11px] text-muted-foreground print:hidden">
-              <CopyrightLine />
+            {/* Same footer as the Ministry portal: legal links, then the copyright line. */}
+            <footer className="border-t border-border bg-muted px-4 py-4 text-[11px] text-muted-foreground md:px-8 print:hidden">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-end">
+                <LegalLinks />
+              </div>
+              <CopyrightLine className="mt-3" />
             </footer>
           </div>
         </div>

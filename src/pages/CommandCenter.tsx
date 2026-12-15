@@ -1,3 +1,4 @@
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { Link, useNavigate } from "react-router";
 import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -246,12 +247,18 @@ export default function CommandCenter() {
           <div className="min-w-0 border border-border bg-card p-4">
             <div className="flex min-w-0 items-start gap-2">
               <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.5} />
-              <p className="min-w-0 flex-1 text-xs leading-relaxed break-words text-muted-foreground">
-                Risk indicators are decision-support only. They summarize recorded
-                findings, overdue actions, incidents, and verified environmental alerts
-                using configurable weights. A risk score never determines guilt or
-                triggers enforcement by itself.
-              </p>
+              <div className="min-w-0 flex-1 break-words">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Risk indicators are decision-support only.
+                </p>
+                <CollapsibleNote summary="More about risk indicators">
+                  <p>
+                    They summarize recorded findings, overdue actions, incidents, and verified
+                    environmental alerts using configurable weights. A risk score never determines
+                    guilt or triggers enforcement by itself.
+                  </p>
+                </CollapsibleNote>
+              </div>
             </div>
           </div>
         </section>

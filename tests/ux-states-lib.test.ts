@@ -50,7 +50,8 @@ describe("describeError — what went wrong, whose side, how to fix", () => {
     for (const e of bad) {
       const text = errorSentence(e, ON);
       expect(text).not.toContain("[object Object]");
-      expect(text).not.toMatch(/relation|constraint|sites_code_key|PGRST|23505/);
+      expect(text).not.toMatch(/relation|constraint|sites_code_key|PGRST|23505|incident_state/);
+      expect(text).not.toMatch(/no longer exists/i); // a database fault is never presented as "the record is gone"
       expect(text).not.toMatch(/^[A-Z_]{4,}$/);
     }
   });

@@ -1,3 +1,4 @@
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { RefreshCw } from "lucide-react";
 import { useSpin } from "@/hooks/use-spin";
 import { toast } from "sonner";
@@ -442,12 +443,14 @@ export default function NationalMap() {
             <RefreshCw className={`size-4 ${mapSpin ? "animate-spin" : ""}`} /> Refresh
           </Button>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Only records you are authorized to see are shown. Verified positions are drawn solid;
-          unverified positions are dashed and pale; unvetted public reports are dotted and hollow.
-          {!hasBoundaryData &&
-            " No authoritative boundary dataset has been loaded yet, so the map shows point records only."}
-        </p>
+        <CollapsibleNote summary="How to read this map">
+          <p>
+            Only records you are authorized to see are shown. Verified positions are drawn solid;
+            unverified positions are dashed and pale; unvetted public reports are dotted and hollow.
+            {!hasBoundaryData &&
+              " No authoritative boundary dataset has been loaded yet, so the map shows point records only."}
+          </p>
+        </CollapsibleNote>
       </header>
 
       {failedLayers.length > 0 && (
@@ -787,28 +790,24 @@ export default function NationalMap() {
         ))}
       </div>
 
-      {(hasTaggedSites || hasNestedLayers || hasMismatch) && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          {hasNestedLayers &&
-            "Records of a site are drawn on the site itself: the site is the large diamond, its incidents, inspections and observations are circles or squares on it, and its risk indicator is the small diamond in the centre. "}
-          {hasTaggedSites && "A letter on a site marker is its registration status: S suspended · P pending verification · C closed. "}
-          {hasMismatch && "! marks a site whose position is outside its registered county — check the position."}
+      <CollapsibleNote summary="Map notes and data sources">
+        {(hasTaggedSites || hasNestedLayers || hasMismatch) && (
+          <p>
+            {hasNestedLayers &&
+              "Records of a site are drawn on the site itself: the site is the large diamond, its incidents, inspections and observations are circles or squares on it, and its risk indicator is the small diamond in the centre. "}
+            {hasTaggedSites && "A letter on a site marker is its registration status: S suspended · P pending verification · C closed. "}
+            {hasMismatch && "! marks a site whose position is outside its registered county — check the position."}
+          </p>
+        )}
+        {boundarySources.length > 0 && <p>Boundary data: {boundarySources.join(" · ")}</p>}
+        <p>
+          Community report locations are as reported by the public and have not been verified; they
+          never constitute an accusation against any party. A position is "verified" only when an
+          authorized administrator has recorded an authoritative source for it. Incidents, risk
+          indicators and inspections without their own GPS fix are drawn at the site's registry
+          position and are never shown as more certain than that position.
         </p>
-      )}
-
-      {boundarySources.length > 0 && (
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Boundary data: {boundarySources.join(" · ")}
-        </p>
-      )}
-
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Community report locations are as reported by the public and have not been verified; they
-        never constitute an accusation against any party. A position is "verified" only when an
-        authorized administrator has recorded an authoritative source for it. Incidents, risk
-        indicators and inspections without their own GPS fix are drawn at the site's registry
-        position and are never shown as more certain than that position.
-      </p>
+      </CollapsibleNote>
     </div>
   );
 }

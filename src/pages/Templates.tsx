@@ -14,6 +14,7 @@
 // here is immediately usable on-device, offline included.
 // ---------------------------------------------------------------------------
 
+import { CollapsibleNote } from "@/components/CollapsibleNote";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -716,16 +717,18 @@ function TemplateEditorForm({ existing }: { existing?: InspectionTemplate }) {
         </Button>
       </div>
 
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        Changing a template&apos;s questions creates a new version; inspections already
-        started keep the version they began with. Templates already used by submitted inspections can only be
-        unpublished, never archived or deleted (history keeps its shape).
-        Archiving is this app&apos;s delete: the row, its history and its audit
-        trail stay server-side — rows are never removed. Every change is
-        attributed in the audit trail. Shape is re-validated server-side on
-        save; this editor cannot persist a template the field app cannot
-        render.
-      </p>
+      <CollapsibleNote summary="Versions, archiving and audit">
+        <p>
+          Changing a template&apos;s questions creates a new version; inspections already
+          started keep the version they began with. Templates already used by submitted inspections can only be
+          unpublished, never archived or deleted (history keeps its shape).
+          Archiving is this app&apos;s delete: the row, its history and its audit
+          trail stay server-side — rows are never removed. Every change is
+          attributed in the audit trail. Shape is re-validated server-side on
+          save; this editor cannot persist a template the field app cannot
+          render.
+        </p>
+      </CollapsibleNote>
 
       <AlertDialog open={confirmLeave} onOpenChange={setConfirmLeave}>
         <AlertDialogContent>
