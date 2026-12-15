@@ -30,9 +30,9 @@ beforeAll(() => getFixture());
 // replays 0011, so this is test plumbing only.
 afterAll(async () => {
   const db = await getDb();
-  await db.exec(
-    readFileSync(join(ROOT, "supabase", "migrations", "0104_developer_help_requests.sql"), "utf8"),
-  );
+  for (const m of ["0104_developer_help_requests.sql", "0105_help_request_ticket_fields.sql"]) {
+    await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
+  }
 });
 
 // This file re-applies older migrations on the ONE database shared with every

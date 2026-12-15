@@ -2636,10 +2636,27 @@ export interface ReceivedNotice {
 const asCounties = (v: string[] | undefined): string[] | null => (v && v.length > 0 ? v : null);
 
 export type HelpRequestStatus = "new" | "in_progress" | "resolved" | "wont_fix";
+/** Ticket categories of the "Report a problem" form (migration 0105 enforces the same list). */
+export const HELP_CATEGORIES = [
+  { value: "account_login", label: "Account or sign-in" },
+  { value: "map_sites", label: "Map or mining sites" },
+  { value: "inspections", label: "Inspections" },
+  { value: "incidents_emergency", label: "Incidents or emergency" },
+  { value: "community_reports", label: "Community reports" },
+  { value: "notifications", label: "Notifications" },
+  { value: "slow_or_crashing", label: "Slow, freezing or crashing" },
+  { value: "display_layout", label: "Display or layout" },
+  { value: "other", label: "Something else" },
+] as const;
+export type HelpCategory = (typeof HELP_CATEGORIES)[number]["value"];
 export type HelpRequest = {
   id: string;
   reporterName?: string;
   reporterRole?: string;
+  summary?: string;
+  category?: HelpCategory;
+  contactName?: string;
+  contactEmail?: string;
   description: string;
   pagePath?: string;
   userAgent?: string;
@@ -3230,7 +3247,15 @@ export const api = {
    *  them. The database (mg_is_developer) is the access boundary, the screens only follow it. */
   help: {
     /** Uploads the (already validated) screenshot into the caller's own folder, then files the report. */
-    submit: async (args: { description: string; pagePath?: string; screenshot?: File | null }) => {
+    submit: async (args: {
+      name: string;
+      email: string;
+      summary: string;
+      description: string;
+      category: HelpCategory;
+      pagePath?: string;
+      screenshot?: File | null;
+    }) => {
       await requireAuthed();
       const uid = authUserId();
       if (!uid) throw new Error("Sign in again.");
@@ -3247,8 +3272,12 @@ export const api = {
         });
         if (up.error) throw new Error("The screenshot could not be uploaded. Try again.");
       }
-      const { error } = await supabase.rpc("mg_submit_help_request", {
+      const { error } = await supabase.rpc("mg_submit_help_ticket", {
+        p_name: args.name,
+        p_email: args.email,
+        p_summary: args.summary,
         p_description: args.description,
+        p_category: args.category,
         p_page_path: args.pagePath ?? null,
         p_user_agent: typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300),
         p_screenshot_path: path ?? null,
@@ -3272,12 +3301,16 @@ export const api = {
       live<HelpRequest[]>(
         async () => {
           await requireAuthed(true);
-          const { data, error } = await supabase.rpc("mg_developer_help_requests", { p_status: args.status ?? null });
+          const { data, error } = await supabase.rpc("mg_developer_help_tickets", { p_status: args.status ?? null });
           if (error) throw backendError(error);
           return ((data ?? []) as AnyRow[]).map((r) => ({
             id: r.id as string,
             reporterName: (r.reporter_name as string | null) ?? undefined,
             reporterRole: (r.reporter_role as string | null) ?? undefined,
+            summary: (r.summary as string | null) ?? undefined,
+            category: ((r.category as string | null) ?? undefined) as HelpCategory | undefined,
+            contactName: (r.contact_name as string | null) ?? undefined,
+            contactEmail: (r.contact_email as string | null) ?? undefined,
             description: r.description as string,
             pagePath: (r.page_path as string | null) ?? undefined,
             userAgent: (r.user_agent as string | null) ?? undefined,
