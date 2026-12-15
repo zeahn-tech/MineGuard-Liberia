@@ -1,16 +1,17 @@
 import { levelTextClass } from "@/lib/severity";
+import { useEffect } from "react";
 import { useParams, Link } from "react-router";
-import { useQuery, useMutation } from "@/lib/backend-react";
+import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
 import { ArrowLeft, MapPin, UserCheck } from "lucide-react";
-import { isStaffRole } from "@/lib/types";
+import { isReviewerRole } from "@/lib/types";
+import { IncidentStatusSelect } from "@/components/IncidentStatusSelect";
+import { useIncidentStatusChange } from "@/hooks/use-incident-status";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
-import { toastError } from "@/lib/feedback";
 
 const SEV_STYLES: Record<string, string> = {
   low: levelTextClass("low"),
@@ -25,10 +26,16 @@ export default function IncidentDetail() {
     api.records.getIncident,
     incidentId ? { incidentId } : "skip",
   );
-  const setStatus = useMutation(api.records.setIncidentStatus);
+  const statuses = useIncidentStatusChange();
   const { user } = useAuth();
-  // Status transitions are staff-only (rules); operators read the record.
-  const isStaff = isStaffRole(user?.role);
+  // Only an administrator or supervisor decides the status; everyone else reads it.
+  const canSetStatus = isReviewerRole(user?.role);
+
+  // Drop the local choice once the stored record has caught up with it.
+  const storedStatus = incident?.status;
+  useEffect(() => {
+    if (incidentId && storedStatus) statuses.settle(incidentId, storedStatus);
+  }, [incidentId, storedStatus, statuses.settle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!incidentId)
     return <p className="text-sm text-muted-foreground">No incident selected.</p>;
@@ -41,14 +48,7 @@ export default function IncidentDetail() {
       </p>
     );
 
-  const act = async (fn: () => Promise<unknown>, ok: string) => {
-    try {
-      await fn();
-      toast.success(ok);
-    } catch (e) {
-      toastError(e, { action: "complete that action" });
-    }
-  };
+  const shownStatus = statuses.statusOf(incidentId, incident.status);
 
   return (
     <div className="min-w-0 space-y-8">
@@ -70,43 +70,23 @@ export default function IncidentDetail() {
             <span className={`stamp ${SEV_STYLES[incident.severity]}`}>
               {incident.severity}
             </span>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {incident.status}
-            </Badge>
+            {canSetStatus ? (
+              <IncidentStatusSelect
+                value={shownStatus}
+                pending={statuses.isPending(incidentId)}
+                label="Incident status"
+                onChange={(next) => void statuses.change(incidentId, shownStatus, next)}
+              />
+            ) : (
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {shownStatus}
+              </Badge>
+            )}
             <span className="text-xs text-muted-foreground">
               Occurred {new Date(incident.occurredAt).toLocaleString()}
             </span>
           </div>
         </div>
-        {isStaff && incident.status !== "closed" && (
-          <div className="flex flex-col gap-2 sm:flex-row md:shrink-0">
-            {incident.status === "reported" && (
-              <Button
-                onClick={() =>
-                  act(
-                    () => setStatus({ incidentId, status: "investigating" }),
-                    "Investigation opened",
-                  )
-                }
-              >
-                Investigate
-              </Button>
-            )}
-            {incident.status === "investigating" && (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  act(
-                    () => setStatus({ incidentId, status: "closed" }),
-                    "Incident closed",
-                  )
-                }
-              >
-                Close incident
-              </Button>
-            )}
-          </div>
-        )}
       </header>
 
       {/* Provenance */}

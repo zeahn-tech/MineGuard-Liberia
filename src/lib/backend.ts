@@ -5770,14 +5770,17 @@ export const api = {
 
     setIncidentStatus: async (args: {
       incidentId: string;
-      status: "investigating" | "closed";
+      status: "reported" | "investigating" | "closed";
     }) => {
-      const user = await requireStaffUser();
+      // Administrator or supervisor only (the status is a review decision).
+      const user = await requireReviewerUser();
       const { error } = await supabase
         .from("incidents")
         .update({ status: args.status })
         .eq("id", args.incidentId);
       if (error) throw backendError(error);
+      // Re-read every open incident view straight away (list, record, counts).
+      notifyLocalWrite("incidents");
       await logAudit({
         actorId: user.uid,
         actorLabel: await actorLabel(user),

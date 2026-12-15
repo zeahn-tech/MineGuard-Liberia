@@ -2,6 +2,8 @@ import { levelTextClass } from "@/lib/severity";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
+import { IncidentStatusSelect } from "@/components/IncidentStatusSelect";
+import { useIncidentStatusChange } from "@/hooks/use-incident-status";
 import { api } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { FormField, invalidControlClass } from "@/components/FormField";
 import { useFormDraft } from "@/hooks/use-form-draft";
 import { toastError, toastSuccess } from "@/lib/feedback";
+import { isReviewerRole } from "@/lib/types";
 import { INCIDENT_FIELD_ORDER, localDateString, validateIncident, type IncidentField } from "@/lib/form-rules";
 import { firstInvalid, focusField, hasErrors, type FieldErrors } from "@/lib/validation";
 
@@ -61,18 +64,25 @@ export default function Incidents() {
   const incidents = feed.rows;
   const [reportOpen, setReportOpen] = useState(false);
   const sites = useQuery(api.sites.list);
-  const setStatus = useMutation(api.records.setIncidentStatus);
+  const statuses = useIncidentStatusChange();
   const { user } = useAuth();
-  const isStaff =
-    user?.role === "admin" || user?.role === "supervisor" || user?.role === "inspector";
+  // Only an administrator or supervisor decides an incident's status; everyone else reads it.
+  const canSetStatus = isReviewerRole(user?.role);
 
-  const act = async (fn: () => Promise<unknown>, ok: string) => {
-    try {
-      await fn();
-      toastSuccess({ title: ok });
-    } catch (e) {
-      toastError(e, { action: "update the incident" });
-    }
+  const renderStatus = (i: (typeof incidents)[number]) => {
+    const shown = statuses.statusOf(i._id, i.status);
+    return canSetStatus ? (
+      <IncidentStatusSelect
+        value={shown}
+        pending={statuses.isPending(i._id)}
+        label={`Status for ${i.type.replace(/_/g, " ")} at ${i.siteCode}`}
+        onChange={(next) => void statuses.change(i._id, shown, next)}
+      />
+    ) : (
+      <Badge variant="outline" className="font-mono text-[10px]">
+        {shown}
+      </Badge>
+    );
   };
 
   return (
@@ -134,34 +144,8 @@ export default function Incidents() {
                   {i.description}
                 </Link>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs">{i.siteCode}</span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {i.status}
-                    </Badge>
-                  </div>
-                  {isStaff && (
-                    <div>
-                      {i.status === "reported" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "investigating" }), "Status updated")}
-                        >
-                          Investigate
-                        </Button>
-                      )}
-                      {i.status === "investigating" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "closed" }), "Incident closed")}
-                        >
-                          Close
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <span className="font-mono text-xs">{i.siteCode}</span>
+                  {renderStatus(i)}
                 </div>
               </li>
             ))}
@@ -178,7 +162,6 @@ export default function Incidents() {
                 <th className="px-4 py-2.5 font-medium">Site</th>
                 <th className="px-4 py-2.5 font-medium">Severity</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
-                {isStaff && <th className="px-4 py-2.5" />}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -205,32 +188,8 @@ export default function Incidents() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      {i.status}
-                    </Badge>
+                    {renderStatus(i)}
                   </td>
-                  {isStaff && (
-                    <td className="px-4 py-3 text-right">
-                      {i.status === "reported" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "investigating" }), "Status updated")}
-                        >
-                          Investigate
-                        </Button>
-                      )}
-                      {i.status === "investigating" && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => act(() => setStatus({ incidentId: i._id, status: "closed" }), "Incident closed")}
-                        >
-                          Close
-                        </Button>
-                      )}
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>

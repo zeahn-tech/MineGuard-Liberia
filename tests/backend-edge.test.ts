@@ -637,7 +637,7 @@ describe("records", () => {
     );
   });
 
-  test("incident status: staff-only; operator FORBIDDEN", async () => {
+  test("incident status: admin/supervisor only; operator FORBIDDEN", async () => {
     asOpA();
     await expectError(
       () => api.records.setIncidentStatus({ incidentId: f.incidentA, status: "investigating" }),

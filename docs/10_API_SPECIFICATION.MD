@@ -43,7 +43,7 @@ the React layer (`src/lib/backend-react.ts`) exposes them with Convex
 |----------|------|------|-------|
 | `listIncidents` | query | staff + operators (own sites) | |
 | `reportIncident` | mutation | access-checked (staff/operator) | source derived from role; audit |
-| `setIncidentStatus` | mutation | staff | audit |
+| `setIncidentStatus` | mutation | admin, supervisor | audit |
 | `listObservations` | query | staff | scope-filtered |
 | `reportObservation` | mutation | access-checked | verification enum; audit |
 | `setObservationStatus` | mutation | staff | audit |
