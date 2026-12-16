@@ -205,7 +205,7 @@ export default function OperatorLayout() {
   // "Needs attention" counts for the menu rows (migration 0093) — live, scoped by the caller's own access.
   const attentionQ = useQuery(api.navAttention.operatorCounts) as OperatorAttentionCounts | undefined;
   // ...plus the unread in-app notifications (the bell) on the rows that have no server count, as in the Ministry menu.
-  const bellQ = useQuery(api.records.listNotifications) as ReadonlyArray<{ linkTo?: string; read?: boolean }> | undefined;
+  const bellQ = useQuery(api.records.listNotifications) as ReadonlyArray<{ linkTo?: string; kind?: string; read?: boolean }> | undefined;
   const rowCounts = useMemo(
     () => operatorRowCounts(attentionQ, bellQ, navItems.map((i) => i.to)),
     [attentionQ, bellQ, navItems],

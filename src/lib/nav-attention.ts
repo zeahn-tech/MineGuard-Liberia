@@ -172,14 +172,48 @@ export function notificationCountsByRoute(
 /** What each company menu row shows: the server count where there is one, otherwise the unread notifications for that page. */
 export function operatorRowCounts(
   server: OperatorAttentionCounts | undefined,
-  notifs: ReadonlyArray<{ linkTo?: string | null; read?: boolean }> | undefined,
+  notifs: ReadonlyArray<{ linkTo?: string | null; kind?: string | null; read?: boolean }> | undefined,
   routes: readonly string[],
 ): Record<string, number> {
   const withServerCount = new Set(Object.keys(OPERATOR_ATTENTION_BY_ROUTE));
   const fromNotifs = notificationCountsByRoute(notifs, routes, withServerCount);
   const out: Record<string, number> = {};
   for (const to of routes) {
-    const n = withServerCount.has(to) ? operatorCountForRoute(server, to) : (fromNotifs[to] ?? 0);
+    const n =
+      to === PROBLEM_REPORT_ROUTE ? problemReportCount(notifs)
+      : withServerCount.has(to) ? operatorCountForRoute(server, to)
+      : (fromNotifs[to] ?? 0);
+    if (n > 0) out[to] = n;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// "REPORT A PROBLEM" ROW — new problem reports waiting for a developer (migration 0108, notification kind 'help_ticket')
+//
+// Only developers are ever notified of a new report, so for everyone else this is 0. The row's page is the report form; the
+// developer inbox it links to (/developer/help) clears the count by marking those notifications read when it is opened.
+// ---------------------------------------------------------------------------
+
+export const PROBLEM_REPORT_ROUTE = "/help/report";
+
+/** Unread 'help_ticket' notifications. */
+export function problemReportCount(
+  notifs: ReadonlyArray<{ kind?: string | null; read?: boolean }> | undefined,
+): number {
+  if (!Array.isArray(notifs)) return 0;
+  return notifs.reduce((n, x) => (x && !x.read && x.kind === "help_ticket" ? n + 1 : n), 0);
+}
+
+/** What each Ministry (staff) menu row shows: its server count, and new problem reports on "Report a problem". */
+export function staffRowCounts(
+  server: NavAttentionCounts | undefined,
+  notifs: ReadonlyArray<{ kind?: string | null; read?: boolean }> | undefined,
+  routes: readonly string[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const to of routes) {
+    const n = to === PROBLEM_REPORT_ROUTE ? problemReportCount(notifs) : countForRoute(server, to);
     if (n > 0) out[to] = n;
   }
   return out;

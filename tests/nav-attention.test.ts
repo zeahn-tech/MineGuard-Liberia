@@ -96,7 +96,7 @@ describe("migration 0092 contract", () => {
 describe("wiring", () => {
   const layout = read("src/pages/PortalLayout.tsx");
   test("both the desktop sidebar and the mobile drawer receive the counts", () => {
-    expect((layout.match(/counts=\{attentionQ\}/g) ?? []).length).toBe(2);
+    expect((layout.match(/counts=\{rowCounts\}/g) ?? []).length).toBe(2);
   });
   test("the badge is white on red, regular weight, and capped", () => {
     expect(layout).toContain("bg-red-600");

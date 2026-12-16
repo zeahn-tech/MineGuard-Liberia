@@ -90,6 +90,14 @@ export default function DeveloperHelpInbox() {
   const isDeveloper = useQuery(api.help.isDeveloper);
   const [status, setStatus] = useState<HelpRequestStatus | undefined>();
   const items = useQuery(api.help.inbox, isDeveloper ? { status } : "skip");
+  // Opening the inbox is reading the new-report notifications: clear them (and the "Report a problem" menu count).
+  const bell = useQuery(api.records.listNotifications, isDeveloper ? {} : "skip") as ReadonlyArray<{ notificationId: string; kind?: string; read?: boolean }> | undefined;
+  const markRead = useMutation(api.records.markNotificationRead);
+  const unreadTickets = (bell ?? []).filter((n) => n.kind === "help_ticket" && !n.read).map((n) => n.notificationId).join(",");
+  useEffect(() => {
+    if (!unreadTickets) return;
+    for (const id of unreadTickets.split(",")) void markRead(id);
+  }, [unreadTickets, markRead]);
 
   if (isLoading || isDeveloper === undefined) return <AuthLoading />;
   if (!isDeveloper) {
