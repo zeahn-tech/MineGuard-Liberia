@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { COUNTIES } from "@/lib/counties";
 import type { Site } from "@/lib/types";
 import { checkRoleAssignment } from "@/lib/role-assignment";
-import { Link, NavLink, Outlet, useNavigate } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api, refreshAllData } from "@/lib/backend";
 import { useLatest } from "@/lib/use-latest";
@@ -59,7 +59,6 @@ import {
   BellRing,
   LayoutDashboard,
   Layers,
-  FileText,
   Leaf,
   LogOut,
   Map,
@@ -105,10 +104,11 @@ import {
   type NavAttentionCounts,
 } from "@/lib/nav-attention";
 
-const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean }[] = [
+const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean; alsoActive?: string[] }[] = [
   { to: "/portal", label: "Command Center", icon: LayoutDashboard },
   { to: "/portal/sites", label: "Mining Sites", icon: Landmark },
-  { to: "/portal/oversight", label: "Company Oversight", icon: Eye },
+  // The printable Summary Report is reached from Company Oversight; it keeps this row lit.
+  { to: "/portal/oversight", label: "Company Oversight", icon: Eye, alsoActive: ["/portal/reports"] },
   { to: "/portal/map", label: "National Map", icon: Map },
   { to: "/portal/companies", label: "Companies", icon: Building2, adminOnly: true },
   { to: "/portal/notices", label: "Company Notices", icon: BellRing, adminOnly: true },
@@ -125,7 +125,6 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/feedback", label: "Public Feedback", icon: MessagesSquare, reviewerOnly: true },
   { to: "/portal/content", label: "Public Content", icon: FileStack, reviewerOnly: true },
   { to: "/portal/voice-ministry", label: "Worker Reports", icon: Megaphone, reviewerOnly: true },
-  { to: "/portal/reports", label: "Summary Report", icon: FileText },
   { to: "/portal/audit", label: "Audit Log", icon: ScrollText },
   { to: "/portal/risk-config", label: "Risk Model", icon: Scale },
   { to: "/portal/templates", label: "Templates", icon: ClipboardList, adminOnly: true },
@@ -766,6 +765,7 @@ function NavLinks({
   onNavigate?: () => void;
 }) {
   const intentLink = useIntentLink(onNavigate);
+  const { pathname } = useLocation();
   return (
     <>
       {items.map((item) => (
@@ -776,7 +776,7 @@ function NavLinks({
           {...intentLink(item.to)}
           className={({ isActive }) =>
             `flex items-center gap-2.5 rounded-sm px-3 py-2 text-sm transition-colors ${
-              isActive
+              isActive || !!item.alsoActive?.some((p) => pathname === p || pathname.startsWith(`${p}/`))
                 ? "bg-accent font-medium text-accent-foreground"
                 : "text-muted-foreground hover:bg-accent/60 hover:text-foreground"
             }`
