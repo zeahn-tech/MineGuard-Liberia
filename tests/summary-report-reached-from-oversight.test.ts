@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appSource } from "./helpers/app-source";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
 
@@ -17,6 +18,6 @@ describe("Summary report is reached from Company Oversight (one fewer menu row)"
   });
 
   test("the route still exists, so deep links and the a11y e2e keep working", () => {
-    expect(read("src/main.tsx")).toContain('path="reports" element={<Reports />}');
+    expect(appSource()).toContain('path="reports" element={<Reports />}');
   });
 });

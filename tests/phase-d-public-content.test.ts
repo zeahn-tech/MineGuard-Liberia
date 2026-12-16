@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -559,7 +560,7 @@ describe("0051: source contracts", () => {
     const r = read("src/components/RequireAuth.tsx");
     expect(r).toMatch(/anonymous_guest"\) return <Navigate to="\/public"/);
     expect(r).toMatch(/Navigate to="\/account"/);
-    const m = read("src/main.tsx");
+    const m = appSource();
     expect(m).toContain('path="/public/glossary"');
     expect(m).toContain('path="content"');
   });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AVATAR_MAX_SOURCE_BYTES, initialsOf, squareCrop, validateAvatarFile } from "../src/lib/avatar-image";
 import { cachedAvatar, forgetAvatar, rememberAvatar } from "../src/lib/avatar-cache";
+import { appSource } from "./helpers/app-source";
 
 const read = (p: string) => readFileSync(join(import.meta.dir, "..", p), "utf8");
 
@@ -57,7 +58,7 @@ describe("profile page contracts", () => {
     expect(page).not.toMatch(/<Input[^>]*value=\{user\.email/);
   });
   test("every shell has a route and a link to it", () => {
-    const m = read("src/main.tsx");
+    const m = appSource();
     // One route per shell; the operator's wraps the page in the admin's padding
     // (see app-shell-parity), so allow an optional <div …> around it.
     expect((m.match(/path="profile"\s+element=\{\s*(?:<div[^>]*>\s*)?<ProfileSettings \/>/g) ?? []).length).toBe(3);

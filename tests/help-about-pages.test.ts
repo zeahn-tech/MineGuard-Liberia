@@ -1,12 +1,13 @@
 // Help + About: public, reachable from the shared navigation and footers, and
 // never inventing a contact address.
 import { describe, expect, test } from "bun:test";
+import { appSource } from "./helpers/app-source";
 
 const read = (p: string) => Bun.file(new URL(p, import.meta.url)).text();
 
 describe("help and about pages", () => {
   test("both are public routes (not behind RequireAuth)", async () => {
-    const main = await read("../src/main.tsx");
+    const main = appSource();
     for (const path of ["/public/help", "/public/about"]) {
       const line = main.split("\n").find((l) => l.includes(`path="${path}"`));
       expect(line).toBeDefined();

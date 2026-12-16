@@ -15,6 +15,7 @@ import {
 import { bytesToBase64, sanitizeJpeg } from "../src/lib/voice-image";
 import { enqueue, flushQueue, listQueue, removeFromQueue } from "../src/lib/voice-queue";
 import { explainRequestError, REQUEST_TOPICS } from "../src/lib/ministry-voice-review";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -173,7 +174,7 @@ describe("wiring", () => {
     expect(m).toMatch(/user\?\.role === "admin" && <CodesPanel/);
     expect(m).toMatch(/user\?\.role === "admin" && <RequestsPanel/);
     expect(read("src/pages/operate/OperatorLayout.tsx")).toMatch(/ministry-requests"[^}]*voiceReviewOnly: true/);
-    expect(read("src/main.tsx")).toContain('path="ministry-requests" element={<MinistryRequests />}');
+    expect(appSource()).toContain('path="ministry-requests" element={<MinistryRequests />}');
   });
   test("the service worker handles exactly three fixed payload kinds and shows only generic text", () => {
     const sw = read("public/sw.js");

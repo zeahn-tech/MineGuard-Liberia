@@ -14,6 +14,7 @@ import {
   ROUTING_NOTICE, sendReport, type QueuedReport, type SendOutcome,
 } from "../src/lib/voice";
 import { describeItem, enqueue, flushQueue, listQueue, removeFromQueue } from "../src/lib/voice-queue";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -232,7 +233,7 @@ describe("wiring: nothing tracks, nothing leaks, everything reachable", () => {
     expect(anonBranch).not.toMatch(/supabase\.(auth|rpc|from)|getUser|getSession/);
   });
   test("the public pages are public; the review queue and member form are inside the operator shell", () => {
-    const m = read("src/main.tsx");
+    const m = appSource();
     expect(m).toContain('path="/voice" element={<VoicePublic />}');
     expect(m).toContain('path="/voice/status" element={<VoiceStatus />}');
     const operate = m.slice(m.indexOf('path="/operate"'), m.indexOf('path="/operate"') + 3500);

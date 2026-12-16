@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { appSource } from "./helpers/app-source";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const ROOT = join(import.meta.dir, "..");
@@ -210,6 +211,6 @@ describe("the bell shows them (UI contracts)", () => {
     const r = read("src/pages/RegistryLayout.tsx");
     expect(r).toContain("<NotificationBell />");
     expect(r).toContain("/registry/security");
-    expect(read("src/main.tsx")).toMatch(/path="security" element=\{<OperatorSecurity \/>\}[\s\S]{0,40}\/Route>/);
+    expect(appSource()).toMatch(/path="security" element=\{<OperatorSecurity \/>\}[\s\S]{0,40}\/Route>/);
   });
 });

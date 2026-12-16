@@ -11,6 +11,7 @@ import {
   parseAuthCallback,
   subscribeRecovery,
 } from "../src/lib/recovery";
+import { appSource } from "./helpers/app-source";
 
 describe("parseAuthCallback", () => {
   test("recognises an implicit-flow recovery link", () => {
@@ -104,7 +105,7 @@ describe("wiring (source contracts)", () => {
   });
 
   test("the router is wrapped in the recovery gate", async () => {
-    const src = await read("../src/main.tsx");
+    const src = appSource();
     expect(src).toContain("<RecoveryGate>");
   });
 

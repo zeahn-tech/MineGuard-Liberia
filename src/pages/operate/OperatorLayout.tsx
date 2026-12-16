@@ -73,6 +73,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShieldEllipsis,
+  CircleHelp,
   MapPinPlus,
   Upload,
   UserRound,
@@ -116,6 +117,7 @@ const OPERATOR_NAV = [
   { to: "/operate/import", label: "Import workers", icon: Upload, onboardOnly: true },
   { to: "/operate/profile", label: "My Profile", icon: UserRound },
   { to: "/operate/security", label: "Account Security", icon: ShieldEllipsis },
+  { to: "/operate/help", label: "Help Guides", icon: CircleHelp },
   { to: "/help/report", label: "Report a problem", icon: Bug },
 ];
 

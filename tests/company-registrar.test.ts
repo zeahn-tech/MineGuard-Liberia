@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { appSource } from "./helpers/app-source";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const REG = "aaaaaaaa-0000-4000-8000-000000000091";
@@ -209,7 +210,7 @@ describe("registrar UI contracts (routing only; the database is the boundary)", 
     expect(g).toContain("export function RequireRegistrar");
   });
   test("/registry renders the Companies screen only, behind RequireRegistrar", () => {
-    const m = read("src/main.tsx");
+    const m = appSource();
     expect(m).toMatch(/path="\/registry"[\s\S]{0,200}RequireRegistrar[\s\S]{0,200}RegistryLayout/);
     expect(m).toMatch(/<Route index element=\{<Companies \/>\} \/>/);
   });

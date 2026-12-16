@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appSource } from "./helpers/app-source";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
 
@@ -8,7 +9,7 @@ describe("landing page content matches the app", () => {
   const src = read("src/pages/Landing.tsx");
 
   test("every audience has a working route that exists in the router", () => {
-    const main = read("src/main.tsx");
+    const main = appSource();
     for (const to of ["/report", "/voice", "/auth", "/public", "/public/help", "/public/about"]) {
       expect(src).toContain(`"${to}"`);
       expect(main).toContain(`path="${to}"`);

@@ -10,6 +10,7 @@ import {
   nextInstallPromptDelay,
   type InstallState,
 } from "../src/lib/install-prompt";
+import { appSource } from "./helpers/app-source";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -126,7 +127,7 @@ describe("iOS detection", () => {
 describe("wiring", () => {
   const read = (p: string) => Bun.file(new URL(p, import.meta.url)).text();
   test("listener starts before render and the banner is mounted app-wide", async () => {
-    const main = await read("../src/main.tsx");
+    const main = appSource();
     expect(main).toContain("startInstallPrompt()");
     expect(main).toContain("<InstallBanner />");
     expect(main.indexOf("startInstallPrompt()")).toBeLessThan(main.indexOf("createRoot("));

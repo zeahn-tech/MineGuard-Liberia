@@ -2,6 +2,7 @@
 // the app actually does (so the documents cannot silently drift from the code).
 import { describe, expect, test } from "bun:test";
 import { formatLegalDate, LEGAL_UPDATED, LEGAL_VERSION, legalContactEmail } from "../src/lib/legal";
+import { appSource } from "./helpers/app-source";
 
 const read = (p: string) => Bun.file(new URL(p, import.meta.url)).text();
 
@@ -18,7 +19,7 @@ describe("legal metadata", () => {
 
 describe("routes and entry points", () => {
   test("both pages are public routes", async () => {
-    const main = await read("../src/main.tsx");
+    const main = appSource();
     expect(main).toContain('path="/terms"');
     expect(main).toContain('path="/privacy"');
     // public: neither is wrapped in RequireAuth

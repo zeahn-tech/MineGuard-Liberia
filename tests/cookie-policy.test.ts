@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -95,7 +96,7 @@ describe("third-party map tiles are opt-in everywhere", () => {
 
 describe("routes and entry points", () => {
   test("public /cookies route, banner mounted, footer links", () => {
-    const main = read("src/main.tsx");
+    const main = appSource();
     expect(main).toContain('path="/cookies"');
     expect(main.slice(main.indexOf('path="/cookies"'), main.indexOf('path="/cookies"') + 100)).not.toContain("RequireAuth");
     expect(main).toContain("<CookieBanner />");

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildActionPack } from "../src/lib/action-pack";
 import type { ComplianceListRow } from "../src/lib/backend";
+import { appSource } from "./helpers/app-source";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
 const NOW = Date.UTC(2026, 11, 16);
@@ -40,7 +41,7 @@ describe("corrective-action pack ordering and counts", () => {
 
 describe("one shared page, reachable from both shells, read-only", () => {
   test("routes exist in the Ministry and company shells, each linked from its own site page", () => {
-    const main = read("src/main.tsx");
+    const main = appSource();
     expect(main.match(/sites\/:siteId\/action-pack/g)?.length).toBe(2);
     expect(read("src/pages/SiteDetail.tsx")).toContain("/portal/sites/${site._id}/action-pack");
     expect(read("src/pages/operate/OperatorSites.tsx")).toContain("/operate/sites/${siteQ._id}/action-pack");

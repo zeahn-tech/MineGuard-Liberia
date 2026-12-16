@@ -12,6 +12,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -151,7 +152,7 @@ describe("public pages share one sticky banner", () => {
 // ---------------------------------------------------------------------------
 
 describe("the shared profile page looks the same in the operator shell as in the admin shell", () => {
-  const main = read("src/main.tsx");
+  const main = appSource();
   const adminPad = /<main id="main-content"[^>]*className="[^"]*(px-4 py-6 md:px-8 md:py-8)[^"]*"/.exec(
     read("src/pages/PortalLayout.tsx"),
   )?.[1];
