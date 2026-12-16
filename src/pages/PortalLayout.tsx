@@ -2,6 +2,7 @@ import { acknowledgeEmergency } from "@/lib/emergency";
 import { useSpin } from "@/hooks/use-spin";
 import { Siren,
   BookOpen,
+  CircleHelp,
   ClipboardCheck,
 } from "lucide-react";
 import { LegalLinks } from "@/components/LegalLayout";
@@ -130,6 +131,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/profile", label: "My Profile", icon: UserRound },
   { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
+  { to: "/portal/help", label: "Help Guides", icon: CircleHelp },
   { to: "/help/report", label: "Report a problem", icon: Bug },
 ];
 

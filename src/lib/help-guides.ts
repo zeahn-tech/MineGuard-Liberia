@@ -1,0 +1,193 @@
+// ---------------------------------------------------------------------------
+// HELP GUIDES — short, role-based "How do I…?" answers for the Ministry and company portals.
+// Every guide names a screen by its exact menu label and states only rules the app enforces today
+// (checked against the navigation, the role gates and the migrations). Static text: no data, no network.
+// If a screen's behaviour changes, change its guide in the same PR (tests/help-guides.test.ts keeps the
+// menu labels and routes honest).
+// ---------------------------------------------------------------------------
+export type HelpAudience = "ministry" | "company";
+
+export interface HelpGuide {
+  id: string;
+  title: string;
+  /** The exact menu label the guide starts from. */
+  menu: string;
+  /** Router path of that screen. */
+  to: string;
+  /** Who can do this, when it is not everyone who sees the screen. */
+  who?: string;
+  steps: string[];
+}
+
+export const MINISTRY_GUIDES: HelpGuide[] = [
+  {
+    id: "oversight",
+    title: "See how every company is doing",
+    menu: "Company Oversight",
+    to: "/portal/oversight",
+    steps: [
+      "Open Company Oversight to see the companies in one table.",
+      "Use Export CSV to take the table away, or Summary report for a printable summary.",
+    ],
+  },
+  {
+    id: "verify-action",
+    title: "Verify or close a corrective action",
+    menu: "Corrective Actions",
+    to: "/portal/corrective-actions",
+    who: "Ministry administrators and supervisors",
+    steps: [
+      "Open Corrective Actions and choose an action the company has submitted.",
+      "Read the company's response, then record your decision.",
+    ],
+  },
+  {
+    id: "notice",
+    title: "Send a notice to companies",
+    menu: "Company Notices",
+    to: "/portal/notices",
+    who: "Ministry administrators",
+    steps: [
+      "Write the title and message and choose the severity.",
+      "Choose whether it goes to every company administrator, or only to companies with a site in the counties you pick. The screen shows how many it will reach.",
+      "Send it once. Sending the same notice again does not deliver it twice.",
+    ],
+  },
+  {
+    id: "site-requests",
+    title: "Answer a company's request for a new site",
+    menu: "Site Requests",
+    to: "/portal/site-requests",
+    who: "Ministry administrators",
+    steps: ["Open Site Requests, review the request, and approve or decline it."],
+  },
+  {
+    id: "incidents",
+    title: "Read incidents and ask a company to correct something",
+    menu: "Incidents",
+    to: "/portal/incidents",
+    steps: [
+      "Incidents are reports owned by the company that filed them. You can read them, and only that company's administrator changes an incident's status.",
+      "To ask for a correction, use Company Notices or open a corrective action from an inspection finding.",
+    ],
+  },
+  {
+    id: "emergency",
+    title: "Follow an emergency alert",
+    menu: "Emergency",
+    to: "/portal/emergency",
+    steps: ["Emergency shows alerts raised by companies for their sites. The Ministry can follow them but cannot raise one."],
+  },
+  {
+    id: "jsa",
+    title: "Read a company's Job Safety Analysis",
+    menu: "Job Safety Analysis",
+    to: "/portal/jsa",
+    steps: ["Open Job Safety Analysis to read the analyses your account is allowed to see. The screen shows who reviewed each one."],
+  },
+  {
+    id: "problem",
+    title: "Report a problem with the app",
+    menu: "Report a problem",
+    to: "/help/report",
+    steps: ["Describe what happened and what you expected. The developers receive it and you are told when it is answered."],
+  },
+];
+
+export const COMPANY_GUIDES: HelpGuide[] = [
+  {
+    id: "respond-action",
+    title: "Respond to a corrective action",
+    menu: "Corrective Actions",
+    to: "/operate/corrective-actions",
+    who: "Site managers and safety officers",
+    steps: [
+      "Open Corrective Actions and choose the action.",
+      "Record what you did, then submit it for the Ministry to review.",
+    ],
+  },
+  {
+    id: "incident",
+    title: "Report an incident",
+    menu: "Incidents",
+    to: "/operate/incidents",
+    steps: [
+      "Open Incidents and report what happened, where and when.",
+      "Only your company administrator can change an incident's status afterwards.",
+    ],
+  },
+  {
+    id: "jsa",
+    title: "Prepare a Job Safety Analysis",
+    menu: "Job Safety Analysis",
+    to: "/operate/jsa",
+    steps: [
+      "Open Job Safety Analysis, choose the site and list each hazard with its control measure.",
+      "Submit it. The screen tells you whether it is approved automatically or waiting for a reviewer.",
+    ],
+  },
+  {
+    id: "emergency",
+    title: "Raise or follow an emergency alert",
+    menu: "Emergency",
+    to: "/operate/emergency",
+    steps: ["Authorised staff of your company raise alerts for their sites. The Ministry can see them but cannot raise one."],
+  },
+  {
+    id: "site-request",
+    title: "Ask for a new site",
+    menu: "Site requests",
+    to: "/operate/site-requests",
+    who: "Company administrators",
+    steps: ["Open Site requests, enter the site's details and send the request.", "Its status shows as waiting for the Ministry, approved or declined. Once approved, the site appears in My Sites."],
+  },
+  {
+    id: "team",
+    title: "Add people and assign them to sites",
+    menu: "Manage Team",
+    to: "/operate/team",
+    who: "Company administrators",
+    steps: ["Open Manage Team to invite people, give them a role and assign them to the sites they work on."],
+  },
+  {
+    id: "voice",
+    title: "Let workers speak up",
+    menu: "Worker Voice",
+    to: "/operate/voice",
+    steps: [
+      "Workers use Worker Voice to send a report.",
+      "People chosen as reviewers handle them in Voice review.",
+    ],
+  },
+  {
+    id: "notices",
+    title: "Read notices from the Ministry",
+    menu: "Ministry notices",
+    to: "/operate/notices",
+    who: "Company administrators",
+    steps: ["Ministry notices lists the notices the Ministry has sent to your company's administrators."],
+  },
+  {
+    id: "security",
+    title: "Protect your account",
+    menu: "Account Security",
+    to: "/operate/security",
+    steps: ["Open Account Security to change your password or set up an authenticator app."],
+  },
+  {
+    id: "problem",
+    title: "Report a problem with the app",
+    menu: "Report a problem",
+    to: "/help/report",
+    steps: ["Describe what happened and what you expected. The developers receive it and you are told when it is answered."],
+  },
+];
+
+export const guidesFor = (a: HelpAudience): HelpGuide[] => (a === "ministry" ? MINISTRY_GUIDES : COMPANY_GUIDES);
+
+/** Case-insensitive match on the title, menu label, who and every step; an empty query keeps everything. */
+export function searchGuides(guides: readonly HelpGuide[], query: string): HelpGuide[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...guides];
+  return guides.filter((g) => [g.title, g.menu, g.who ?? "", ...g.steps].join(" ").toLowerCase().includes(q));
+}
