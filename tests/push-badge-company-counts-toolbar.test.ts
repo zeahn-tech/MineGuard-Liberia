@@ -82,3 +82,35 @@ describe("Safety analytics toolbar", () => {
     expect(src).toContain("Export incidents (CSV)");
   });
 });
+
+describe("Report a problem row: new reports for developers", () => {
+  const routes = ["/portal", "/help/report", "/portal/incidents"];
+  const notifs = [
+    { kind: "help_ticket", read: false },
+    { kind: "help_ticket", read: false },
+    { kind: "help_ticket", read: true },
+    { kind: "ministry_notice", read: false },
+  ];
+  test("counts unread new-report notifications only", async () => {
+    const { problemReportCount } = await import("@/lib/nav-attention");
+    expect(problemReportCount(notifs)).toBe(2);
+    expect(problemReportCount(undefined)).toBe(0);
+    expect(problemReportCount([])).toBe(0);
+  });
+  test("the Ministry (staff) drawer shows it on the row, next to its server counts", async () => {
+    const { staffRowCounts, parseNavAttention } = await import("@/lib/nav-attention");
+    const server = parseNavAttention({ incidents: 3 });
+    expect(staffRowCounts(server, notifs, routes)).toEqual({ "/help/report": 2, "/portal/incidents": 3 });
+    expect(staffRowCounts(server, [], routes)).toEqual({ "/portal/incidents": 3 });
+  });
+  test("the company drawer shows it too", () => {
+    expect(operatorRowCounts(undefined, notifs, ["/operate", "/help/report"])).toEqual({ "/help/report": 2 });
+  });
+  test("both layouts pass the counts to their rows and the inbox clears them when opened", () => {
+    expect(read("src/pages/PortalLayout.tsx")).toContain("staffRowCounts(");
+    expect(read("src/pages/PortalLayout.tsx")).toContain("counts={rowCounts}");
+    const inbox = read("src/pages/DeveloperHelpInbox.tsx");
+    expect(inbox).toContain("api.records.markNotificationRead");
+    expect(inbox).toContain('n.kind === "help_ticket"');
+  });
+});
