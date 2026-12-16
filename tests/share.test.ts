@@ -101,8 +101,8 @@ describe("share entry points", () => {
     "src/pages/PortalLayout.tsx",
     "src/pages/RegistryLayout.tsx",
     "src/pages/operate/OperatorLayout.tsx",
-  ])("%s offers Share app in the sidebar and in the phone drawer", (file) => {
-    expect((read(file).match(/<ShareAppButton/g) ?? []).length).toBe(2);
+  ])("%s does not carry a Share app button (sharing lives on the public surfaces)", (file) => {
+    expect(read(file)).not.toContain("ShareAppButton");
   });
 
   test("the landing page and public pages offer it too", () => {

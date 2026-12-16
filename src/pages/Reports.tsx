@@ -8,6 +8,7 @@
 // PDF generator, no signature, seal or reference number, by design.
 // ---------------------------------------------------------------------------
 
+import { Link } from "react-router";
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { useQuery } from "@/lib/backend-react";
@@ -46,7 +47,7 @@ export default function Reports() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">
         <div>
-          <p className="kicker">Reports</p>
+          <Link to="/portal/oversight" className="kicker hover:underline">&larr; Company oversight</Link>
           <h1 className="display text-3xl">Summary report</h1>
         </div>
         <div className="w-full space-y-3 sm:w-auto">

@@ -11,7 +11,7 @@ import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import { Link } from "react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Download } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { csvFile, downloadFile } from "@/lib/export-csv";
@@ -191,9 +191,14 @@ export default function Oversight() {
                   Serious worker reports only
                 </label>
               )}
-              <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={exportCsv} disabled={shown.length === 0}>
-                <Download className="size-4" aria-hidden /> Export CSV
-              </Button>
+              <div className="ml-auto flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/portal/reports"><FileText className="size-4" aria-hidden /> Summary report</Link>
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={exportCsv} disabled={shown.length === 0}>
+                  <Download className="size-4" aria-hidden /> Export CSV
+                </Button>
+              </div>
             </div>
             <p className="text-xs text-muted-foreground" aria-live="polite">
               {filtering ? `Showing ${shown.length} of ${rows.length} companies` : `${rows.length} ${rows.length === 1 ? "company" : "companies"}`}
