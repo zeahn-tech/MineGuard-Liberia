@@ -168,7 +168,7 @@ export function JsaCharts({ jsas }: { jsas: Jsa[] }) {
         />
       </ChartCard>
       {route.some((r) => r.value > 0) && (
-        <ChartCard title="How approved JSAs were approved" note="Automatic approval applies to JSAs prepared by a site manager or safety officer.">
+        <ChartCard title="How approved JSAs were approved" note="Automatic approval applies to JSAs prepared by a company administrator, site manager or safety officer.">
           <Donut
             ariaLabel="Approved JSAs by approval route"
             centerSub="approved"
