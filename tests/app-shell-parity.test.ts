@@ -74,8 +74,12 @@ describe("operator pages keep the standard page gutter", () => {
     expect(pages.length).toBeGreaterThanOrEqual(8);
   });
 
+  // OperatorSecurity.tsx is a re-export of the one shared Security page, so the gutter lives there.
+  const sourceOf = (file: string) =>
+    file === "OperatorSecurity.tsx" ? "src/pages/Security.tsx" : `src/pages/operate/${file}`;
+
   test.each(pages)("%s carries the p-4 md:p-6 gutter", (file) => {
-    expect(read(`src/pages/operate/${file}`)).toContain("p-4 md:p-6");
+    expect(read(sourceOf(file))).toContain("p-4 md:p-6");
   });
 
   test.each(["OperatorTeam.tsx", "OperatorImport.tsx", "OperatorCompany.tsx", "OperatorSiteRequests.tsx"])(
