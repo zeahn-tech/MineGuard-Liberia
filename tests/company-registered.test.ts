@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { asUser, getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { appSource } from "./helpers/app-source";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 beforeAll(async () => {
@@ -114,7 +115,7 @@ describe("screens: Mining sites ↔ Companies (UI contracts; the database is the
     // nominate / suspend / deactivate live on the Companies list only
     expect(d).toContain("<CompanyCard company={company} showActions={false} />");
     expect(d).toContain("s.organizationId === company.id");
-    const m = read("src/main.tsx");
+    const m = appSource();
     expect(m).toContain('path="companies/:companyId"');
   });
   test("the registry (registrar) cards link nowhere: they have no site access", () => {

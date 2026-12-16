@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { appSource } from "./helpers/app-source";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -23,7 +24,7 @@ describe("tab changes never blank the shell", () => {
   });
 
   test("every page that main.tsx lazy-loads under a shell has a preload entry", () => {
-    const main = read("src/main.tsx");
+    const main = appSource();
     const preload = read("src/lib/route-preload.ts");
     const shellPages = [
       "CommandCenter", "Sites", "SiteDetail", "NationalMap", "Inspections", "InspectionDetail", "Incidents",

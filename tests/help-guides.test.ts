@@ -2,9 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMPANY_GUIDES, MINISTRY_GUIDES, guidesFor, searchGuides, type HelpGuide } from "../src/lib/help-guides";
+import { appSource } from "./helpers/app-source";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
-const main = read("src/main.tsx");
+const main = appSource();
 
 function shellRoutes(shell: "portal" | "operate"): string {
   // the routes that sit under the shell's layout in main.tsx

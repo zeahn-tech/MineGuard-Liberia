@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { appSource } from "./helpers/app-source";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const XA = "aaaaaaaa-0000-4000-8000-0000000000a1"; // AgriLib company administrator
@@ -188,7 +189,7 @@ describe("screens (UI contracts; the database is the boundary)", () => {
     expect(s).toContain('me.orgRole === "company_admin"');
     expect(s).toContain("managed by the Ministry");
     expect(s).not.toMatch(/<Input[^>]*value=\{profile\.name/);
-    expect(read("src/main.tsx")).toContain('path="company"');
+    expect(appSource()).toContain('path="company"');
   });
   test("site requests: company administrators ask, only Ministry administrators decide, approval uses the normal site registration", () => {
     expect(read("src/pages/operate/OperatorSiteRequests.tsx")).toContain('me.orgRole !== "company_admin"');

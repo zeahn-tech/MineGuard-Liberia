@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -20,7 +21,7 @@ describe("templates are admin-only in the staff portal", () => {
   });
 
   test("every template route is wrapped in RequireAdmin", () => {
-    const main = read("src/main.tsx");
+    const main = appSource();
     for (const path of ["templates", "templates/new", "templates/:templateId"]) {
       const line = main.split("\n").find((l) => l.includes(`path="${path}"`));
       expect(line).toBeDefined();

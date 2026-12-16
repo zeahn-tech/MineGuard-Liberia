@@ -14,6 +14,7 @@ import {
   parseAnyFollowUpCode, parseFollowUpCode, ROUTING_NOTICE, sendReport, type QueuedReport,
 } from "../src/lib/voice";
 import { enqueue, flushQueue, listQueue, removeFromQueue } from "../src/lib/voice-queue";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -138,7 +139,7 @@ describe("wiring", () => {
     }
   });
   test("the Ministry review page is inside the staff portal and gated; it is not in the operator (company) shell", () => {
-    const m = read("src/main.tsx");
+    const m = appSource();
     const portal = m.slice(m.indexOf('path="/portal"'));
     expect(portal).toContain('path="voice-ministry" element={<MinistryVoiceReview />}');
     expect(m.slice(0, m.indexOf('path="/portal"'))).not.toContain("<MinistryVoiceReview />");

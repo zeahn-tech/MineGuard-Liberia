@@ -34,6 +34,7 @@ import {
   EDGE_IDS as f,
   getEdgeDb,
 } from "./helpers/backend-edge";
+import { appSource } from "./helpers/app-source";
 
 let clientSwapped = false;
 
@@ -89,7 +90,7 @@ async function withCapturedErrors<T>(fn: () => Promise<T>): Promise<{ result: T;
 // ===========================================================================
 
 describe("route isolation: /portal is staff-gated, /operate is operator-gated", () => {
-  const mainSrc = readFileSync(join(import.meta.dir, "..", "src", "main.tsx"), "utf8");
+  const mainSrc = appSource();
 
   test("the staff portal route is wrapped in RequireStaff (not merely RequireAuth)", () => {
     expect(mainSrc).toContain("RequireStaff");
@@ -103,13 +104,10 @@ describe("route isolation: /portal is staff-gated, /operate is operator-gated", 
   });
 
   test("no staff page is routed inside the /operate subtree", () => {
-    // From the /operate block up to the staff-portal comment: no staff page
-    // component may appear.
-    const start = mainSrc.indexOf('path="/operate"');
-    const end = mainSrc.indexOf("{/* Authenticated STAFF portal");
-    expect(start).toBeGreaterThan(-1);
-    expect(end).toBeGreaterThan(start);
-    const block = mainSrc.slice(start, end);
+    // The whole /operate route tree lives in src/routes/operatorRoutes.tsx:
+    // no staff page component may appear anywhere in it.
+    const block = readFileSync(join(import.meta.dir, "..", "src", "routes", "operatorRoutes.tsx"), "utf8");
+    expect(block).toContain('path="/operate"');
     for (const staffPage of ["CommandCenter", "NationalMap", "Audit", "Inspections", "Environment", "Community", "PortalLayout", "Security"]) {
       expect(block).not.toContain(`<${staffPage}`);
     }

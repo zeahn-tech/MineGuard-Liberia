@@ -20,6 +20,7 @@ import {
   validateNotice,
 } from "../src/lib/notices";
 import { COUNTIES } from "../src/lib/counties";
+import { appSource } from "./helpers/app-source";
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -91,8 +92,8 @@ describe("pure helpers", () => {
 describe("the screen is wired into the app", () => {
   const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
   test("routes, menus, bell icon and service worker all know the notice", () => {
-    expect(read("src/main.tsx")).toContain('path="notices" element={<MinistryNotices />}');
-    expect(read("src/main.tsx")).toContain('path="notices" element={<OperatorNotices />}');
+    expect(appSource()).toContain('path="notices" element={<MinistryNotices />}');
+    expect(appSource()).toContain('path="notices" element={<OperatorNotices />}');
     expect(read("src/pages/PortalLayout.tsx")).toContain('"/portal/notices"');
     expect(read("src/pages/operate/OperatorLayout.tsx")).toContain('"/operate/notices"');
     expect(read("src/components/NotificationBellView.tsx")).toContain("ministry_notice: Landmark");
