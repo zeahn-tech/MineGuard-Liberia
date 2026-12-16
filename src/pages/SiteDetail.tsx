@@ -184,6 +184,7 @@ export default function SiteDetail() {
             {r && r.score > 0 && (
               <span className="stamp text-destructive">risk {r.score}</span>
             )}
+            <Link to={`/portal/sites/${site._id}/action-pack`} className="text-xs underline underline-offset-2">Action pack</Link>
           </div>
         </div>
         {isAdmin && (
