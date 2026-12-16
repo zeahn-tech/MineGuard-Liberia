@@ -11,6 +11,7 @@
 // buttons and period picker are hidden in print, panels never split across pages, and the page
 // prints with the company, the period and the date, and a meaningful file name.
 // ---------------------------------------------------------------------------
+import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Download, Printer, ShieldAlert } from "lucide-react";
@@ -29,7 +30,6 @@ import { CA_COMPANY_ROLES } from "@/lib/corrective-actions";
 import { DayChart, KeyedColumns, Kpi, LocationChart, SeverityChart, TimeSeriesChart, type SeriesDef } from "@/components/OperatorCharts";
 import {
   PERIODS,
-  bucketFor,
   byLocation,
   byStatus,
   byType,
@@ -53,7 +53,7 @@ import {
   type PeriodKey,
 } from "@/lib/operator-analytics";
 
-const BUCKET_NOTE = { day: "per day", week: "per week", month: "per month" } as const;
+const BUCKET_NOTE = { year: "per year", day: "per day", week: "per week", month: "per month" } as const;
 const SEV_COLORS = { critical: "red", high: "orange", medium: "amber", low: "teal" } as const;
 const STATUS_COLORS = { reported: "amber", investigating: "navy", closed: "green", open: "amber", acknowledged: "navy", resolved: "teal", verified: "green" } as const;
 const AGEING_COLORS = { notDue: "teal", d1_7: "amber", d8_30: "orange", d31: "red" } as const;
@@ -188,7 +188,7 @@ export default function OperatorAnalytics() {
   const weekdays = byWeekdayInPeriod(incidents, now, period);
   const statusRows = byStatus(inWin);
   const sitesCmp = siteComparison(incidents, sites, mayWorkActions ? actions : null, now, period, 10);
-  const outstandingBySite = sitesCmp.rows.filter((r) => (r.outstandingActions ?? 0) > 0).sort((a, b) => (b.outstandingActions ?? 0) - (a.outstandingActions ?? 0));
+  const outstandingBySite = sitesCmp.actionRows;
   const ageing = caAgeing(actions, now);
   const backlog = caBacklogOverTime(actions, now, period);
   const ttc = caTimeToClose(actions);
@@ -196,7 +196,7 @@ export default function OperatorAnalytics() {
   const jsaRisk = jsaHighestRisk(jsasWin);
   const showPeople = (CA_COMPANY_ROLES as readonly string[]).includes(me.orgRole);
   const reporters = showPeople ? topReporters(inWin, jsasWin, namesQ ?? []) : [];
-  const bucketNote = BUCKET_NOTE[bucketFor(period)];
+  const bucketNote = BUCKET_NOTE[over.bucket];
   const nothing = incidents.length === 0 && jsas.length === 0;
 
   const exportIncidents = () => {
@@ -287,12 +287,14 @@ export default function OperatorAnalytics() {
             </Panel>
           </Section>
 
+          <MetricDefinitions keys={["incidents", "deaths", "openActions", "periods"]} />
+
           <Section title="Sites">
             <Panel title="Incidents by site" note={loc.length > 10 ? `Top 10 of ${loc.length} sites with incidents. Counts, not rates.` : "Counts, not rates."}>
               {loc.length === 0 ? <Quiet>No incidents at your sites in this period.</Quiet> : <LocationChart data={loc} />}
             </Panel>
             {mayWorkActions && (
-              <Panel title="Outstanding corrective actions by site" note={sitesCmp.totalSites > 10 ? "The 10 sites with the most incidents in this period." : "Open, in progress or escalated."}>
+              <Panel title="Outstanding corrective actions by site" note={sitesCmp.actionSites > 10 ? `Top 10 of ${sitesCmp.actionSites} sites. Not yet verified or closed.` : "Not yet verified or closed."}>
                 {outstandingBySite.length === 0 ? <Quiet>No outstanding corrective actions at these sites.</Quiet> : (
                   <HBars rows={outstandingBySite.map((r) => ({ key: r.siteId, label: r.label, value: r.outstandingActions ?? 0 }))} color="amber" ariaLabel="Outstanding corrective actions by site" />
                 )}

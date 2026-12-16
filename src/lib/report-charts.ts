@@ -129,6 +129,15 @@ export function companyChartRows(
     .slice(0, Math.max(0, limit));
 }
 
+/** Companies with incidents in the last 30 days, ranked by incidents (not by overdue actions). */
+export function companyIncidentRows(rows: { name: string; incidents30d: number }[], limit = 10) {
+  return rows
+    .filter((r) => r.incidents30d > 0)
+    .map((r) => ({ name: r.name, incidents30d: r.incidents30d }))
+    .sort((a, b) => b.incidents30d - a.incidents30d || a.name.localeCompare(b.name))
+    .slice(0, Math.max(0, limit));
+}
+
 // ---- Corrective actions page --------------------------------------------------
 
 export interface CountBar { key: string; label: string; value: number }

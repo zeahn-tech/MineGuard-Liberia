@@ -14,7 +14,7 @@ import {
 import { Donut } from "@/components/Donut";
 import { jsaHighestRisk } from "@/lib/operator-analytics";
 import {
-  alertPushRows, alertResponseSlices, auditByDay, auditTopActions, companyStatusCounts, type AlertCountsLite,
+  alertPushRows, alertResponseSlices, type AuditActivity, companyStatusCounts, type AlertCountsLite,
 } from "@/lib/workflow-charts";
 import { jsaApprovalRoute, jsaStatusCounts, noticeReadRows, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
 import type { Jsa } from "@/lib/jsa";
@@ -255,23 +255,26 @@ export function AlertDeliveryCharts({ counts }: { counts: AlertCountsLite }) {
   );
 }
 
-/** Audit activity over the last 14 days and the most frequent actions, from the entries already loaded. */
-export function AuditCharts({ entries, now }: { entries: { createdAt: number; action: string }[]; now: number }) {
-  if (entries.length === 0) return null;
+/** Audit activity over the last 14 days and the most frequent actions, counted over every entry. */
+export function AuditCharts({ activity }: { activity: AuditActivity }) {
   return (
     <section aria-label="Audit log charts" className={grid}>
-      <ChartCard title="Activity, last 14 days" note={`From the ${entries.length.toLocaleString()} most recent entries loaded.`}>
+      <ChartCard title="Activity, last 14 days" note={`All ${activity.total.toLocaleString()} entries in the period (UTC days).`}>
         <TimeSeriesChart
           kind="line"
           title="Audit entries per day"
-          data={auditByDay(entries, now)}
+          data={activity.days}
           series={[{ key: "entries", label: "Entries", color: "navy" }]}
           height={200}
           emptyText="No entries in the last 14 days."
         />
       </ChartCard>
-      <ChartCard title="Most frequent actions" note="Among the entries loaded.">
-        <HBars ariaLabel="Most frequent audit actions" rows={auditTopActions(entries)} color="teal" showShare={false} labelWidth={150} />
+      <ChartCard title="Most frequent actions" note="Last 14 days.">
+        {activity.actions.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No entries in the last 14 days.</p>
+        ) : (
+          <HBars ariaLabel="Most frequent audit actions" rows={activity.actions} color="teal" showShare={false} labelWidth={150} />
+        )}
       </ChartCard>
     </section>
   );

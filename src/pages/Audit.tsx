@@ -1,6 +1,5 @@
 import { useQuery } from "@/lib/backend-react";
 import { AuditCharts } from "@/components/WorkflowCharts";
-import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/backend";
 import { StaffOnly } from "@/components/StaffOnly";
 import { PageLoading } from "@/components/PageLoading";
@@ -18,7 +17,7 @@ const FIRST_ROWS = 50;
 
 export default function Audit() {
   const entries = useQuery(api.stats.recentAuditLog, {});
-  const now = useNow();
+  const activity = useQuery(api.stats.auditActivity);
   const [showAll, setShowAll] = useState(false);
   const shown = entries && !showAll ? entries.slice(0, FIRST_ROWS) : entries;
 
@@ -45,7 +44,7 @@ export default function Audit() {
         />
       ) : (
         <>
-        <AuditCharts entries={entries} now={now} />
+        {activity ? <AuditCharts activity={activity} /> : null}
         <div className="scrollbar-hide overflow-x-auto rounded-sm border border-border">
           <table className="w-full text-sm">
             <thead>

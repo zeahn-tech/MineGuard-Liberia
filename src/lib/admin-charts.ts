@@ -73,13 +73,16 @@ export function incidentSeverityInPeriod(
   return SEVERITIES.map((severity) => ({ severity, count: inView.filter((i) => i.severity === severity).length }));
 }
 
-/** A {key: count} record → bars, largest first (stable on ties). */
+/** A {key: count} record → bars, largest first (stable on ties). Past `limit` bars, the smallest are
+ *  added together in a final "All others" bar, so shares are always of the true total. */
 export function recordBars(rec: Record<string, number> | undefined, limit = 8) {
-  return Object.entries(rec ?? {})
+  const all = Object.entries(rec ?? {})
     .map(([k, v]) => ({ label: prettify(k), value: Number(v) || 0 }))
     .filter((e) => e.value > 0)
-    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
-    .slice(0, limit);
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  if (all.length <= limit) return all;
+  const rest = all.slice(limit - 1);
+  return [...all.slice(0, limit - 1), { label: `All others (${rest.length})`, value: rest.reduce((n, e) => n + e.value, 0) }];
 }
 
 export function communityBy(reports: CommunityReport[], key: "status" | "category") {
@@ -111,8 +114,14 @@ export const REPORT_STATUS_ORDER = ["submitted", "under_review", "verified", "re
 
 /** Community reports per status in workflow order. Zeros are kept so the stages stay comparable. */
 export function communityStatusRows(reports: { status: string }[]) {
-  const counts = new Map<string, number>();
-  for (const r of reports) counts.set(r.status, (counts.get(r.status) ?? 0) + 1);
+  const counts: Record<string, number> = {};
+  for (const r of reports) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  return statusRowsFrom(counts);
+}
+
+/** The same rows from counts the database already made. */
+export function statusRowsFrom(record: Record<string, number>) {
+  const counts = new Map(Object.entries(record));
   const known = REPORT_STATUS_ORDER.map((key) => ({ key: key as string, label: prettify(key), value: counts.get(key) ?? 0 }));
   const extra = [...counts.entries()]
     .filter(([k]) => !(REPORT_STATUS_ORDER as readonly string[]).includes(k))

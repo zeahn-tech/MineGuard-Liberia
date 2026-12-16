@@ -57,7 +57,7 @@ export function FindingsCharts({ findings }: { findings: { severity: "critical" 
 export function CaAgeingChart({ actions, now }: { actions: CaLite[]; now: number }) {
   const rows = caAgeing(actions, now);
   return (
-    <ChartCard title="Outstanding actions by days overdue" note="Actions that still need your response, by days past their deadline.">
+    <ChartCard title="Outstanding actions by days overdue" note="Actions not yet verified or closed, by days past their deadline.">
       <KeyedColumns rows={rows} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" height={180} emptyText="No outstanding corrective actions." />
     </ChartCard>
   );
@@ -76,20 +76,17 @@ export function SiteComparisonCharts({
   now: number;
 }) {
   if (sites.length === 0) return null; // the Sites page has its own empty state
-  const { rows, totalSites } = siteComparison(incidents, sites, actions, now, "90d", 10);
+  const { rows, actionRows, incidentSites, actionSites } = siteComparison(incidents, sites, actions, now, "90d", 10);
   const inc: HBarRow[] = rows.filter((r) => r.incidents > 0).map((r) => ({ key: r.siteId, label: r.label, value: r.incidents }));
-  const open: HBarRow[] = rows
-    .filter((r) => (r.outstandingActions ?? 0) > 0)
-    .sort((a, b) => (b.outstandingActions ?? 0) - (a.outstandingActions ?? 0))
-    .map((r) => ({ key: r.siteId, label: r.label, value: r.outstandingActions ?? 0 }));
-  const cap = totalSites > 10 ? ` Showing the 10 busiest of ${totalSites} sites.` : "";
+  const open: HBarRow[] = actionRows.map((r) => ({ key: r.siteId, label: r.label, value: r.outstandingActions ?? 0 }));
+  const top = (n: number) => (n > 10 ? ` Top 10 of ${n} sites.` : "");
   return (
     <section aria-label="Site comparison charts" className={grid}>
-      <ChartCard title="Incidents by site, last 90 days" note={`Counts, not rates: a larger site will normally report more.${cap}`}>
+      <ChartCard title="Incidents by site, last 90 days" note={`Counts, not rates: a larger site will normally report more.${top(incidentSites)}`}>
         {inc.length === 0 ? <p className="text-xs text-muted-foreground">No incidents at your sites in the last 90 days.</p> : <HBars rows={inc} color="navy" ariaLabel="Incidents by site, last 90 days" />}
       </ChartCard>
       {actions !== null && (
-        <ChartCard title="Outstanding corrective actions by site" note="Open, in progress or escalated.">
+        <ChartCard title="Outstanding corrective actions by site" note={`Not yet verified or closed.${top(actionSites)}`}>
           {open.length === 0 ? <p className="text-xs text-muted-foreground">No outstanding corrective actions.</p> : <HBars rows={open} color="amber" ariaLabel="Outstanding corrective actions by site" />}
         </ChartCard>
       )}

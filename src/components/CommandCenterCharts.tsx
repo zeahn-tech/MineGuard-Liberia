@@ -17,7 +17,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { BAR_SIZE, COLORS } from "@/lib/chart-theme";
 import type { CommandCenterStats } from "@/lib/backend";
 import type { CommunityReport, EnvironmentalObservation } from "@/lib/types";
-import { communityBy, communityStatusRows, coverageSplit, envAlertBars, recordBars } from "@/lib/admin-charts";
+import { communityBy, communityStatusRows, coverageSplit, envAlertBars, recordBars, statusRowsFrom } from "@/lib/admin-charts";
 
 const none = <p className="text-xs text-muted-foreground">Nothing recorded in your scope yet.</p>;
 const loading = <PageLoading shape="list" label="chart data" rows={2} compact />;
@@ -46,8 +46,7 @@ function CoverageGauge({ pct }: { pct: number }) {
 const STATUS_COLOR = { submitted: "amber", under_review: "navy", verified: "green", referred: "teal", dismissed: "gray" } as const;
 
 /** Community reports in workflow order, so the stages read left to right. */
-function ReportStatusChart({ reports }: { reports: CommunityReport[] }) {
-  const rows = communityStatusRows(reports);
+function ReportStatusChart({ rows }: { rows: ReturnType<typeof communityStatusRows> }) {
   const config: ChartConfig = { value: { label: "Reports", theme: COLORS.navy } };
   for (const r of rows) config[r.key] = { label: r.label, theme: COLORS[STATUS_COLOR[r.key as keyof typeof STATUS_COLOR] ?? "gray"] };
   return (
@@ -87,7 +86,10 @@ export default function CommandCenterCharts({
   const onTime = Math.max(0, stats.correctiveActionsOpen - stats.correctiveActionsOverdue);
   const types = recordBars(stats.incidentTypes);
   const counties = recordBars(stats.countyCounts);
-  const envAlerts = observations ? envAlertBars(observations) : undefined;
+  // The database's own counts when it provides them; otherwise counted from the rows already loaded.
+  const envAlerts = stats.envAlertsByCategory ? recordBars(stats.envAlertsByCategory) : observations ? envAlertBars(observations) : undefined;
+  const reportTotal = stats.communityByStatus ? stats.communityReports : reports?.length;
+  const byCategory = stats.communityByCategory ? recordBars(stats.communityByCategory) : reports ? communityBy(reports, "category") : [];
 
   return (
     <section aria-label="Command center charts" className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
@@ -122,21 +124,21 @@ export default function CommandCenterCharts({
         )}
       </ChartCard>
 
-      <ChartCard title="Sites by county" note="Registered sites in your scope, top eight counties.">
+      <ChartCard title="Sites by county" note="Registered sites in your scope. Smaller counties are grouped as all others.">
         {counties.length === 0 ? none : <HBars ariaLabel="Sites by county" rows={bars(counties)} color="teal" />}
       </ChartCard>
 
       <ChartCard title="Community reports by status" note="In workflow order, from received to closed out.">
-        {reports === undefined ? loading : reports.length === 0 ? none : <ReportStatusChart reports={reports} />}
+        {reportTotal === undefined ? loading : reportTotal === 0 ? none : <ReportStatusChart rows={stats.communityByStatus ? statusRowsFrom(stats.communityByStatus) : communityStatusRows(reports ?? [])} />}
       </ChartCard>
 
       <ChartCard title="Community reports by category">
-        {reports === undefined ? (
+        {reportTotal === undefined ? (
           loading
-        ) : reports.length === 0 ? (
+        ) : reportTotal === 0 ? (
           none
         ) : (
-          <HBars ariaLabel="Community reports by category" rows={bars(communityBy(reports, "category"))} color="amber" labelWidth={140} />
+          <HBars ariaLabel="Community reports by category" rows={bars(byCategory)} color="amber" labelWidth={140} />
         )}
       </ChartCard>
 

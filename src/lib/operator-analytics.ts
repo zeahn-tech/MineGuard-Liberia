@@ -4,6 +4,7 @@
 // No new data path: nothing here can reveal another company's records.
 // ---------------------------------------------------------------------------
 import type { Incident } from "@/lib/types";
+import { deathsOf } from "@/lib/incident-rules";
 
 export const SEVERITY_ORDER = ["critical", "high", "medium", "low"] as const;
 export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -116,14 +117,14 @@ export function topReporters(
 // ---------------------------------------------------------------------------
 export const DAY_MS = 86_400_000;
 export type PeriodKey = "30d" | "90d" | "12m" | "all";
-export type Bucket = "day" | "week" | "month";
+export type Bucket = "day" | "week" | "month" | "year";
 export const PERIODS: { key: PeriodKey; label: string }[] = [
   { key: "30d", label: "Last 30 days" },
   { key: "90d", label: "Last 90 days" },
   { key: "12m", label: "Last 12 months" },
   { key: "all", label: "All time" },
 ];
-/** The most monthly buckets "All time" draws, so the chart stays readable. */
+/** Past this many months, "All time" is grouped by year so nothing is left out. */
 export const MAX_MONTH_BUCKETS = 36;
 /** ...and the fewest it draws, so a young company does not get a one-bar chart. */
 export const MIN_ALL_TIME_MONTHS = 6;
@@ -148,6 +149,7 @@ export function inPeriod(t: number, now: number, key: PeriodKey): boolean {
 /** First instant (local time) of the bucket holding `t`. Weeks start on Monday. */
 export function bucketStart(t: number, bucket: Bucket): number {
   const d = new Date(t);
+  if (bucket === "year") return new Date(d.getFullYear(), 0, 1).getTime();
   if (bucket === "month") return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   if (bucket === "week") day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
@@ -156,29 +158,37 @@ export function bucketStart(t: number, bucket: Bucket): number {
 
 function nextBucket(start: number, bucket: Bucket): number {
   const d = new Date(start);
+  if (bucket === "year") return new Date(d.getFullYear() + 1, 0, 1).getTime();
   if (bucket === "month") return new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + (bucket === "week" ? 7 : 1)).getTime();
 }
 
 export function bucketLabel(start: number, bucket: Bucket): string {
   const d = new Date(start);
+  if (bucket === "year") return String(d.getFullYear());
   if (bucket === "month") return d.toLocaleDateString(undefined, { month: "short", year: "2-digit" });
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
 /** Every bucket start from the window's start (or `earliest` for all time) up to `now`. */
 export function bucketStarts(now: number, key: PeriodKey, earliest?: number): { bucket: Bucket; starts: number[] } {
-  const bucket = bucketFor(key);
+  let bucket = bucketFor(key);
   let from = periodStart(now, key) ?? earliest ?? now;
-  // "All time" always shows at least the last 6 months, so one month of records is one bar among
-  // several (and the time axis reads as a timeline), not a single wide block.
   if (key === "all") {
     const n = new Date(now);
     from = Math.min(from, new Date(n.getFullYear(), n.getMonth() - (MIN_ALL_TIME_MONTHS - 1), 1).getTime());
+    const first = new Date(from);
+    if ((n.getFullYear() - first.getFullYear()) * 12 + n.getMonth() - first.getMonth() + 1 > MAX_MONTH_BUCKETS) bucket = "year";
   }
   const starts: number[] = [];
   for (let s = bucketStart(Math.min(from, now), bucket); s <= now; s = nextBucket(s, bucket)) starts.push(s);
-  return { bucket, starts: bucket === "month" ? starts.slice(-MAX_MONTH_BUCKETS) : starts };
+  return { bucket, starts };
+}
+
+/** Axis labels for a window: a first bucket that began before the window is marked as partial. */
+function windowLabel(start: number, bucket: Bucket, now: number, key: PeriodKey): string {
+  const from = periodStart(now, key);
+  return from !== null && start < from ? `${bucketLabel(start, bucket)} (part)` : bucketLabel(start, bucket);
 }
 
 const prettify = (k: string) => (k ? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : k);
@@ -209,7 +219,7 @@ export function incidentsOverTime(incidents: IncidentLite[], now: number, key: P
   const earliest = inWin.reduce((m, i) => Math.min(m, i.occurredAt), now);
   const { bucket, starts } = bucketStarts(now, key, earliest);
   const points = new Map<number, IncidentPoint>(
-    starts.map((t) => [t, { t, label: bucketLabel(t, bucket), incidents: 0, nearMisses: 0, otherIncidents: 0, fatalities: 0, injured: 0 }]),
+    starts.map((t) => [t, { t, label: windowLabel(t, bucket, now, key), incidents: 0, nearMisses: 0, otherIncidents: 0, fatalities: 0, injured: 0 }]),
   );
   for (const i of inWin) {
     const p = points.get(bucketStart(i.occurredAt, bucket));
@@ -217,7 +227,7 @@ export function incidentsOverTime(incidents: IncidentLite[], now: number, key: P
     p.incidents += 1;
     if (i.type === "near_miss") p.nearMisses += 1;
     else p.otherIncidents += 1;
-    p.fatalities += Math.max(0, Number(i.fatalities) || 0);
+    p.fatalities += deathsOf(i);
     p.injured += Math.max(0, Number(i.injured) || 0);
   }
   return { bucket, points: starts.map((t) => points.get(t)!) };
@@ -238,7 +248,7 @@ export function incidentTotals(incidents: IncidentLite[], now: number, key: Peri
   for (const i of inWin) {
     if (i.type === "near_miss") t.nearMisses += 1;
     else t.otherIncidents += 1;
-    t.fatalities += Math.max(0, Number(i.fatalities) || 0);
+    t.fatalities += deathsOf(i);
     t.injured += Math.max(0, Number(i.injured) || 0);
   }
   t.nearMissRatio = t.otherIncidents > 0 ? Math.round((t.nearMisses / t.otherIncidents) * 10) / 10 : null;
@@ -279,7 +289,7 @@ export interface SiteRow {
   siteId: string;
   label: string;
   incidents: number;
-  /** Corrective actions still outstanding (open, in progress, escalated); null when the viewer cannot see them. */
+  /** Corrective actions not yet verified or closed; null when the viewer cannot see them. */
   outstandingActions: number | null;
 }
 
@@ -291,7 +301,7 @@ export function siteComparison(
   now: number,
   key: PeriodKey,
   limit = 10,
-): { rows: SiteRow[]; totalSites: number } {
+): { rows: SiteRow[]; actionRows: SiteRow[]; totalSites: number; incidentSites: number; actionSites: number } {
   const counts = new Map<string, number>();
   for (const i of incidentsInPeriod(incidents, now, key)) if (i.siteId) counts.set(i.siteId, (counts.get(i.siteId) ?? 0) + 1);
   const open = new Map<string, number>();
@@ -306,7 +316,16 @@ export function siteComparison(
       outstandingActions: actions === null ? null : open.get(s.id) ?? 0,
     }))
     .sort((a, b) => b.incidents - a.incidents || (b.outstandingActions ?? 0) - (a.outstandingActions ?? 0) || a.label.localeCompare(b.label));
-  return { rows: rows.slice(0, limit), totalSites: rows.length };
+  const actionRows = rows
+    .filter((r) => (r.outstandingActions ?? 0) > 0)
+    .sort((a, b) => (b.outstandingActions ?? 0) - (a.outstandingActions ?? 0) || a.label.localeCompare(b.label));
+  return {
+    rows: rows.slice(0, limit),
+    actionRows: actionRows.slice(0, limit),
+    totalSites: rows.length,
+    incidentSites: rows.filter((r) => r.incidents > 0).length,
+    actionSites: actionRows.length,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -325,7 +344,7 @@ export function findingsByStatus(findings: { status: string }[]): CountRow[] {
 // ---------------------------------------------------------------------------
 export type CaStatus = "open" | "in_progress" | "submitted" | "verified" | "closed" | "escalated";
 export interface CaLite { siteId?: string; status: CaStatus; dueAt: number; createdAt: number; closedAt?: number }
-const isOutstandingStatus = (s: CaStatus) => s === "open" || s === "in_progress" || s === "escalated";
+const isOutstandingStatus = (s: CaStatus) => s !== "verified" && s !== "closed";
 
 export const CA_AGEING_BANDS = [
   { key: "notDue", label: "Not yet due" },
@@ -368,7 +387,7 @@ export function caBacklogOverTime(list: CaLite[], now: number, key: PeriodKey): 
       backlog += 1;
       if (a.dueAt < end) pastDeadline += 1;
     }
-    return { t, label: bucketLabel(t, bucket), backlog, pastDeadline };
+    return { t, label: windowLabel(t, bucket, now, key), backlog, pastDeadline };
   });
   return { bucket, points };
 }
@@ -408,7 +427,7 @@ export function jsaOverTime(jsas: JsaStat[], now: number, key: PeriodKey): { buc
   const inWin = jsasInPeriod(jsas, now, key);
   const earliest = inWin.reduce((m, j) => Math.min(m, jsaTime(j)), now);
   const { bucket, starts } = bucketStarts(now, key, earliest);
-  const points = new Map<number, JsaPoint>(starts.map((t) => [t, { t, label: bucketLabel(t, bucket), draft: 0, submitted: 0, approved: 0, rejected: 0 }]));
+  const points = new Map<number, JsaPoint>(starts.map((t) => [t, { t, label: windowLabel(t, bucket, now, key), draft: 0, submitted: 0, approved: 0, rejected: 0 }]));
   for (const j of inWin) {
     const p = points.get(bucketStart(jsaTime(j), bucket));
     if (p) p[j.status] += 1;

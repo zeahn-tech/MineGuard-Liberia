@@ -39,7 +39,7 @@ export function SeverityChart({ data }: { data: { severity: string; count: numbe
 }
 
 export function LocationChart({ data }: { data: { location: string; count: number }[] }) {
-  const rows = data.slice(0, 10);
+  const rows = data.slice(0, 10); // the panel note says "Top 10 of N"
   return (
     <div role="img" aria-label={`Incidents by location. ${rows.map((r) => `${r.location}: ${r.count}`).join("; ")}`}>
       <ChartContainer config={SEV_CONFIG} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) }}>
@@ -93,7 +93,7 @@ function Legend({ series }: { series: SeriesDef[] }) {
     <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {series.map((s) => (
         <li key={s.key} className="flex items-center gap-1.5">
-          <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: COLORS[s.color].light }} />
+          <span aria-hidden className="inline-block size-2.5 rounded-sm bg-[var(--l)] dark:bg-[var(--d)]" style={{ "--l": COLORS[s.color].light, "--d": COLORS[s.color].dark } as React.CSSProperties} />
           {s.label}
         </li>
       ))}

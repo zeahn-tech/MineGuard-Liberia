@@ -136,7 +136,7 @@ export default function Oversight() {
             <Stat label="Overdue actions" value={sum("overdueActions")} tone="bad" />
             <Stat label="Incidents (30 days)" value={sum("incidents30d")} />
           </div>
-          <OversightCharts rows={rows} riskRows={riskRows} />
+          <OversightCharts rows={rows} riskRows={riskRows} riskTotal={rows.filter((r) => riskByCompany?.has(r.organizationId)).length} />
           <OversightWorkflowCharts companies={rows} sites={siteList} assignments={assignments} requests={requests} alerts={alertRows} jsas={jsaRows} now={now} />
           {isAdmin && pending > 0 && (
             <p className="text-sm">

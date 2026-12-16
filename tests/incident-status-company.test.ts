@@ -98,10 +98,10 @@ describe("company administrator", () => {
 });
 
 describe("production lineage", () => {
-  test("works when the status enum has a different name (production calls it incident_status)", async () => {
+  test("works whatever the status enum is called (incident_state before 0110)", async () => {
     await setRole(f.opA, "company_admin");
     as(f.opA);
-    await adminSql(`alter type incident_state rename to incident_status`);
+    await adminSql(`alter type incident_status rename to incident_state`);
     // A production connection is fresh: it has never planned the function. Drop this session's cached plans so the
     // function is parsed again against the renamed type, exactly as a new connection would.
     await adminSql(`discard plans`);
@@ -111,7 +111,7 @@ describe("production lineage", () => {
       await api.records.setIncidentStatus({ incidentId: f.incidentA, status: "closed" });
       expect(await statusInDb()).toBe("closed");
     } finally {
-      await adminSql(`alter type incident_status rename to incident_state`);
+      await adminSql(`alter type incident_state rename to incident_status`);
       await adminSql(`discard plans`);
     }
   });
