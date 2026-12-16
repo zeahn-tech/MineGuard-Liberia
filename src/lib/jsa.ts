@@ -3,8 +3,9 @@
 // every function here calls a self-authorizing RPC or a row-level-secured read. Hiding a
 // button is a courtesy; the server refuses an unauthorized call regardless. AI is not a
 // principal anywhere: suggestions are inputs a person chooses to keep, and approval is a
-// separate act by a DIFFERENT authorised person (except JSAs prepared by a site manager or safety
-// officer, which are approved automatically on submit — migration 0076).
+// separate act by a DIFFERENT authorised person — a company administrator, or a site manager, safety
+// officer or supervisor assigned to the site (except JSAs prepared by a company administrator, site
+// manager or safety officer, which are approved automatically on submit — migrations 0076 and 0109).
 // ---------------------------------------------------------------------------
 import { supabase } from "./supabase";
 
