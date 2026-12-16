@@ -254,6 +254,9 @@ export function OperatorSiteDetail() {
               <span className="rounded border border-border bg-muted/40 px-2 py-1">
                 open corrective actions: {siteQ.openActions ?? 0}
               </span>
+              <Link to={`/operate/sites/${siteQ._id}/action-pack`} className="rounded border border-border px-2 py-1 underline underline-offset-2">
+                Printable action pack
+              </Link>
             </CardContent>
           </Card>
 
