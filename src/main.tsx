@@ -24,7 +24,6 @@ const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const PortalLayout = lazy(() => import("./pages/PortalLayout.tsx"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter.tsx"));
-const OperatorPortal = lazy(() => import("./pages/OperatorPortal.tsx"));
 const MyReports = lazy(() => import("./pages/account/MyReports.tsx"));
 const MyFeedback = lazy(() => import("./pages/account/MyFeedback.tsx"));
 const FeedbackInbox = lazy(() => import("./pages/FeedbackInbox.tsx"));
@@ -258,7 +257,6 @@ createRoot(document.getElementById("root")!).render(
               }
             >
               <Route index element={<CommandCenter />} />
-              <Route path="operate" element={<OperatorPortal />} />
               <Route path="companies" element={<Companies />} />
               <Route path="site-requests" element={<SiteRequests />} />
               <Route path="oversight" element={<Oversight />} />
