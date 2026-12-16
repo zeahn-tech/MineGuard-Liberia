@@ -147,12 +147,18 @@ describe("7 · forms flag the exact field instead of one toast", () => {
   });
 
   test("sign-up, reset and change-password flag the password fields themselves", () => {
-    for (const f of ["src/pages/Auth.tsx", "src/pages/Security.tsx", "src/pages/operate/OperatorSecurity.tsx"]) {
+    for (const f of ["src/pages/Auth.tsx", "src/pages/Security.tsx"]) {
       const src = read(f);
       expect(src).toContain("passwordProblem");
       expect(src).toContain("confirmProblem");
       expect(src).toContain("<FieldError");
     }
+  });
+
+  test("the operator and registry security pages are the SAME component as the staff one (no copy to drift)", () => {
+    const src = read("src/pages/operate/OperatorSecurity.tsx");
+    expect(src).toContain('export { default } from "@/pages/Security"');
+    expect(src.split("\n").length).toBeLessThan(20);
   });
 });
 
