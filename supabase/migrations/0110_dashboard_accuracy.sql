@@ -9,6 +9,8 @@
 --  * mg_audit_activity(): the audit charts are counted over the whole period, not the newest 200 entries.
 --  * The incident status type is named incident_status everywhere (production already is).
 --
+--  * One overdue rule: past the deadline and not submitted, verified or closed.
+--
 -- No data is changed. Idempotent. Rollback: supabase/maintenance/rollback_0110_dashboard_accuracy.sql
 -- ===========================================================================
 
@@ -43,9 +45,11 @@ as $mg$
     'correctiveActionsOpen',
       (select count(*) from public.corrective_actions
         where status not in ('closed', 'verified')),
+    'correctiveActionsAwaitingReview',
+      (select count(*) from public.corrective_actions where status = 'submitted'),
     'correctiveActionsOverdue',
       (select count(*) from public.corrective_actions
-        where status not in ('closed', 'verified') and due_at < now()),
+        where status not in ('closed', 'verified', 'submitted') and due_at < now()),
     'incidentsTotal',
       (select count(*) from public.incidents),
     'fatalities',
@@ -281,7 +285,7 @@ begin
           where status not in ('closed', 'verified')),
       'overdueCorrectiveActions',
         (select count(*) from public.corrective_actions
-          where status not in ('closed', 'verified') and due_at < now()),
+          where status not in ('closed', 'verified', 'submitted') and due_at < now()),
       'openCriticalFindings',
         (select count(*) from public.findings
           where severity = 'critical' and status in ('open', 'acknowledged')),
@@ -314,7 +318,7 @@ begin
                      and f.created_at >= v_lo and f.created_at < v_hi) as crit,
                  (select count(*) from public.corrective_actions ca
                    where ca.site_id = s.id
-                     and ca.status not in ('closed', 'verified')
+                     and ca.status not in ('closed', 'verified', 'submitted')
                      and ca.due_at < now()) as od
              ) x on true
             group by s.county
@@ -391,7 +395,7 @@ begin
       ) f on true
       left join lateral (
         select count(*) filter (
-                 where c2.status not in ('closed', 'verified')
+                 where c2.status not in ('closed', 'verified', 'submitted')
                    and c2.due_at < now()) as overdue,
                count(*) filter (
                  where c2.status in ('closed', 'verified')
@@ -504,7 +508,7 @@ begin
       ) f on true
       left join lateral (
         select count(*) filter (
-                 where c2.status not in ('closed', 'verified')
+                 where c2.status not in ('closed', 'verified', 'submitted')
                    and c2.due_at < now()) as overdue,
                count(*) filter (
                  where c2.status in ('closed', 'verified')
@@ -513,7 +517,7 @@ begin
                    and c2.closed_at >= asof - make_interval(days => cfg.historical_lookback_days)
                    and c2.closed_at <= asof) as late_closed,
                coalesce(jsonb_agg(c2.id::text order by c2.id) filter (
-                 where c2.status not in ('closed', 'verified')
+                 where c2.status not in ('closed', 'verified', 'submitted')
                    and c2.due_at < now()), '[]'::jsonb) as overdue_ids,
                coalesce(jsonb_agg(c2.id::text order by c2.id) filter (
                  where c2.status in ('closed', 'verified')
@@ -550,6 +554,33 @@ begin
 
   return res; -- NULL when the site is absent or not visible to the caller (RLS)
 end
+$mg$;
+
+create or replace function public.mg_company_oversight()
+returns table (organization_id uuid, name text, status text, sites integer, open_actions integer,
+               overdue_actions integer, incidents_30d integer, last_inspection timestamptz)
+language plpgsql stable security invoker set search_path = public
+as $mg$
+begin
+  if auth.uid() is null or not public.mg_is_staff() then
+    raise exception 'FORBIDDEN: Ministry staff only';
+  end if;
+  return query
+    select o.id, o.name, o.status,
+           (select count(*)::int from public.sites s where s.organization_id = o.id),
+           (select count(*)::int from public.corrective_actions ca join public.sites s on s.id = ca.site_id
+             where s.organization_id = o.id and ca.status not in ('verified', 'closed')),
+           (select count(*)::int from public.corrective_actions ca join public.sites s on s.id = ca.site_id
+             where s.organization_id = o.id and ca.status not in ('closed', 'verified', 'submitted') and ca.due_at < now()),
+           (select count(*)::int from public.incidents i join public.sites s on s.id = i.site_id
+             where s.organization_id = o.id and i.occurred_at > now() - interval '30 days'),
+           (select max(coalesce(n.submitted_at, n.created_at)) from public.inspections n join public.sites s on s.id = n.site_id
+             where s.organization_id = o.id)
+      from public.organizations o
+     where public.mg_is_admin()
+        or exists (select 1 from public.sites s where s.organization_id = o.id)
+     order by 6 desc, 5 desc, o.name;
+end;
 $mg$;
 
 -- Audit activity over the last p_days UTC days. SECURITY INVOKER: audit_log's own policies decide what is counted.

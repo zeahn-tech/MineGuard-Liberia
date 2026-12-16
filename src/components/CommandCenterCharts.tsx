@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, PolarAngleAxis, RadialBar, RadialBarChart, XAxis, YAxis } from "recharts";
 import { WrappedTick } from "@/components/chart-ticks";
-import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT } from "@/lib/chart-labels";
+import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT, compactTick } from "@/lib/chart-labels";
 import { useNavigate } from "react-router";
 import { ChartCard } from "@/components/BarList";
 import { Donut } from "@/components/Donut";
@@ -57,7 +57,7 @@ function ReportStatusChart({ rows }: { rows: ReturnType<typeof communityStatusRo
             <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
               <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>
                 {rows.map((r) => <Cell key={r.key} fill={`var(--color-${r.key})`} />)}

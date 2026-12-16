@@ -5,6 +5,7 @@
 // chart is a role="img" summary rather than the only source of a figure.
 // Colours are fixed hex pairs (light / dark) so they print the same everywhere.
 // ---------------------------------------------------------------------------
+import { shortLabel, compactTick } from "@/lib/chart-labels";
 import { segmentLabel } from "@/components/segment-label";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
 import { WrappedTick } from "@/components/chart-ticks";
@@ -49,7 +50,7 @@ export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCou
             <BarChart data={rows} barSize={BAR_SIZE} barGap={2} barCategoryGap={16} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
               {(["incidents", "criticalFindings", "overdueActions"] as const).map((k) => (
@@ -88,7 +89,7 @@ export function RiskSitesChart({ topRiskSites }: { topRiskSites: SummaryReport["
             axisLine={false}
             interval={0}
             tick={{ fontSize: 10 }}
-            tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v)}
+            tickFormatter={(v: string) => shortLabel(v, 22)}
           />
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Bar dataKey="value" fill="var(--color-value)" radius={[0, 2, 2, 0]} isAnimationActive={false}>

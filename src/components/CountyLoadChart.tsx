@@ -3,7 +3,7 @@
 // Same bar thickness as the other charts; wide charts scroll sideways inside the card.
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import { WrappedTick } from "@/components/chart-ticks";
-import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT } from "@/lib/chart-labels";
+import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT, compactTick } from "@/lib/chart-labels";
 import {
   ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig,
 } from "@/components/ui/chart";
@@ -25,7 +25,7 @@ export function CountyLoadChart({ rows, periodLabel }: { rows: CountyRow[]; peri
           <BarChart data={rows} barSize={BAR_SIZE} barGap={2} barCategoryGap={16} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+            <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
             <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent />} />
             <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
             {(["openCritical", "overdue", "incidents"] as const).map((k) => (

@@ -1,6 +1,7 @@
 // Site detail: the risk indicator's factors as horizontal bars (most points first). The list
 // beside it keeps the exact "+points" and the total; this only makes the biggest contributors
 // visible at a glance. Decision support only, never a verdict on the site.
+import { shortLabel } from "@/lib/chart-labels";
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { BAR_SIZE, COLORS, rowsHeight } from "@/lib/chart-theme";
@@ -20,7 +21,7 @@ export function RiskBreakdownChart({ factors }: { factors: { label: string; poin
           <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <YAxis
             type="category" dataKey="label" width={130} tickLine={false} axisLine={false} interval={0}
-            tick={{ fontSize: 10 }} tickFormatter={(v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v)}
+            tick={{ fontSize: 10 }} tickFormatter={(v: string) => shortLabel(v, 24)}
           />
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Bar dataKey="points" fill="var(--color-points)" radius={[0, 2, 2, 0]} isAnimationActive={false}>

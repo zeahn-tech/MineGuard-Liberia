@@ -175,7 +175,7 @@ describe("findings breakdowns", () => {
 
 describe("corrective-action analytics", () => {
   const ca = (over: object) => ({ status: "open" as const, dueAt: NOW + DAY_MS, createdAt: NOW - 40 * DAY_MS, ...over });
-  test("ageing bands count every action not yet verified or closed", () => {
+  test("ageing bands leave out answers awaiting review", () => {
     const rows = caAgeing(
       [
         ca({}),
@@ -187,7 +187,7 @@ describe("corrective-action analytics", () => {
       ],
       NOW,
     );
-    expect(rows.map((r) => r.value)).toEqual([1, 1, 1, 2]);
+    expect(rows.map((r) => r.value)).toEqual([1, 1, 1, 1]);
   });
   test("backlog is rebuilt from creation and closing dates", () => {
     const list = [

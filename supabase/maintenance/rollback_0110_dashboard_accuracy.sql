@@ -524,6 +524,33 @@ begin
 end
 $mg$;
 
+create or replace function public.mg_company_oversight()
+returns table (organization_id uuid, name text, status text, sites integer, open_actions integer,
+               overdue_actions integer, incidents_30d integer, last_inspection timestamptz)
+language plpgsql stable security invoker set search_path = public
+as $mg$
+begin
+  if auth.uid() is null or not public.mg_is_staff() then
+    raise exception 'FORBIDDEN: Ministry staff only';
+  end if;
+  return query
+    select o.id, o.name, o.status,
+           (select count(*)::int from public.sites s where s.organization_id = o.id),
+           (select count(*)::int from public.corrective_actions ca join public.sites s on s.id = ca.site_id
+             where s.organization_id = o.id and ca.status not in ('verified', 'closed')),
+           (select count(*)::int from public.corrective_actions ca join public.sites s on s.id = ca.site_id
+             where s.organization_id = o.id and ca.status not in ('verified', 'closed') and ca.due_at < now()),
+           (select count(*)::int from public.incidents i join public.sites s on s.id = i.site_id
+             where s.organization_id = o.id and i.occurred_at > now() - interval '30 days'),
+           (select max(coalesce(n.submitted_at, n.created_at)) from public.inspections n join public.sites s on s.id = n.site_id
+             where s.organization_id = o.id)
+      from public.organizations o
+     where public.mg_is_admin()
+        or exists (select 1 from public.sites s where s.organization_id = o.id)
+     order by 6 desc, 5 desc, o.name;
+end;
+$mg$;
+
 drop function if exists public.mg_audit_activity(integer);
 
 commit;

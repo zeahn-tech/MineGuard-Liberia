@@ -1198,6 +1198,7 @@ export interface CommandCenterStats {
   incidentTypes: Record<string, number>;
   // From migration 0110; absent on a database that has not had it applied yet.
   findingsOpen?: number;
+  correctiveActionsAwaitingReview?: number;
   envAlertsByCategory?: Record<string, number>;
   communityByStatus?: Record<string, number>;
   communityByCategory?: Record<string, number>;
@@ -1250,6 +1251,7 @@ function mapCommandCenterStats(
       ? {}
       : {
           findingsOpen: n(r.findingsOpen),
+          correctiveActionsAwaitingReview: n(r.correctiveActionsAwaitingReview),
           envAlertsByCategory: m(r.envAlertsByCategory),
           communityByStatus: m(r.communityByStatus),
           communityByCategory: m(r.communityByCategory),
@@ -6443,7 +6445,7 @@ export const api = {
         const openCa = visCas.filter(
           (c) => c.status !== "closed" && c.status !== "verified",
         );
-        const overdueCa = openCa.filter((c) => c.dueAt < now);
+        const overdueCa = openCa.filter((c) => c.status !== "submitted" && c.dueAt < now);
         const fatalities = visIncidents.reduce((a, i) => a + deathsOf(i), 0);
         const envAlerts = visEnv.filter(
           (o) =>
@@ -6487,6 +6489,7 @@ export const api = {
           ).length,
           correctiveActionsOpen: openCa.length,
           correctiveActionsOverdue: overdueCa.length,
+          correctiveActionsAwaitingReview: openCa.filter((c) => c.status === "submitted").length,
           incidentsTotal: visIncidents.length,
           fatalities,
           findingsOpen: visFindings.filter(

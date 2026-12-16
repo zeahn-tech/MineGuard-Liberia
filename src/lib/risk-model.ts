@@ -145,6 +145,7 @@ export function countsFromInputs(
       c.siteId === siteId &&
       c.status !== "closed" &&
       c.status !== "verified" &&
+      c.status !== "submitted" &&
       c.dueAt < now
     )
       counts.overdueCAs += 1;
@@ -366,6 +367,7 @@ export function computeRiskFactors(
           c.siteId === siteId &&
           c.status !== "closed" &&
           c.status !== "verified" &&
+          c.status !== "submitted" &&
           c.dueAt < now,
       )
       .map((c) => c._id),

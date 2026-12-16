@@ -21,12 +21,12 @@ describe("corrective action counts", () => {
     { status: "open" as const, dueAt: NOW - DAY }, // overdue
     { status: "in_progress" as const, dueAt: NOW - 2 * DAY }, // overdue
     { status: "escalated" as const, dueAt: NOW - 5 * DAY }, // overdue, not answerable
-    { status: "submitted" as const, dueAt: NOW - DAY }, // answered but not verified: still overdue
+    { status: "submitted" as const, dueAt: NOW - DAY }, // awaiting review: not overdue
     { status: "verified" as const, dueAt: NOW - DAY },
     { status: "closed" as const, dueAt: NOW - DAY },
   ];
   test("counts each state once and keeps escalated actions in the overdue figure", () => {
-    expect(caCounts(list, NOW)).toEqual({ needsResponse: 3, escalated: 1, overdue: 4, awaitingVerification: 1, closed: 2 });
+    expect(caCounts(list, NOW)).toEqual({ needsResponse: 3, escalated: 1, overdue: 3, awaitingVerification: 1, closed: 2 });
   });
   test("empty list is all zeros", () => {
     expect(caCounts([], NOW)).toEqual({ needsResponse: 0, escalated: 0, overdue: 0, awaitingVerification: 0, closed: 0 });

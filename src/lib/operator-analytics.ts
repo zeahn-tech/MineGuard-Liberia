@@ -357,7 +357,7 @@ export const CA_AGEING_BANDS = [
 export function caAgeing(list: CaLite[], now: number): CountRow[] {
   const c = { notDue: 0, d1_7: 0, d8_30: 0, d31: 0 };
   for (const a of list) {
-    if (!isOutstandingStatus(a.status)) continue;
+    if (!isOutstandingStatus(a.status) || a.status === "submitted") continue;
     const late = Math.floor((now - a.dueAt) / DAY_MS);
     if (a.dueAt >= now || late < 1) c.notDue += 1;
     else if (late <= 7) c.d1_7 += 1;
@@ -385,7 +385,8 @@ export function caBacklogOverTime(list: CaLite[], now: number, key: PeriodKey): 
       if (a.createdAt > end) continue;
       if (a.closedAt !== undefined && a.closedAt <= end) continue;
       backlog += 1;
-      if (a.dueAt < end) pastDeadline += 1;
+      // Submission history is not stored, so "awaiting review" can only be excluded from the present point.
+      if (a.dueAt < end && !(end === now && a.status === "submitted")) pastDeadline += 1;
     }
     return { t, label: windowLabel(t, bucket, now, key), backlog, pastDeadline };
   });

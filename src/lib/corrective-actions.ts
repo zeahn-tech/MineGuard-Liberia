@@ -32,16 +32,20 @@ export const isRespondable = (s: Status) => s === "open" || s === "in_progress";
 /** Still owed: not yet verified or closed by the reviewing authority. */
 export const isOutstanding = (s: Status) => isRespondable(s) || s === "escalated";
 
-/** Not yet verified or closed, including answers awaiting verification. The one definition of
- *  "open" and "overdue" used by every figure and chart. */
+/** "Open": not yet verified or closed, including answers awaiting review. */
 export const isUnverified = (s: Status) => s !== "verified" && s !== "closed";
+
+/** Overdue: the company has not answered by the deadline. An answer awaiting the Ministry's review
+ *  is not overdue; it is counted separately. Mirrored in SQL (migration 0110). */
+export const isOverdue = (a: { status: Status; dueAt: number }, now: number) =>
+  isUnverified(a.status) && a.status !== "submitted" && a.dueAt < now;
 
 export interface CaCounts {
   /** Open or in progress — the operator's response is needed. */
   needsResponse: number;
   /** Escalated by the authority; outstanding but no longer answerable here. */
   escalated: number;
-  /** Not yet verified or closed and past its deadline. */
+  /** See isOverdue. */
   overdue: number;
   /** Answered, waiting for the reviewing authority to verify. */
   awaitingVerification: number;
@@ -54,7 +58,7 @@ export function caCounts(list: { status: Status; dueAt: number }[], now: number)
   for (const a of list) {
     if (isRespondable(a.status)) c.needsResponse += 1;
     if (a.status === "escalated") c.escalated += 1;
-    if (isUnverified(a.status) && a.dueAt < now) c.overdue += 1;
+    if (isOverdue(a, now)) c.overdue += 1;
     if (a.status === "submitted") c.awaitingVerification += 1;
     if (a.status === "verified" || a.status === "closed") c.closed += 1;
   }

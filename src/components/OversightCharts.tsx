@@ -1,5 +1,7 @@
 // Company oversight: open corrective actions per company (overdue vs within deadline) and
 // incidents in the last 30 days. Same rows the table below shows; the table keeps every figure.
+import { shortLabel } from "@/lib/chart-labels";
+import { ChartCsv } from "@/components/ChartCsv";
 import { segmentLabel } from "@/components/segment-label";
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import {
@@ -15,7 +17,7 @@ const ACTIONS = {
 const RISK = { top: { label: "Highest site risk score", theme: COLORS.red } } satisfies ChartConfig;
 const INCIDENTS = { incidents30d: { label: "Incidents (30 days)", theme: COLORS.amber } } satisfies ChartConfig;
 
-const clip = (v: string) => (v.length > 20 ? `${v.slice(0, 19)}…` : v);
+const clip = (v: string) => shortLabel(v, 20);
 
 export function OversightCharts({
   rows,
@@ -100,6 +102,13 @@ export function OversightCharts({
           </div>
         </figure>
       )}
+      <div className="col-span-full">
+      <ChartCsv
+        name="Companies overview"
+        headers={["Company", "Open actions", "Overdue actions", "Incidents, last 30 days"]}
+        rows={rows.map((r) => [r.name, r.openActions, r.overdueActions, r.incidents30d])}
+      />
+      </div>
     </section>
   );
 }

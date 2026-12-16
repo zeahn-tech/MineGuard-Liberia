@@ -1,3 +1,4 @@
+import { isOverdue } from "@/lib/corrective-actions";
 import { useParams, Link } from "react-router";
 import { useQuery, useMutation } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -274,7 +275,7 @@ export default function SiteDetail() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     <span className="stamp">{ca.status.replace(/_/g, " ")}</span>{" "}
                     due {new Date(ca.dueAt).toLocaleDateString()}
-                    {ca.dueAt < now && ca.status !== "closed" && ca.status !== "verified" && (
+                    {isOverdue(ca, now) && (
                       <span className="text-destructive"> · overdue</span>
                     )}
                   </p>

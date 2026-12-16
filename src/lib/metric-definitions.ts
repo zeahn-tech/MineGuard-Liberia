@@ -2,7 +2,7 @@
 // docs/32_METRIC_DEFINITIONS.MD; change both when a rule changes.
 export const METRIC_DEFINITIONS = {
   openFindings: ["Open findings", "Findings that are open or acknowledged. Resolved and verified findings are not counted."],
-  openActions: ["Open and overdue corrective actions", "Open means not yet verified or closed, including answers awaiting verification. Overdue means open and past the deadline. Exception: the company file and corrective-action pack do not count an answer awaiting Ministry review as overdue."],
+  openActions: ["Open and overdue corrective actions", "Open means not yet verified or closed. Overdue means the company has not submitted an answer by the deadline. Answers awaiting Ministry review are open, shown separately, and not counted as overdue."],
   deaths: ["Deaths", "People reported killed, on any type of incident. An incident filed as a fatality with no number counts as one. Reports are not independently verified."],
   coverage: ["Inspection coverage", "Sites with at least one approved inspection, as a share of all sites."],
   envAlerts: ["Environmental alerts", "Unresolved observations that are measured or verified."],

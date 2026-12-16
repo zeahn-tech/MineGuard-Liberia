@@ -1,6 +1,7 @@
 // Ministry worker reports → Overview: a donut of reports by group and stacked bars of the
 // companies with the most open reports. Counts only (no report text, no identity); they are
 // allegations until reviewed, so the page's existing note stays beside them.
+import { shortLabel } from "@/lib/chart-labels";
 import { segmentLabel } from "@/components/segment-label";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Pie, PieChart, XAxis, YAxis } from "recharts";
 import {
@@ -59,7 +60,7 @@ export function MinistrySummaryCharts({ summary }: { summary: MinistrySummary })
               <BarChart data={companies} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 16, bottom: 0, left: 0 }}>
                 <CartesianGrid horizontal={false} />
                 <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-                <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={(v: string) => (v.length > 20 ? `${v.slice(0, 19)}…` : v)} />
+                <YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={(v: string) => shortLabel(v, 20)} />
                 <ChartTooltip content={<ChartTooltipContent />} />
                 <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
                 {(["seriousOpen", "otherOpen", "closed"] as const).map((k, i) => (

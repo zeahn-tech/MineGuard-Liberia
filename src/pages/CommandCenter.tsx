@@ -134,7 +134,7 @@ export default function CommandCenter() {
         <StatCell label="Mining sites" value={stats.sites} sub={`${stats.activeSites} active`} />
         <StatCell label="Inspections" value={stats.inspectionsTotal} sub={`${stats.inspectionsUnderReview} under review`} />
         <StatCell label={stats.findingsOpen === undefined ? "Findings" : "Open findings"} value={stats.findingsOpen ?? stats.findingsTotal} sub={`${stats.findingsCriticalOpen} critical open`} />
-        <StatCell label="Corrective actions" value={stats.correctiveActionsOpen} sub={`${stats.correctiveActionsOverdue} overdue`} />
+        <StatCell label="Corrective actions" value={stats.correctiveActionsOpen} sub={`${stats.correctiveActionsOverdue} overdue${stats.correctiveActionsAwaitingReview === undefined ? "" : ` · ${stats.correctiveActionsAwaitingReview} awaiting review`}`} />
         <StatCell label="Incidents" value={stats.incidentsTotal} sub={`${stats.fatalities} ${stats.fatalities === 1 ? "death" : "deaths"} recorded`} />
         <StatCell label="Environmental alerts" value={stats.envAlerts} sub="measured or verified" />
         <StatCell label="Community reports" value={stats.communityReports} sub={`${stats.communityReportsPending} awaiting triage`} />

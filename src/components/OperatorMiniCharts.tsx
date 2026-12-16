@@ -57,7 +57,7 @@ export function FindingsCharts({ findings }: { findings: { severity: "critical" 
 export function CaAgeingChart({ actions, now }: { actions: CaLite[]; now: number }) {
   const rows = caAgeing(actions, now);
   return (
-    <ChartCard title="Outstanding actions by days overdue" note="Actions not yet verified or closed, by days past their deadline.">
+    <ChartCard title="Outstanding actions by days overdue" note="Days past deadline. Answers awaiting Ministry review are not included.">
       <KeyedColumns rows={rows} colors={AGEING_COLORS} title="Outstanding corrective actions by days overdue" height={180} emptyText="No outstanding corrective actions." />
     </ChartCard>
   );

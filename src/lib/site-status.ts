@@ -14,7 +14,7 @@
 //     1. review_now         an OPEN CRITICAL finding exists, or a non-closed
 //                           incident with a fatality or critical severity.
 //     2. action_overdue     at least one corrective action is outstanding and
-//                           past its due date.
+//                           past its due date (answers awaiting review excepted).
 //     3. insufficient       no approved inspection on record at all.
 //     4. stale              latest approved inspection is older than
 //                           STALE_AFTER_DAYS.
@@ -270,7 +270,7 @@ export function computeSiteStatuses(
       (f) => f.severity === "critical",
     ).length;
     const outstanding = act.filter((a) => OUTSTANDING_ACTION.has(a.status));
-    const overdueActions = outstanding.filter((a) => a.dueAt < opts.now).length;
+    const overdueActions = outstanding.filter((a) => a.status !== "submitted" && a.dueAt < opts.now).length;
     const openSeriousIncidents = inc.filter(
       (i) =>
         i.status !== "closed" &&

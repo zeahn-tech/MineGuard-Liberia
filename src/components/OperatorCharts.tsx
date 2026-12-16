@@ -1,6 +1,8 @@
 // Operator safety analytics: incidents by severity and by day (columns) and by location
 // (horizontal bars), with the same bar thickness as every other chart. Severity colours match
 // the dashboards; the counts are written on every bar, so colour is never the only cue.
+import { shortLabel, compactTick } from "@/lib/chart-labels";
+import { ChartCsv } from "@/components/ChartCsv";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
 import { WrappedTick } from "@/components/chart-ticks";
 import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT } from "@/lib/chart-labels";
@@ -21,57 +23,66 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export function SeverityChart({ data }: { data: { severity: string; count: number }[] }) {
   const rows = data.map((d) => ({ ...d, name: cap(d.severity) }));
   return (
-    <div role="img" aria-label={`Incidents by severity. ${rows.map((r) => `${r.name}: ${r.count}`).join("; ")}`}>
-      <ChartContainer config={SEV_CONFIG} className="aspect-auto h-52 w-full">
-        <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
-          <CartesianGrid vertical={false} />
-          <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-          <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          <Bar dataKey="count" radius={[2, 2, 0, 0]} isAnimationActive={false}>
-            {rows.map((r) => <Cell key={r.severity} fill={`var(--color-${r.severity})`} />)}
-            <LabelList dataKey="count" position="top" fontSize={10} />
-          </Bar>
-        </BarChart>
-      </ChartContainer>
-    </div>
+    <>
+      <div role="img" aria-label={`Incidents by severity. ${rows.map((r) => `${r.name}: ${r.count}`).join("; ")}`}>
+        <ChartContainer config={SEV_CONFIG} className="aspect-auto h-52 w-full">
+          <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+            <YAxis tickFormatter={compactTick} allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+            <Bar dataKey="count" radius={[2, 2, 0, 0]} isAnimationActive={false}>
+              {rows.map((r) => <Cell key={r.severity} fill={`var(--color-${r.severity})`} />)}
+              <LabelList dataKey="count" position="top" fontSize={10} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </div>
+      <ChartCsv name={"Incidents by severity"} headers={["Severity", "Incidents"]} rows={rows.map((r) => [r.name, r.count])} />
+    </>
   );
 }
 
 export function LocationChart({ data }: { data: { location: string; count: number }[] }) {
   const rows = data.slice(0, 10); // the panel note says "Top 10 of N"
   return (
-    <div role="img" aria-label={`Incidents by location. ${rows.map((r) => `${r.location}: ${r.count}`).join("; ")}`}>
-      <ChartContainer config={SEV_CONFIG} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) }}>
-        <BarChart data={rows} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
-          <CartesianGrid horizontal={false} />
-          <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-          <YAxis type="category" dataKey="location" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={(v: string) => (v.length > 20 ? `${v.slice(0, 19)}…` : v)} />
-          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          <Bar dataKey="count" fill="var(--color-count)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
-            <LabelList dataKey="count" position="right" fontSize={10} />
-          </Bar>
-        </BarChart>
-      </ChartContainer>
-    </div>
+    <>
+      <div role="img" aria-label={`Incidents by location. ${rows.map((r) => `${r.location}: ${r.count}`).join("; ")}`}>
+        <ChartContainer config={SEV_CONFIG} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) }}>
+          <BarChart data={rows} layout="vertical" barSize={BAR_SIZE} margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
+            <CartesianGrid horizontal={false} />
+            <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+            <YAxis type="category" dataKey="location" width={110} tickLine={false} axisLine={false} interval={0} tick={{ fontSize: 10 }} tickFormatter={(v: string) => shortLabel(v, 20)} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+            <Bar dataKey="count" fill="var(--color-count)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
+              <LabelList dataKey="count" position="right" fontSize={10} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </div>
+      <ChartCsv name={"Incidents by location"} headers={["Location", "Incidents"]} rows={data.map((r) => [r.location, r.count])} />
+    </>
   );
 }
 
 export function DayChart({ data }: { data: { day: string; count: number }[] }) {
   return (
-    <div role="img" aria-label={`Incidents by weekday. ${data.map((r) => `${r.day}: ${r.count}`).join("; ")}`}>
-      <ChartContainer config={SEV_CONFIG} className="aspect-auto h-52 w-full">
-        <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
-          <CartesianGrid vertical={false} />
-          <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-          <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-          <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-          <Bar dataKey="count" fill="var(--color-count)" radius={[2, 2, 0, 0]} isAnimationActive={false}>
-            <LabelList dataKey="count" position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
-          </Bar>
-        </BarChart>
-      </ChartContainer>
-    </div>
+    <>
+      <div role="img" aria-label={`Incidents by weekday. ${data.map((r) => `${r.day}: ${r.count}`).join("; ")}`}>
+        <ChartContainer config={SEV_CONFIG} className="aspect-auto h-52 w-full">
+          <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
+            <YAxis tickFormatter={compactTick} allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+            <Bar dataKey="count" fill="var(--color-count)" radius={[2, 2, 0, 0]} isAnimationActive={false}>
+              <LabelList dataKey="count" position="top" fontSize={10} formatter={(v: number) => (v > 0 ? v : "")} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </div>
+      <ChartCsv name={"Incidents by weekday"} headers={["Day", "Incidents"]} rows={data.map((r) => [r.day, r.count])} />
+    </>
   );
 }
 
@@ -134,26 +145,29 @@ export function TimeSeriesChart({ data, series, kind, title, height = 224, empty
     <ChartTooltip key="tip" content={<ChartTooltipContent />} />,
   ];
   return (
-    <div role="img" aria-label={seriesSummary(title, data, series)} className="min-w-0">
-      <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-        {kind === "line" ? (
-          <LineChart data={data as SeriesRow[]} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
-            {axes}
-            {series.map((s) => (
-              <Line key={s.key} type="monotone" dataKey={s.key} stroke={`var(--color-${s.key})`} strokeWidth={2} dot={data.length <= 14} isAnimationActive={false} />
-            ))}
-          </LineChart>
-        ) : (
-          <BarChart data={data as SeriesRow[]} barCategoryGap="20%" margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
-            {axes}
-            {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} stackId="a" fill={`var(--color-${s.key})`} maxBarSize={BAR_SIZE} isAnimationActive={false} />
-            ))}
-          </BarChart>
-        )}
-      </ChartContainer>
-      <Legend series={series} />
-    </div>
+    <>
+      <div role="img" aria-label={seriesSummary(title, data, series)} className="min-w-0">
+        <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+          {kind === "line" ? (
+            <LineChart data={data as SeriesRow[]} margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
+              {axes}
+              {series.map((s) => (
+                <Line key={s.key} type="monotone" dataKey={s.key} stroke={`var(--color-${s.key})`} strokeWidth={2} dot={data.length <= 14} isAnimationActive={false} />
+              ))}
+            </LineChart>
+          ) : (
+            <BarChart data={data as SeriesRow[]} barCategoryGap="20%" margin={{ top: 12, right: 8, bottom: 0, left: -20 }}>
+              {axes}
+              {series.map((s) => (
+                <Bar key={s.key} dataKey={s.key} stackId="a" fill={`var(--color-${s.key})`} maxBarSize={BAR_SIZE} isAnimationActive={false} />
+              ))}
+            </BarChart>
+          )}
+        </ChartContainer>
+        <Legend series={series} />
+      </div>
+      <ChartCsv name={title} headers={["Period", ...series.map((s) => s.label)]} rows={data.map((d) => [String((d as SeriesRow).label), ...series.map((s) => Number((d as unknown as Record<string, unknown>)[s.key] ?? 0))])} />
+    </>
   );
 }
 
@@ -169,24 +183,27 @@ export function KeyedColumns({ rows, colors, title, height = 208, emptyText = "N
   const config: ChartConfig = { value: { label: "Count", theme: COLORS.navy } };
   for (const r of rows) config[r.key] = { label: r.label, theme: COLORS[colors[r.key] ?? "gray"] };
   return (
-    <div role="img" aria-label={`${title}. ${rows.map((r) => `${r.label}: ${r.value}`).join("; ")}`} className="min-w-0">
-      <div className="max-w-full overflow-x-auto">
-        <div style={{ minWidth: rows.length * Math.max(BAR_SIZE + 30, MIN_CATEGORY_PX) }}>
-          <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-            <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
-              <YAxis allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-              <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
-              <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>
-                {rows.map((r) => <Cell key={r.key} fill={`var(--color-${r.key})`} />)}
-                <LabelList dataKey="value" position="top" fontSize={10} />
-              </Bar>
-            </BarChart>
-          </ChartContainer>
+    <>
+      <div role="img" aria-label={`${title}. ${rows.map((r) => `${r.label}: ${r.value}`).join("; ")}`} className="min-w-0">
+        <div className="max-w-full overflow-x-auto">
+          <div style={{ minWidth: rows.length * Math.max(BAR_SIZE + 30, MIN_CATEGORY_PX) }}>
+            <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+              <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 16, right: 4, bottom: 0, left: -20 }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="label" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
+                <YAxis tickFormatter={compactTick} allowDecimals={false} domain={yDomain} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                <ChartTooltip cursor={{ fillOpacity: 0.08 }} content={<ChartTooltipContent hideLabel />} />
+                <Bar dataKey="value" radius={[2, 2, 0, 0]} isAnimationActive={false}>
+                  {rows.map((r) => <Cell key={r.key} fill={`var(--color-${r.key})`} />)}
+                  <LabelList dataKey="value" position="top" fontSize={10} />
+                </Bar>
+              </BarChart>
+            </ChartContainer>
+          </div>
         </div>
       </div>
-    </div>
+      <ChartCsv name={title} headers={["Item", "Value"]} rows={rows.map((r) => [r.label, r.value])} />
+    </>
   );
 }
 

@@ -38,6 +38,11 @@ describe("dashboard figures match the database", () => {
     const stats = await rpc("mg_command_center_stats");
     expect(Number(stats.findingsOpen)).toBe(Number(await one(`select count(*) from public.findings where status in ('open','acknowledged')`)));
   });
+  test("an answer awaiting review is not overdue", async () => {
+    const stats = await rpc("mg_command_center_stats");
+    expect(Number(stats.correctiveActionsOverdue)).toBe(Number(await one(`select count(*) from public.corrective_actions where status not in ('closed','verified','submitted') and due_at < now()`)));
+    expect(Number(stats.correctiveActionsAwaitingReview)).toBe(Number(await one(`select count(*) from public.corrective_actions where status = 'submitted'`)));
+  });
   test("default trends start on a whole week or month and total what is in range", async () => {
     for (const [bucket, unit, back] of [["month", "month", 11], ["week", "week", 11]] as const) {
       const series = await rpc("mg_trend_series", { p_metric: "incidents", p_bucket: bucket });
