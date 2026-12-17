@@ -1,0 +1,13 @@
+-- OPTIONAL daily scheduler for licence-expiry warnings (not applied by migrations). Review before running.
+-- Without it: the screens still show every company's expiry state live (computed from the date), and a warning is
+-- sent at the moment a date inside the 30-day window is recorded. With it, companies and the Ministry are also
+-- notified when the window OPENS, and the day after the licence expires.
+-- Requires pg_cron (Supabase: Database -> Extensions). It calls a database function directly: no HTTP, no secret.
+--
+-- BEFORE creating anything, look at what already exists (never overwrite a job you have not read):
+--   select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%';
+--
+-- select cron.schedule('mineguard-licence-expiry-sweep', '15 6 * * *', $$ select public.mg_licence_expiry_sweep() $$);
+--
+-- Stop it:  select cron.unschedule('mineguard-licence-expiry-sweep');
+-- Safe to re-run: each notification is unique per person, company, expiry date and phase.

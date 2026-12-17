@@ -62,12 +62,12 @@ async function seedUsers(run: Runner) {
 const asAuth = (run: Runner, uid: string) => run("set local role authenticated").then(() => signedIn(run, uid));
 
 describe("permission rows", () => {
-  test("platform_settings.write is held by exactly admin and registrar, and registrar gets nothing else new", async () => {
+  test("platform_settings.write is held by exactly admin and registrar, and registrar gets nothing else new (apart from licence_expiry.write, 0111)", async () => {
     await withRole("postgres", null, async (run) => {
       const rows = await run("select role::text from public.permissions where permission = 'platform_settings.write' order by 1");
       expect(rows.map((r) => r.role)).toEqual(["admin", "registrar"]);
       const reg = await run("select permission from public.permissions where role = 'registrar' order by 1");
-      expect(reg.map((r) => r.permission)).toEqual(["organizations.write", "platform_settings.write"]);
+      expect(reg.map((r) => r.permission)).toEqual(["licence_expiry.write", "organizations.write", "platform_settings.write"]);
     });
   });
 });

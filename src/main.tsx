@@ -27,6 +27,7 @@ import {
   Invitation,
   Join,
   Landing,
+  LicenceExpiry,
   MyFeedback,
   MyReports,
   NotFound,
@@ -145,6 +146,7 @@ createRoot(document.getElementById("root")!).render(
               }
             >
               <Route index element={<Companies />} />
+              <Route path="licences" element={<LicenceExpiry />} />
               {/* the registrar's own password + authenticator (MFA) settings */}
               <Route path="security" element={<OperatorSecurity />} />
               <Route path="profile" element={<ProfileSettings />} />
