@@ -57,8 +57,11 @@ const audienceFor = (path: string) => ZONE_AUDIENCE.find((z) => isUnder(z.prefix
 
 let current: Persona = PERSONAS.anonymous;
 
-const realAuth = await import("../src/hooks/use-auth");
-const realBackendReact = await import("../src/lib/backend-react");
+// Snapshot the REAL exports into plain objects BEFORE stubbing. A module namespace is a live view:
+// once mock.module() patches the module, a captured namespace would hand the stub back when we
+// "restore" it, and the stub would leak into every test file that runs later.
+const realAuth = { ...(await import("../src/hooks/use-auth")) };
+const realBackendReact = { ...(await import("../src/lib/backend-react")) };
 const { api } = await import("../src/lib/backend");
 
 mock.module("../src/hooks/use-auth", () => ({
@@ -106,8 +109,11 @@ afterAll(async () => {
   await act(async () => root.unmount());
   await GlobalRegistrator.unregister();
   // remove the stubs so nothing leaks into other test files
-  mock.module("../src/hooks/use-auth", () => realAuth);
-  mock.module("../src/lib/backend-react", () => realBackendReact);
+  mock.module("../src/hooks/use-auth", () => ({ ...realAuth }));
+  mock.module("../src/lib/backend-react", () => ({ ...realBackendReact }));
+  // Prove the cleanup worked: later test files must see the REAL hooks again, whatever order files run in.
+  expect((await import("../src/hooks/use-auth")).useAuth).toBe(realAuth.useAuth);
+  expect((await import("../src/lib/backend-react")).useQuery).toBe(realBackendReact.useQuery);
 });
 
 const DESTINATIONS = ["/auth", "/portal", "/operate", "/registry", "/account", "/public", "/invitation"];
