@@ -15,7 +15,7 @@ describe("pipeline: report-evidence-upload", () => {
     expect(loop).toContain("for fn in account-delete ai-assist company-admin-invite emergency-dispatch;");
     expect(loop).not.toContain("report-evidence-upload");
     const noJwt = [...wf.matchAll(/supabase functions deploy (\S+) [^\n]*--no-verify-jwt/g)].map((m) => m[1]).sort();
-    expect(noJwt).toEqual(["notify-push", "report-evidence-upload", "worker-voice-push"]);
+    expect(noJwt).toEqual(["export-email", "notify-push", "report-evidence-upload", "worker-voice-push"]);
   });
   test("it deploys in the same gated job as the others (after the database is at the right version)", () => {
     const fnJob = wf.slice(wf.indexOf("\n  functions:"));

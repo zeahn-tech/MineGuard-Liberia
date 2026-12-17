@@ -28,6 +28,7 @@ export const EmergencyConsole = lazy(() => import("@/pages/emergency/EmergencyCo
 export const EmergencyRedirect = lazy(() => import("@/pages/emergency/EmergencyRedirect.tsx"));
 export const Environment = lazy(() => import("@/pages/Environment.tsx"));
 export const FeedbackInbox = lazy(() => import("@/pages/FeedbackInbox.tsx"));
+export const ScheduledExports = lazy(() => import("@/pages/ScheduledExports.tsx"));
 export const LicenceExpiry = lazy(() => import("@/pages/LicenceExpiry.tsx"));
 export const HelpCentre = lazy(() => import("@/pages/HelpCentre.tsx"));
 export const IncidentDetail = lazy(() => import("@/pages/IncidentDetail.tsx"));

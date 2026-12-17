@@ -20,6 +20,7 @@ import {
   FeedbackInbox,
   HelpCentre,
   LicenceExpiry,
+  ScheduledExports,
   IncidentDetail,
   Incidents,
   InspectionDetail,
@@ -57,6 +58,7 @@ export const staffRoutes = (
               <Route index element={<CommandCenter />} />
               <Route path="companies" element={<Companies />} />
               <Route path="licences" element={<LicenceExpiry />} />
+              <Route path="exports" element={<ScheduledExports />} />
               <Route path="site-requests" element={<SiteRequests />} />
               <Route path="oversight" element={<Oversight />} />
               <Route path="corrective-actions" element={<CorrectiveActions />} />
