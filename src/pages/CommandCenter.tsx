@@ -1,3 +1,4 @@
+import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { Link, useNavigate } from "react-router";
 import { useQuery } from "@/lib/backend-react";
@@ -132,13 +133,15 @@ export default function CommandCenter() {
       <div className="grid min-w-0 grid-cols-2 gap-px overflow-hidden rounded-sm border border-border bg-border md:grid-cols-4">
         <StatCell label="Mining sites" value={stats.sites} sub={`${stats.activeSites} active`} />
         <StatCell label="Inspections" value={stats.inspectionsTotal} sub={`${stats.inspectionsUnderReview} under review`} />
-        <StatCell label="Open findings" value={stats.findingsTotal} sub={`${stats.findingsCriticalOpen} critical open`} />
-        <StatCell label="Corrective actions" value={stats.correctiveActionsOpen} sub={`${stats.correctiveActionsOverdue} overdue`} />
-        <StatCell label="Incidents" value={stats.incidentsTotal} sub={`${stats.fatalities} fatalities recorded`} />
+        <StatCell label={stats.findingsOpen === undefined ? "Findings" : "Open findings"} value={stats.findingsOpen ?? stats.findingsTotal} sub={`${stats.findingsCriticalOpen} critical open`} />
+        <StatCell label="Corrective actions" value={stats.correctiveActionsOpen} sub={`${stats.correctiveActionsOverdue} overdue${stats.correctiveActionsAwaitingReview === undefined ? "" : ` · ${stats.correctiveActionsAwaitingReview} awaiting review`}`} />
+        <StatCell label="Incidents" value={stats.incidentsTotal} sub={`${stats.fatalities} ${stats.fatalities === 1 ? "death" : "deaths"} recorded`} />
         <StatCell label="Environmental alerts" value={stats.envAlerts} sub="measured or verified" />
         <StatCell label="Community reports" value={stats.communityReports} sub={`${stats.communityReportsPending} awaiting triage`} />
         <StatCell label="Inspection coverage" value={stats.inspectionCoveragePct} suffix="%" sub="sites with an approved inspection" />
       </div>
+
+      <MetricDefinitions keys={["openFindings", "openActions", "deaths", "coverage", "envAlerts", "risk"]} />
 
       {/* Heavy chart panels below the fold are built when the reader nears them, not all at once on open
           (that was a 400+ ms stall on low-end phones). */}

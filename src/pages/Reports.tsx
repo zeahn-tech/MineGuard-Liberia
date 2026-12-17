@@ -8,6 +8,7 @@
 // PDF generator, no signature, seal or reference number, by design.
 // ---------------------------------------------------------------------------
 
+import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { Link } from "react-router";
 import { useState } from "react";
 import { Download, Printer } from "lucide-react";
@@ -109,6 +110,8 @@ export default function Reports() {
               ))}
             </dl>
           </section>
+
+          <MetricDefinitions keys={["deaths", "openActions", "incidents"]} />
 
           <section aria-labelledby="rep-position">
             <h3 id="rep-position" className="kicker mb-2">Position as of generation time</h3>

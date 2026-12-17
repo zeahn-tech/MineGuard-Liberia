@@ -704,6 +704,7 @@ const RPC_SPECS: Record<string, RpcSpec> = {
   evidence_url: { fn: "evidence_url", args: ["p_evidence_id", "p_ttl_seconds"] },
   refresh_public_stats: { fn: "refresh_public_stats", args: [] },
   mg_command_center_stats: { fn: "mg_command_center_stats", args: [] },
+  mg_audit_activity: { fn: "mg_audit_activity", args: ["p_days"] },
   mg_can_work_corrective_actions: { fn: "mg_can_work_corrective_actions", args: [] },
   // 0079: reviewers pick an assignee from this list.
   mg_assignable_staff: { fn: "mg_assignable_staff", args: ["p_site"] },

@@ -20,7 +20,7 @@ import { useMutation, useQuery } from "@/lib/backend-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useNow } from "@/hooks/use-now";
 import { toastError, toastSuccess } from "@/lib/feedback";
-import { caCounts, isOutstanding } from "@/lib/corrective-actions";
+import { caCounts, isOverdue } from "@/lib/corrective-actions";
 import type { CorrectiveAction } from "@/lib/types";
 
 type Status = CorrectiveAction["status"];
@@ -73,7 +73,7 @@ export default function CorrectiveActions() {
           case "awaiting":
             return a.status === "submitted";
           case "overdue":
-            return isOutstanding(a.status) && a.dueAt < now;
+            return isOverdue(a, now);
           case "escalated":
             return a.status === "escalated";
           case "done":
@@ -174,7 +174,7 @@ export default function CorrectiveActions() {
       ) : (
         <ul className="space-y-3">
           {rows.map((a) => {
-            const overdue = isOutstanding(a.status) && a.dueAt < now;
+            const overdue = isOverdue(a, now);
             return (
               <li key={a._id}>
                 <Card className="paper rounded-none border-border shadow-none">

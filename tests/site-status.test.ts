@@ -179,7 +179,7 @@ describe("status rules", () => {
       );
     expect(mk("open", daysAgo(1)).status).toBe("action_overdue");
     expect(mk("escalated", daysAgo(10)).overdueActions).toBe(1);
-    expect(mk("submitted", daysAgo(1)).overdueActions).toBe(1); // awaiting verification is still outstanding
+    expect(mk("submitted", daysAgo(1)).overdueActions).toBe(0); // awaiting Ministry review: open, not overdue
     expect(mk("closed", daysAgo(100)).overdueActions).toBe(0);
     expect(mk("verified", daysAgo(100)).overdueActions).toBe(0);
     expect(mk("open", NOW + DAY_MS).overdueActions).toBe(0);

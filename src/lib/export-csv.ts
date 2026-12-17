@@ -227,9 +227,11 @@ export const COMPLIANCE_EXPORT_COLUMNS: ExportColumn<ComplianceExportRow>[] = [
     value: (r) =>
       r.status === "closed" || r.status === "verified"
         ? "resolved"
-        : r.dueAt < Date.now()
-          ? "overdue"
-          : "open",
+        : r.status === "submitted"
+          ? "awaiting review"
+          : r.dueAt < Date.now()
+            ? "overdue"
+            : "open",
   },
   { header: "Operator response", value: (r) => r.operatorNote ?? "" },
 ];
@@ -239,4 +241,12 @@ export function exportComplianceObligations(
   trigger?: (f: File) => void,
 ): string {
   return downloadFile(csvFile(rows, COMPLIANCE_EXPORT_COLUMNS, "compliance"), trigger);
+}
+
+/** A chart's figures as CSV. Text that a spreadsheet would run as a formula is quoted out. */
+export function chartCsv(name: string, headers: string[], rows: (string | number)[][]): File {
+  const safe = (v: string | number) => (typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v);
+  const columns = headers.map((header, i) => ({ header, value: (r: (string | number)[]) => safe(r[i] ?? "") }));
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "chart";
+  return new File([toCsv(rows, columns)], `${slug}-${new Date().toISOString().slice(0, 10)}.csv`, { type: "text/csv;charset=utf-8" });
 }

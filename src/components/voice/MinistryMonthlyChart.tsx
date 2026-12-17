@@ -1,5 +1,6 @@
 // Stacked columns of Ministry worker reports per month, split by group. Figures come from the
 // same mg_mv_trends result the panel already loaded. Counts only: no report text or identity.
+import { compactTick } from "@/lib/chart-labels";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import {
   ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig,
@@ -31,7 +32,7 @@ export function MinistryMonthlyChart({ months }: { months: MinistryTrends["month
             <BarChart data={rows} barSize={BAR_SIZE} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="month" tickLine={false} axisLine={false} interval="preserveStartEnd" tick={{ fontSize: 10 }} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
               {KEYS.map((k, i) => (

@@ -22,6 +22,7 @@
 // Both paths keep the invariant score ≡ Σ factor points under ANY config.
 // ---------------------------------------------------------------------------
 
+import { isFatalIncident } from "./incident-rules";
 import { canAccessSite } from "./types";
 import { LEGACY_RISK_CONFIG, type RiskConfigSettings } from "./risk-config";
 import type {
@@ -144,6 +145,7 @@ export function countsFromInputs(
       c.siteId === siteId &&
       c.status !== "closed" &&
       c.status !== "verified" &&
+      c.status !== "submitted" &&
       c.dueAt < now
     )
       counts.overdueCAs += 1;
@@ -155,7 +157,7 @@ export function countsFromInputs(
   }
   for (const i of inputs.incidents) {
     if (i.siteId !== siteId) continue;
-    if (i.type === "fatality") counts.fatalityIncidents += 1;
+    if (isFatalIncident(i)) counts.fatalityIncidents += 1;
     else if (i.severity === "critical" || i.severity === "high")
       counts.seriousIncidents += 1;
   }
@@ -365,6 +367,7 @@ export function computeRiskFactors(
           c.siteId === siteId &&
           c.status !== "closed" &&
           c.status !== "verified" &&
+          c.status !== "submitted" &&
           c.dueAt < now,
       )
       .map((c) => c._id),
@@ -372,13 +375,13 @@ export function computeRiskFactors(
       .filter((c) => c.siteId === siteId && isLateClosed(c, windowStart, now))
       .map((c) => c._id),
     fatalities: inputs.incidents
-      .filter((i) => i.siteId === siteId && i.type === "fatality")
+      .filter((i) => i.siteId === siteId && isFatalIncident(i))
       .map((i) => i._id),
     seriousIncidents: inputs.incidents
       .filter(
         (i) =>
           i.siteId === siteId &&
-          i.type !== "fatality" &&
+          !isFatalIncident(i) &&
           (i.severity === "critical" || i.severity === "high"),
       )
       .map((i) => i._id),

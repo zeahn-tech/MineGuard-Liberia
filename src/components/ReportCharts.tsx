@@ -5,7 +5,9 @@
 // chart is a role="img" summary rather than the only source of a figure.
 // Colours are fixed hex pairs (light / dark) so they print the same everywhere.
 // ---------------------------------------------------------------------------
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
+import { shortLabel, compactTick } from "@/lib/chart-labels";
+import { segmentLabel } from "@/components/segment-label";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
 import { WrappedTick } from "@/components/chart-ticks";
 import { MIN_CATEGORY_PX, TICK_AREA_HEIGHT } from "@/lib/chart-labels";
 import {
@@ -23,7 +25,7 @@ import { countyChartRows, positionSplitRows, riskBarRows } from "@/lib/report-ch
 const COUNTY_CONFIG = {
   incidents: { label: "Incidents", theme: { light: "#013f72", dark: "#5b9bd5" } },
   criticalFindings: { label: "Critical findings", theme: { light: "#b91c1c", dark: "#f87171" } },
-  overdueActions: { label: "Overdue actions", theme: { light: "#b45309", dark: "#f59e0b" } },
+  overdueActions: { label: "Overdue actions (today)", theme: { light: "#b45309", dark: "#f59e0b" } },
 } satisfies ChartConfig;
 
 const RISK_CONFIG = {
@@ -40,7 +42,7 @@ export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCou
   return (
     <figure className="mb-3 min-w-0 print:break-inside-avoid">
       <figcaption className="mb-1 text-xs text-muted-foreground">
-        Counties with the most activity (top {rows.length}). Fatalities and site counts are in the table below.
+        Counties with the most activity (top {rows.length}). Incidents and findings cover the chosen dates; overdue actions are as of today. Fatalities and site counts are in the table below.
       </figcaption>
       <div className="max-w-full overflow-x-auto">
         <div role="img" aria-label={`Counties compared. ${summary}`} style={{ minWidth: Math.max(448, rows.length * Math.max(3 * BAR_SIZE + 20, MIN_CATEGORY_PX) + 40) }}>
@@ -48,7 +50,7 @@ export function CountyReportChart({ byCounty }: { byCounty: SummaryReport["byCou
             <BarChart data={rows} barSize={BAR_SIZE} barGap={2} barCategoryGap={16} margin={{ top: 16, right: 4, bottom: 0, left: -16 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="county" tickLine={false} axisLine={false} interval={0} height={TICK_AREA_HEIGHT} tick={<WrappedTick />} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+              <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
               {(["incidents", "criticalFindings", "overdueActions"] as const).map((k) => (
@@ -87,7 +89,7 @@ export function RiskSitesChart({ topRiskSites }: { topRiskSites: SummaryReport["
             axisLine={false}
             interval={0}
             tick={{ fontSize: 10 }}
-            tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v)}
+            tickFormatter={(v: string) => shortLabel(v, 22)}
           />
           <ChartTooltip content={<ChartTooltipContent hideLabel />} />
           <Bar dataKey="value" fill="var(--color-value)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
@@ -110,10 +112,17 @@ export function PositionReportChart({ position }: { position: Record<string, num
     `Sites: ${rows[0].a} active, ${rows[0].b} not active`,
     `Corrective actions: ${rows[1].a} overdue, ${rows[1].b} open within deadline`,
   ].join("; ");
+  // Each bar's two parts mean different things, so each has its own colour and legend entry.
   const config = {
-    a: { label: "Active sites / overdue actions", theme: COLORS.navy },
-    b: { label: "Other sites / actions within deadline", theme: COLORS.gray },
+    a: { label: "First part", theme: COLORS.navy },
+    b: { label: "Second part", theme: COLORS.gray },
+    active: { label: "Active sites", theme: COLORS.teal },
+    other: { label: "Other sites", theme: COLORS.gray },
+    overdue: { label: "Overdue actions", theme: COLORS.red },
+    within: { label: "Actions within deadline", theme: COLORS.navy },
   } satisfies ChartConfig;
+  const fills = { a: ["active", "overdue"], b: ["other", "within"] } as const;
+  const legend = ["active", "other", "overdue", "within"] as const;
   return (
     <div role="img" aria-label={`Position. ${summary}`} className="mb-3 min-w-0 print:break-inside-avoid">
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height: rowsHeight(rows.length) + 24 }}>
@@ -121,16 +130,24 @@ export function PositionReportChart({ position }: { position: Record<string, num
           <CartesianGrid horizontal={false} />
           <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
           <YAxis type="category" dataKey="label" width={110} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-          <ChartTooltip content={<ChartTooltipContent />} />
-          <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-4 gap-y-1" />} />
-          <Bar dataKey="a" stackId="p" fill="var(--color-a)" isAnimationActive={false}>
-            <LabelList dataKey="a" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
+                    <Bar dataKey="a" stackId="p" isAnimationActive={false}>
+            {rows.map((r, i) => <Cell key={r.label} fill={`var(--color-${fills.a[i]})`} />)}
+            <LabelList dataKey="a" content={segmentLabel} />
           </Bar>
-          <Bar dataKey="b" stackId="p" fill="var(--color-b)" radius={[0, 2, 2, 0]} isAnimationActive={false}>
-            <LabelList dataKey="b" position="insideLeft" fontSize={10} fill="#fff" formatter={(v: number) => (v > 0 ? v : "")} />
+          <Bar dataKey="b" stackId="p" radius={[0, 2, 2, 0]} isAnimationActive={false}>
+            {rows.map((r, i) => <Cell key={r.label} fill={`var(--color-${fills.b[i]})`} />)}
+            <LabelList dataKey="b" content={segmentLabel} />
           </Bar>
         </BarChart>
       </ChartContainer>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {legend.map((k) => (
+          <li key={k} className="flex items-center gap-1.5">
+            <span aria-hidden className="inline-block size-2.5 rounded-sm bg-[var(--l)] dark:bg-[var(--d)]" style={{ "--l": config[k].theme.light, "--d": config[k].theme.dark } as React.CSSProperties} />
+            {config[k].label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

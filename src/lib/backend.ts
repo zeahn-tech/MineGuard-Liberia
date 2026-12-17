@@ -15,6 +15,8 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
+import { deathsOf } from "./incident-rules";
+import { auditActivityFrom, parseAuditActivity, type AuditActivity } from "./workflow-charts";
 import { parsePushAdoption, type PushAdoptionSummary } from "./workflow-charts";
 import {
   parseNavAttention,
@@ -1194,6 +1196,12 @@ export interface CommandCenterStats {
   inspectionCoveragePct: number;
   countyCounts: Record<string, number>;
   incidentTypes: Record<string, number>;
+  // From migration 0110; absent on a database that has not had it applied yet.
+  findingsOpen?: number;
+  correctiveActionsAwaitingReview?: number;
+  envAlertsByCategory?: Record<string, number>;
+  communityByStatus?: Record<string, number>;
+  communityByCategory?: Record<string, number>;
 }
 
 /** SEC-4 — field-by-field coercion for the mg_command_center_stats RPC
@@ -1239,6 +1247,15 @@ function mapCommandCenterStats(
     inspectionCoveragePct: n(r.inspectionCoveragePct),
     countyCounts: m(r.countyCounts),
     incidentTypes: m(r.incidentTypes),
+    ...(r.findingsOpen === undefined
+      ? {}
+      : {
+          findingsOpen: n(r.findingsOpen),
+          correctiveActionsAwaitingReview: n(r.correctiveActionsAwaitingReview),
+          envAlertsByCategory: m(r.envAlertsByCategory),
+          communityByStatus: m(r.communityByStatus),
+          communityByCategory: m(r.communityByCategory),
+        }),
   };
 }
 
@@ -6428,13 +6445,8 @@ export const api = {
         const openCa = visCas.filter(
           (c) => c.status !== "closed" && c.status !== "verified",
         );
-        const overdueCa = openCa.filter((c) => c.dueAt < now);
-        const fatalities = visIncidents
-          .filter((i) => i.type === "fatality")
-          .reduce(
-            (a, i) => a + (i.fatalities ?? (i.type === "fatality" ? 1 : 0)),
-            0,
-          );
+        const overdueCa = openCa.filter((c) => c.status !== "submitted" && c.dueAt < now);
+        const fatalities = visIncidents.reduce((a, i) => a + deathsOf(i), 0);
         const envAlerts = visEnv.filter(
           (o) =>
             o.status !== "resolved" &&
@@ -6477,9 +6489,19 @@ export const api = {
           ).length,
           correctiveActionsOpen: openCa.length,
           correctiveActionsOverdue: overdueCa.length,
+          correctiveActionsAwaitingReview: openCa.filter((c) => c.status === "submitted").length,
           incidentsTotal: visIncidents.length,
           fatalities,
+          findingsOpen: visFindings.filter(
+            (f) => f.status === "open" || f.status === "acknowledged",
+          ).length,
           envAlerts: envAlerts.length,
+          envAlertsByCategory: countBy(
+            envAlerts as unknown as { [k: string]: unknown }[],
+            "category",
+          ),
+          communityByStatus: countBy(reports as unknown as { [k: string]: unknown }[], "status"),
+          communityByCategory: countBy(reports as unknown as { [k: string]: unknown }[], "category"),
           envByCategory: countBy(
             visEnv as unknown as { [k: string]: unknown }[],
             "category",
@@ -6504,6 +6526,27 @@ export const api = {
         "environmental_observations",
         "community_reports",
       ]),
+
+    /** Audit entries per UTC day and the most frequent actions, counted over the whole window. */
+    auditActivity: () =>
+      live<AuditActivity | null>(async () => {
+        const user = await requireAuthed();
+        if (!isStaffRole(user.role)) return null;
+        const { data, error } = await supabase.rpc("mg_audit_activity", { p_days: 14 });
+        if (!error) return parseAuditActivity(data);
+        // Database without migration 0110 yet: read every entry of the window, in pages.
+        console.warn("[backend] mg_audit_activity unavailable — paged fallback:", error.message ?? String(error));
+        const since = Math.floor(Date.now() / 86_400_000) * 86_400_000 - 13 * 86_400_000;
+        const rows = await pagedRows<{ created_at: string; action: string }>((from, to) =>
+          supabase
+            .from("audit_log")
+            .select("created_at,action")
+            .gte("created_at", new Date(since).toISOString())
+            .order("id", { ascending: true })
+            .range(from, to),
+        );
+        return auditActivityFrom(rows.map((r) => ({ createdAt: Date.parse(r.created_at), action: r.action })), Date.now());
+      }, ["audit_log"]),
 
     recentAuditLog: () =>
       live<AuditEntry[]>(async () => {

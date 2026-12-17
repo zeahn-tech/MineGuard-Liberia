@@ -21,7 +21,7 @@ describe("corrective action counts", () => {
     { status: "open" as const, dueAt: NOW - DAY }, // overdue
     { status: "in_progress" as const, dueAt: NOW - 2 * DAY }, // overdue
     { status: "escalated" as const, dueAt: NOW - 5 * DAY }, // overdue, not answerable
-    { status: "submitted" as const, dueAt: NOW - DAY }, // answered: never overdue
+    { status: "submitted" as const, dueAt: NOW - DAY }, // awaiting review: not overdue
     { status: "verified" as const, dueAt: NOW - DAY },
     { status: "closed" as const, dueAt: NOW - DAY },
   ];

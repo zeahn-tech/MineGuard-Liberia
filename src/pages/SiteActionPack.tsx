@@ -6,6 +6,7 @@
 // side sees exactly what its role already sees; a company member who may not work corrective actions
 // gets the same honest empty list as everywhere else.
 // ---------------------------------------------------------------------------
+import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
@@ -62,6 +63,7 @@ export default function SiteActionPack() {
                 </div>
               ))}
             </dl>
+              <MetricDefinitions keys={["openActions"]} />
 
             {pack.rows.length === 0 ? (
               <EmptyState title="No corrective actions for this site" why="A corrective action appears here when an inspection finding requires one. If you expected to see some, your role may not work corrective actions, or none have been opened for this site." />

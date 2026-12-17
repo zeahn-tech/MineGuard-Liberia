@@ -7,6 +7,7 @@
 // the company. Site visibility follows the administrator's own scope as always.
 // ---------------------------------------------------------------------------
 
+import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
@@ -85,6 +86,7 @@ export default function CompanyDetail() {
                   </div>
                 ))}
               </dl>
+              <MetricDefinitions keys={["openActions"]} />
               {snapshot.attention.length > 0 ? (
                 <div>
                   <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Needs attention first</p>

@@ -7,6 +7,8 @@
 // equivalent (a table) so the same figures are available without sight.
 // ---------------------------------------------------------------------------
 
+import { compactTick } from "@/lib/chart-labels";
+import { ChartCsv } from "@/components/ChartCsv";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
@@ -18,9 +20,9 @@ import { TREND_METRICS, trendMetricLabel, type TrendBucket, type TrendMetric } f
 import { Skeleton } from "@/components/ui/skeleton";
 
 const BUCKETS: { key: TrendBucket; label: string }[] = [
-  { key: "day", label: "Daily (30 days)" },
-  { key: "week", label: "Weekly (12 weeks)" },
-  { key: "month", label: "Monthly (12 months)" },
+  { key: "day", label: "Daily" },
+  { key: "week", label: "Weekly" },
+  { key: "month", label: "Monthly" },
 ];
 
 function bucketLabel(iso: string, bucket: TrendBucket): string {
@@ -35,7 +37,11 @@ export default function TrendsPanel() {
   const [metric, setMetric] = useState<TrendMetric>("incidents");
   const [bucket, setBucket] = useState<TrendBucket>("month");
 
-  const series = useQuery(api.stats.trendSeries, { metric, bucket });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  // Both dates, in order, or the default window.
+  const range = from && to && from <= to ? { from, to } : {};
+  const series = useQuery(api.stats.trendSeries, { metric, bucket, ...range });
   // The geographic view compares the SAME window with the one before it.
   const geo = useQuery(
     api.stats.trendGeo,
@@ -80,6 +86,21 @@ export default function TrendsPanel() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-end gap-3 text-xs text-muted-foreground">
+        {([["From", from, setFrom], ["To", to, setTo]] as const).map(([name, value, set]) => (
+          <label key={name} className="flex items-center gap-2">
+            {name}
+            <input type="date" value={value} onChange={(e) => set(e.target.value)} className="min-h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground" />
+          </label>
+        ))}
+        {(from || to) && (
+          <button type="button" className="min-h-8 underline underline-offset-2" onClick={() => { setFrom(""); setTo(""); }}>
+            Reset dates
+          </button>
+        )}
+        <p>{from && to && from > to ? "“From” must be before “To”." : "Without dates: the last 30 days, 12 weeks or 12 months."}</p>
+      </div>
+
       {series === undefined ? (
         <div role="status" aria-busy="true" className="space-y-2 py-4">
           <span className="sr-only">Loading trend…</span>
@@ -100,7 +121,7 @@ export default function TrendsPanel() {
                 <BarChart data={data} barSize={BAR_SIZE} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                  <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Bar dataKey="value" fill="var(--color-value)" radius={[2, 2, 0, 0]} isAnimationActive={false} />
                 </BarChart>
@@ -108,13 +129,14 @@ export default function TrendsPanel() {
                 <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
+                  <YAxis tickFormatter={compactTick} allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <Line type="monotone" dataKey="value" stroke="var(--color-value)" strokeWidth={2} dot={{ r: 2.5 }} activeDot={{ r: 5 }} isAnimationActive={false} />
                 </LineChart>
               )}
             </ChartContainer>
           </div>
+          <ChartCsv name={`${label} per ${bucket}`} headers={["Period starting", label]} rows={series.points.map((p) => [p.bucket, p.value])} />
           <details className="text-xs">
             <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
             <div className="mt-2 overflow-x-auto"><table className="w-full">

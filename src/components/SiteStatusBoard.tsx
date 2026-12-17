@@ -573,7 +573,7 @@ function BoardCharts({
         <SeverityChart data={sev} />
       </ChartCard>
 
-      <ChartCard title={`Sites with most incidents (${periodLabel})`}>
+      <ChartCard title={`Sites with most incidents (${periodLabel})`} note={rows.filter((r) => r.incidentsInPeriod > 0).length > topSites.length ? `Top ${topSites.length} of ${rows.filter((r) => r.incidentsInPeriod > 0).length} sites with incidents.` : undefined}>
         {topSites.length === 0 ? (
           none
         ) : (

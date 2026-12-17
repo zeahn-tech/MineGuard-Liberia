@@ -62,10 +62,11 @@ describe("incidentsOverTime", () => {
     expect(points.reduce((n, p) => n + p.fatalities, 0)).toBe(1);
     expect(points.some((p) => p.incidents === 0)).toBe(true);
   });
-  test("all time is monthly and capped at 36 buckets", () => {
+  test("all time switches to years past 36 months, so nothing is left out", () => {
     const { bucket, points } = incidentsOverTime([inc({ occurredAt: at(2015, 1, 1) })], NOW, "all");
-    expect(bucket).toBe("month");
-    expect(points.length).toBe(36);
+    expect(bucket).toBe("year");
+    expect(points.length).toBe(new Date(NOW).getFullYear() - 2015 + 1);
+    expect(points.reduce((n, p) => n + p.incidents, 0)).toBe(1);
   });
   test("all time never draws fewer than six months, so a young company still gets a timeline", () => {
     const one = incidentsOverTime([inc({ occurredAt: at(2026, 11, 20) })], NOW, "all");
@@ -174,7 +175,7 @@ describe("findings breakdowns", () => {
 
 describe("corrective-action analytics", () => {
   const ca = (over: object) => ({ status: "open" as const, dueAt: NOW + DAY_MS, createdAt: NOW - 40 * DAY_MS, ...over });
-  test("ageing bands count only outstanding actions", () => {
+  test("ageing bands leave out answers awaiting review", () => {
     const rows = caAgeing(
       [
         ca({}),

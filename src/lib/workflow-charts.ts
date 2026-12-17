@@ -247,3 +247,26 @@ export function companyStatusCounts(companies: { status: "pending_review" | "app
   const order: [string, string][] = [["pending_review", "Pending review"], ["approved", "Approved"], ["suspended", "Suspended"], ["deactivated", "Deactivated"]];
   return order.map(([k, label]) => ({ key: k, label, value: companies.filter((c) => c.status === k).length }));
 }
+
+export interface AuditActivity { total: number; days: { label: string; entries: number }[]; actions: CountRow[] }
+
+const actionLabel = (a: string) => a.replace(/[._]/g, " ").replace(/^./, (c) => c.toUpperCase());
+
+/** The same summary as mg_audit_activity, from entries already read. */
+export function auditActivityFrom(entries: { createdAt: number; action: string }[], now: number): AuditActivity {
+  const days = auditByDay(entries, now);
+  const first = Math.floor(now / DAY) * DAY - 13 * DAY;
+  const inWindow = entries.filter((e) => e.createdAt >= first && e.createdAt <= now);
+  return { total: inWindow.length, days, actions: auditTopActions(inWindow) };
+}
+
+/** Parses the migration-0110 response; anything unexpected becomes null so nothing is drawn from guesswork. */
+export function parseAuditActivity(raw: unknown): AuditActivity | null {
+  const r = raw as { total?: unknown; days?: unknown; actions?: unknown } | null;
+  if (!r || typeof r.total !== "number" || !Array.isArray(r.days) || !Array.isArray(r.actions)) return null;
+  return {
+    total: r.total,
+    days: (r.days as { day: string; entries: number }[]).map((d) => ({ label: `${Number(d.day.slice(8, 10))}/${Number(d.day.slice(5, 7))}`, entries: d.entries })),
+    actions: (r.actions as { action: string; n: number }[]).map((a) => ({ key: a.action, label: actionLabel(a.action), value: a.n })),
+  };
+}

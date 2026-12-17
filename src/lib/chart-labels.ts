@@ -17,3 +17,13 @@ export function wrapLabel(label: string, maxChars = 11, maxLines = 3): string[] 
   if (lines.length > maxLines) out[maxLines - 1] = out[maxLines - 1].replace(/.?$/, "…");
   return out.map((l) => (l.length > maxChars + 2 ? l.slice(0, maxChars + 1) + "…" : l));
 }
+
+/** Shortens from the middle, so names that share a long beginning ("… Company 1", "… Company 2") stay apart. */
+export function shortLabel(v: string, max: number): string {
+  if (v.length <= max) return v;
+  const tail = Math.floor((max - 1) / 2);
+  return `${v.slice(0, max - 1 - tail).trimEnd()}…${v.slice(v.length - tail).trimStart()}`;
+}
+
+/** Axis numbers that fit: 100000 → "100K". */
+export const compactTick = (v: number): string => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(v);
