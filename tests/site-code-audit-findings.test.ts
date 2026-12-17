@@ -4,13 +4,21 @@
 //   G-2 impossible grace date · G-3 grace audit   (G-1, re-applying after deleting the setting, is in site-code-idempotency.test.ts)
 // Everything rolls back (withRole). PGlite is one connection: real parallelism is proved in site-code-concurrency.pg.test.ts.
 // ---------------------------------------------------------------------------
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 beforeAll(async () => {
   f = await getFixture();
-  await getDb();
+  const db = await getDb();
+  // Other files replay migrations 0033..0039 on the shared database, which puts back old site-request, company and
+  // county functions; which files run first varies between CI runners. Re-assert the chain (idempotent), as
+  // site-code-0066 does, so these tests always run against the definitions they describe.
+  for (const m of ["0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]) {
+    await db.exec(readFileSync(join(import.meta.dir, "..", "supabase", "migrations", m), "utf8"));
+  }
 });
 
 async function fails(p: Promise<unknown>): Promise<string> {
