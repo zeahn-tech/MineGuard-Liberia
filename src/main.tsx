@@ -28,6 +28,7 @@ import {
   Join,
   Landing,
   LicenceExpiry,
+  ScheduledExports,
   MyFeedback,
   MyReports,
   NotFound,
@@ -147,6 +148,7 @@ createRoot(document.getElementById("root")!).render(
             >
               <Route index element={<Companies />} />
               <Route path="licences" element={<LicenceExpiry />} />
+              <Route path="exports" element={<ScheduledExports />} />
               {/* the registrar's own password + authenticator (MFA) settings */}
               <Route path="security" element={<OperatorSecurity />} />
               <Route path="profile" element={<ProfileSettings />} />

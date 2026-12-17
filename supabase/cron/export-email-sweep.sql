@@ -1,0 +1,25 @@
+-- OPTIONAL scheduler for scheduled exports by email (not applied by migrations). Review before running.
+-- Without it: schedules can be created and show their next run, but nothing is ever emailed.
+-- Requires pg_cron + pg_net (Supabase: Database -> Extensions) and the edge function secrets (see docs/32_SCHEDULED_EXPORTS.MD):
+-- EXPORT_EMAIL_SECRET (its OWN secret), RESEND_API_KEY, EXPORT_EMAIL_FROM.
+--
+-- BEFORE creating anything, look at what already exists (never overwrite a job you have not read):
+--   select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%';
+--
+-- Replace the two placeholders, then run once in the SQL editor. Every 15 minutes it asks the function to send whatever is due
+-- (schedules run at 06:00 UTC; each is claimed once, so a short interval never sends twice).
+--
+-- select cron.schedule(
+--   'mineguard-export-email-sweep',
+--   '*/15 * * * *',
+--   $$ select net.http_post(
+--        url     := 'https://<PROJECT-REF>.supabase.co/functions/v1/export-email',
+--        headers := jsonb_build_object('Content-Type','application/json','x-sweep-secret','<EXPORT_EMAIL_SECRET>'),
+--        body    := '{}'::jsonb,
+--        timeout_milliseconds := 45000
+--      ) $$
+-- );
+--
+-- Stop it:  select cron.unschedule('mineguard-export-email-sweep');
+-- NOTE: the secret is stored in cron.job; restrict who can read that table. Rotate by changing the function secret and re-creating the job.
+-- Monitor:  select * from net._http_response order by created desc limit 10;

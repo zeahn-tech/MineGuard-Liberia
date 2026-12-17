@@ -43,6 +43,18 @@ export const MINISTRY_GUIDES: HelpGuide[] = [
     ],
   },
   {
+    id: "scheduled-exports",
+    title: "Get a report by email on a schedule",
+    menu: "Scheduled Exports",
+    to: "/portal/exports",
+    who: "Administrators (company oversight and licence register) and supervisors (licence register). Registrars use the same screen in their own workspace.",
+    steps: [
+      "Open Scheduled Exports, choose the report, how often, and the weekday or day of the month.",
+      "The CSV is emailed at 06:00 Liberia time, only to the address you sign in with. There is no way to send it to anyone else.",
+      "Switch a schedule off or delete it at any time. If you lose the right to a report, the schedule switches itself off and says why.",
+    ],
+  },
+  {
     id: "verify-action",
     title: "Verify or close a corrective action",
     menu: "Corrective Actions",

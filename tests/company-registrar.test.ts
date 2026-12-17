@@ -226,11 +226,11 @@ describe("registrar UI contracts (routing only; the database is the boundary)", 
     expect(l).toContain("if (!(await signOut())) return;"); // a cancelled push prompt keeps the person signed in
     expect(l).toContain('navigate("/")');
   });
-  test("the registrar navigation lists exactly Companies, Licence Expiry (0111), My Profile and Account Security — no staff destinations", () => {
+  test("the registrar navigation lists exactly Companies, Licence Expiry (0111), Scheduled Exports (0112), My Profile and Account Security — no staff destinations", () => {
     const l = read("src/pages/RegistryLayout.tsx");
     const to = [...l.matchAll(/\{ to: "([^"]+)"/g)].map((m) => m[1]);
     // (My Profile is the person's own page; it exposes nothing about companies or records)
-    expect(to).toEqual(["/registry", "/registry/licences", "/registry/profile", "/registry/security"]);
+    expect(to).toEqual(["/registry", "/registry/licences", "/registry/exports", "/registry/profile", "/registry/security"]);
     expect(l).not.toContain("/portal");
     expect(l).not.toContain("/operate");
   });
