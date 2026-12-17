@@ -14,3 +14,13 @@ describe("file downloads", () => {
     expect(own.sort()).toEqual(["lib/deliver-file.ts", "lib/signed-link.ts"]);
   });
 });
+
+describe("phone sharing", () => {
+  test("the shared file has a bare MIME type and the same content", async () => {
+    const { shareable } = await import("../src/lib/deliver-file");
+    const out = shareable(new File(["a,b\n1,2\n"], "x.csv", { type: "text/csv;charset=utf-8" }));
+    expect(out.type.startsWith("text/csv")).toBe(true);
+    expect(out.name).toBe("x.csv");
+    expect(await out.text()).toBe("a,b\n1,2\n");
+  });
+});
