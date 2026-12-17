@@ -3,6 +3,7 @@ import { useSpin } from "@/hooks/use-spin";
 import { Siren,
   BookOpen,
   CalendarClock,
+  Mail,
   CircleHelp,
   ClipboardCheck,
 } from "lucide-react";
@@ -110,6 +111,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/sites", label: "Mining Sites", icon: Landmark },
   // The printable Summary Report is reached from Company Oversight; it keeps this row lit.
   { to: "/portal/licences", label: "Licence Expiry", icon: CalendarClock, reviewerOnly: true },
+  { to: "/portal/exports", label: "Scheduled Exports", icon: Mail, reviewerOnly: true },
   { to: "/portal/oversight", label: "Company Oversight", icon: Eye, alsoActive: ["/portal/reports"] },
   { to: "/portal/map", label: "National Map", icon: Map },
   { to: "/portal/companies", label: "Companies", icon: Building2, adminOnly: true },

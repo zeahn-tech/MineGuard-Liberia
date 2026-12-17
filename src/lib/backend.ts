@@ -2463,6 +2463,22 @@ export interface CompanyLicenceStatus {
   expiryState: "none" | "valid" | "expiring_soon" | "expired";
   expiryDaysLeft: number | null;
 }
+/** A scheduled CSV export delivered to the owner's own sign-in email (0112). */
+export type ExportReport = "company_oversight" | "licence_expiry";
+export interface ExportSchedule {
+  id: string;
+  report: ExportReport;
+  frequency: "weekly" | "monthly";
+  /** ISO weekday, 1 = Monday ... 7 = Sunday (weekly only). */
+  weekday: number | null;
+  /** Day of the month, 1-28 (monthly only). */
+  monthDay: number | null;
+  enabled: boolean;
+  nextRunAt: number;
+  lastRunAt: number | null;
+  lastStatus: "sending" | "sent" | "failed" | "blocked" | null;
+  lastError: string | null;
+}
 /** One row of the Ministry's licence expiry register (0111). */
 export interface LicenceExpiryRow {
   organizationId: string;
@@ -2488,6 +2504,9 @@ const INVITE_ERRORS: Record<string, string> = {
   LICENCE_CLEAR_BLOCKED: "A licence number cannot be removed; correct it with a reason instead.",
   LICENCE_VIA_FUNCTION_ONLY: "Licence numbers are changed through the registrar screen, which records who and why.",
   NOT_FOUND: "That company could not be found.",
+  INVALID: "Check the schedule details and try again.",
+  LIMIT: "You can keep at most 5 scheduled exports. Delete one first.",
+  DUPLICATE: "You already have that schedule.",
   NO_LICENCE: "Record the company's licence number first. An expiry date belongs to a licence.",
   INVALID_DATE: "Choose a date within the last 5 years and the next 20 years.",
   ORG_NOT_APPROVED: "Only an approved company can receive an administrator.",
@@ -2734,6 +2753,51 @@ export const api = {
         },
         ["organizations", "sites", "corrective_actions", "incidents", "inspections"],
       ),
+  },
+
+  /** Scheduled exports by email (migration 0112). Everything is the caller's own; every call is re-checked by the database. */
+  exportSchedules: {
+    mine: () =>
+      live<ExportSchedule[]>(
+        async () => {
+          await requireAuthed(true);
+          const { data, error } = await supabase.rpc("mg_export_schedules_mine");
+          if (error) throw backendError(error);
+          return ((data ?? []) as AnyRow[]).map((r) => ({
+            id: String(r.id),
+            report: r.report === "licence_expiry" ? "licence_expiry" : "company_oversight",
+            frequency: r.frequency === "monthly" ? "monthly" : "weekly",
+            weekday: typeof r.weekday === "number" ? r.weekday : null,
+            monthDay: typeof r.month_day === "number" ? r.month_day : null,
+            enabled: r.enabled === true,
+            nextRunAt: Date.parse(String(r.next_run_at)),
+            lastRunAt: r.last_run_at ? Date.parse(String(r.last_run_at)) : null,
+            lastStatus: r.last_status === "sending" || r.last_status === "sent" || r.last_status === "failed" || r.last_status === "blocked" ? r.last_status : null,
+            lastError: typeof r.last_error === "string" ? r.last_error : null,
+          }));
+        },
+        ["export_schedules"],
+      ),
+    create: async (args: { report: ExportReport; frequency: "weekly" | "monthly"; weekday?: number; monthDay?: number }): Promise<void> => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_export_schedule_save", {
+        p_report: args.report, p_frequency: args.frequency, p_weekday: args.weekday ?? null, p_month_day: args.monthDay ?? null,
+      });
+      if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("export_schedules");
+    },
+    setEnabled: async (args: { id: string; enabled: boolean }): Promise<void> => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_export_schedule_set_enabled", { p_id: args.id, p_enabled: args.enabled });
+      if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("export_schedules");
+    },
+    remove: async (args: { id: string }): Promise<void> => {
+      await requireAuthed();
+      const { error } = await supabase.rpc("mg_export_schedule_delete", { p_id: args.id });
+      if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("export_schedules");
+    },
   },
 
   /** Administrators finding and removing people (migration 0039). Every call is re-checked by the database. */

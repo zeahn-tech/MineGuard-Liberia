@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { RouteBoundary } from "@/components/RouteBoundary";
 import { useIntentLink } from "@/lib/route-preload";
-import { Building2, CalendarClock, LogOut, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
+import { Building2, CalendarClock, LogOut, Mail, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLayout";
@@ -40,6 +40,7 @@ import { sectionJump } from "@/lib/utils";
 const NAV: { to: string; label: string; icon: typeof Building2; end?: boolean }[] = [
   { to: "/registry", label: "Companies", icon: Building2, end: true },
   { to: "/registry/licences", label: "Licence Expiry", icon: CalendarClock },
+  { to: "/registry/exports", label: "Scheduled Exports", icon: Mail },
   { to: "/registry/profile", label: "My Profile", icon: UserRound },
   { to: "/registry/security", label: "Account Security", icon: ShieldEllipsis },
 ];
