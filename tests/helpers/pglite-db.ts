@@ -140,6 +140,14 @@ end $$;
 
 let dbPromise: Promise<PGlite> | null = null;
 
+/** Every function in `public` that the clean migration chain defines (own functions only, not extensions'). */
+const PUBLIC_FUNCTIONS_SQL = `
+  select p.oid::regprocedure::text as sig
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind in ('f', 'p')
+     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`;
+let baselineFunctions: Set<string> | null = null;
+
 /** Boots the database once per test process: stub → migrations in order. */
 export function getDb(): Promise<PGlite> {
   if (!dbPromise) {
@@ -161,10 +169,43 @@ export function getDb(): Promise<PGlite> {
           );
         }
       }
+      baselineFunctions = new Set(((await db.query(PUBLIC_FUNCTIONS_SQL)).rows as { sig: string }[]).map((r) => r.sig));
       return db;
     })();
   }
   return dbPromise;
+}
+
+/**
+ * Test files share ONE database per process, and many of them replay older migrations into it (to re-assert an object they rely
+ * on). Replaying an old migration can bring back a function SIGNATURE that a later migration dropped — e.g. 0054 recreates
+ * mg_assign_member_site(uuid, uuid), which 0080 dropped — and a function created that way carries Postgres' default EXECUTE for
+ * PUBLIC, so `security_posture.sql` then finds anon able to run it and every test that asserts a clean posture fails, depending on
+ * which file the runner happened to schedule first (a clean build passes; a build after a replay does not). A real deployment
+ * applies each migration once, in order, so this never exists in production.
+ *
+ * This drops every function in `public` that the clean chain does not define, restoring the state a real deployment has.
+ * Returns the signatures it removed (empty when nothing had leaked).
+ */
+export async function restoreBaselineFunctions(db?: PGlite): Promise<string[]> {
+  const d = db ?? (await getDb());
+  if (!baselineFunctions) return [];
+  const stray = ((await d.query(PUBLIC_FUNCTIONS_SQL)).rows as { sig: string }[]).map((r) => r.sig).filter((sig) => !baselineFunctions!.has(sig));
+  const dropped: string[] = [];
+  for (const sig of stray) {
+    try {
+      await d.exec(`drop function ${sig}`); // no CASCADE: a stray overload nothing depends on is dropped, anything else is left alone
+      dropped.push(sig);
+    } catch { /* something depends on it: not a leaked overload, leave it */ }
+  }
+  return dropped;
+}
+
+/** Replays migration files on the shared database, then removes any function signature the replay resurrected. */
+export async function replayMigrations(files: string[], db?: PGlite): Promise<void> {
+  const d = db ?? (await getDb());
+  for (const file of files) await d.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+  await restoreBaselineFunctions(d);
 }
 
 export type Row = Record<string, unknown>;

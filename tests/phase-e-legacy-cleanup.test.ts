@@ -8,7 +8,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { getDb, getFixture, restoreBaselineFunctions, withRole, type Runner } from "./helpers/pglite-db";
 
 const root = join(import.meta.dir, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -27,7 +27,9 @@ const later = [
 const exec = async (sql: string) => void (await (await getDb()).exec(sql));
 const as = (run: Runner, uid: string) => run(`select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', true)`);
 let f: Awaited<ReturnType<typeof getFixture>>;
-beforeAll(async () => { f = await getFixture(); });
+// Other files replay older migrations on the shared database; drop any function signature that leaked from one so "a clean build
+// passes the posture check" and the fingerprint comparisons below do not depend on which file the runner scheduled first.
+beforeAll(async () => { f = await getFixture(); await restoreBaselineFunctions(); });
 
 const REPO_TRIGGERS = [
   ["corrective_actions", "corrective_actions_guard"], ["corrective_actions", "corrective_actions_stamp"],

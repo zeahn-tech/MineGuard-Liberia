@@ -5,7 +5,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { getDb, getFixture, restoreBaselineFunctions, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const root = join(import.meta.dir, "..");
@@ -128,6 +128,7 @@ describe("developer inbox", () => {
 describe("security posture", () => {
   test("the posture check still passes", async () => {
     const db = await getDb();
+    await restoreBaselineFunctions(db); // drop functions leaked by other files' migration replays
     await db.exec(read("supabase/checks/security_posture.sql"));
   });
 });
