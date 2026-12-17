@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, withRole } from "./helpers/pglite-db";
+import { getDb, restoreBaselineFunctions, withRole } from "./helpers/pglite-db";
 
 const root = join(import.meta.dir, "..");
 const check = readFileSync(join(root, "supabase", "checks", "security_posture.sql"), "utf8");
@@ -16,6 +16,7 @@ const m0084 = readFileSync(join(root, "supabase", "migrations", "0084_revoke_cli
 describe("0084 client privileges on the template-version and assignment tables", () => {
   test("posture fails with platform-default grants and passes after 0084; the app keeps the access it needs", async () => {
     const db = await getDb();
+    await restoreBaselineFunctions(db); // functions leaked by other files' migration replays would fail the posture check
     await withRole("postgres", null, async (run) => {
       // what the hosted platform gives a freshly created table
       for (const t of ["inspection_template_versions", "inspection_assignments"]) {

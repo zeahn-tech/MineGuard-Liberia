@@ -49,6 +49,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4" # same pin as ci.yml, so this gate runs the Bun version the suite is developed with
       - run: bun install --frozen-lockfile
       - name: Validate migration files (names, unique versions, LF, transactions, destructive gate)
         run: node scripts/db/cli.mjs validate
@@ -67,7 +69,10 @@ jobs:
           node scripts/db/cli.mjs select-tests $(cat changed-migrations.txt) > selected-tests.txt
           echo "targeted tests:"; sed 's/^/  /' selected-tests.txt
       - name: Run the targeted tests
-        run: bun test $(cat selected-tests.txt) --timeout 120000
+        # --isolate: every test file gets its own freshly migrated database. Files share one database per process by default and
+        # many replay older migrations into it, so without isolation the result depended on the order the runner picked files in
+        # (0111 failed this gate that way while passing locally).
+        run: bun test $(cat selected-tests.txt) --isolate --timeout 120000
 
   plan:
     name: Compare history and dry-run
