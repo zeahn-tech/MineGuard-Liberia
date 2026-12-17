@@ -59,10 +59,10 @@ async function world<T>(fn: (run: Runner, c: { orgA: string; orgB: string }) => 
 }
 
 describe("the registrar's permissions are exactly what the role is for", () => {
-  test("the matrix: registrar holds ONLY organizations.write (plus platform_settings.write from 0067, the grace period control); workforce oversight is the admin's own", async () => {
+  test("the matrix: registrar holds ONLY organizations.write (plus platform_settings.write from 0067, the grace period control, and licence_expiry.write from 0111); workforce oversight is the admin's own", async () => {
     await withRole("postgres", null, async (run) => {
       const reg = await run("select permission from public.permissions where role = 'registrar' order by 1");
-      expect(reg).toEqual([{ permission: "organizations.write" }, { permission: "platform_settings.write" }]);
+      expect(reg).toEqual([{ permission: "licence_expiry.write" }, { permission: "organizations.write" }, { permission: "platform_settings.write" }]);
       const adm = (await run("select permission from public.permissions where role = 'admin'")).map((r) => r.permission);
       expect(adm).toContain("workforce.oversee");
       expect(adm).toContain("organizations.write");
@@ -226,11 +226,11 @@ describe("registrar UI contracts (routing only; the database is the boundary)", 
     expect(l).toContain("if (!(await signOut())) return;"); // a cancelled push prompt keeps the person signed in
     expect(l).toContain('navigate("/")');
   });
-  test("the registrar navigation lists exactly Companies, My Profile and Account Security — no staff destinations", () => {
+  test("the registrar navigation lists exactly Companies, Licence Expiry (0111), My Profile and Account Security — no staff destinations", () => {
     const l = read("src/pages/RegistryLayout.tsx");
     const to = [...l.matchAll(/\{ to: "([^"]+)"/g)].map((m) => m[1]);
     // (My Profile is the person's own page; it exposes nothing about companies or records)
-    expect(to).toEqual(["/registry", "/registry/profile", "/registry/security"]);
+    expect(to).toEqual(["/registry", "/registry/licences", "/registry/profile", "/registry/security"]);
     expect(l).not.toContain("/portal");
     expect(l).not.toContain("/operate");
   });

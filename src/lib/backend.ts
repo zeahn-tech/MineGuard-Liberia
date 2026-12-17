@@ -493,6 +493,14 @@ async function requireCompanyAuthority(cached = false): Promise<UserProfile> {
   return user;
 }
 
+/** Licence expiry authority (0111): the administrator, the registrar or the supervisor. Convenience only: the database
+ *  re-checks licence_expiry.write in every function. */
+async function requireLicenceExpiryUser(cached = false): Promise<UserProfile> {
+  const user = await requireAuthed(cached);
+  if (user.role !== ROLES.ADMIN && user.role !== ROLES.REGISTRAR && user.role !== ROLES.SUPERVISOR) throw new Error("FORBIDDEN");
+  return user;
+}
+
 async function requireReviewerUser(cached = false): Promise<UserProfile> {
   const user = await requireAuthed(cached);
   if (user.role !== ROLES.ADMIN && user.role !== ROLES.SUPERVISOR)
@@ -2450,6 +2458,20 @@ export interface CompanyLicenceStatus {
   state: "licensed" | "grace_active" | "grace_ended";
   until: string | null;
   daysLeft: number | null;
+  /** 0111: the last valid day of the licence (YYYY-MM-DD), or null when the Ministry has not recorded one. */
+  expiresOn: string | null;
+  expiryState: "none" | "valid" | "expiring_soon" | "expired";
+  expiryDaysLeft: number | null;
+}
+/** One row of the Ministry's licence expiry register (0111). */
+export interface LicenceExpiryRow {
+  organizationId: string;
+  name: string;
+  status: string;
+  licenceNumber: string;
+  expiresOn: string | null;
+  daysLeft: number | null;
+  state: "none" | "valid" | "expiring_soon" | "expired";
 }
 export type GraceStatusResult = { state: "ok"; status: GraceStatus } | { state: "forbidden" } | { state: "error" };
 
@@ -2466,6 +2488,8 @@ const INVITE_ERRORS: Record<string, string> = {
   LICENCE_CLEAR_BLOCKED: "A licence number cannot be removed; correct it with a reason instead.",
   LICENCE_VIA_FUNCTION_ONLY: "Licence numbers are changed through the registrar screen, which records who and why.",
   NOT_FOUND: "That company could not be found.",
+  NO_LICENCE: "Record the company's licence number first. An expiry date belongs to a licence.",
+  INVALID_DATE: "Choose a date within the last 5 years and the next 20 years.",
   ORG_NOT_APPROVED: "Only an approved company can receive an administrator.",
   INELIGIBLE_ACCOUNT: "Government accounts cannot be company administrators.",
   ALREADY_MEMBER_OTHER_ORG: "This account already belongs to another company.",
@@ -3660,6 +3684,39 @@ export const api = {
       notifyLocalWrite("organizations");
     },
 
+    /** The licence expiry register (0111): every company that has a licence number, expired first. Administrator, registrar
+     *  and supervisor only; null = not allowed (or the database does not have 0111 yet). */
+    licenceExpiryList: () =>
+      live<LicenceExpiryRow[] | null>(
+        async () => {
+          await requireLicenceExpiryUser(true);
+          const { data, error } = await supabase.rpc("mg_licence_expiry_list");
+          if (error) return null;
+          return ((data ?? []) as AnyRow[]).map((r) => ({
+            organizationId: String(r.organization_id),
+            name: String(r.name ?? ""),
+            status: String(r.status ?? ""),
+            licenceNumber: String(r.licence_number ?? ""),
+            expiresOn: typeof r.expires_on === "string" ? r.expires_on : null,
+            daysLeft: typeof r.days_left === "number" ? r.days_left : null,
+            state: r.state === "valid" || r.state === "expiring_soon" || r.state === "expired" ? r.state : "none",
+          }));
+        },
+        ["organizations"],
+      ),
+
+    /** Record, change (reason required) or clear (null, reason required) a company's licence expiry date (0111). */
+    setLicenceExpiry: async (args: { organizationId: string; expiresOn: string | null; reason?: string }): Promise<void> => {
+      await requireLicenceExpiryUser();
+      const { error } = await supabase.rpc("mg_set_licence_expiry", {
+        p_org: args.organizationId,
+        p_expires: args.expiresOn,
+        p_reason: args.reason?.trim() || null,
+      });
+      if (error) throw friendlyInviteError(error.message);
+      notifyLocalWrite("organizations");
+    },
+
     /** Licence numbers by company id, for display on company records. */
     licences: () =>
       live<Record<string, string>>(
@@ -3755,7 +3812,7 @@ export const api = {
           await requireAuthed(true);
           const { data, error } = await supabase.rpc("mg_company_licence_status");
           if (error) return null; // FORBIDDEN (not a company administrator), function missing before 0067, or offline: show nothing
-          const d = (data ?? {}) as { organization_name?: string; has_licence?: boolean; licence_number?: string | null; state?: string; until?: string | null; days_left?: number | null };
+          const d = (data ?? {}) as { expires_on?: string | null; expiry_state?: string; expiry_days_left?: number | null; organization_name?: string; has_licence?: boolean; licence_number?: string | null; state?: string; until?: string | null; days_left?: number | null };
           if (d.state !== "licensed" && d.state !== "grace_active" && d.state !== "grace_ended") return null;
           return {
             organizationName: d.organization_name ?? "",
@@ -3764,6 +3821,9 @@ export const api = {
             state: d.state,
             until: d.until ?? null,
             daysLeft: typeof d.days_left === "number" ? d.days_left : null,
+            expiresOn: typeof d.expires_on === "string" ? d.expires_on : null,
+            expiryState: d.expiry_state === "valid" || d.expiry_state === "expiring_soon" || d.expiry_state === "expired" ? d.expiry_state : "none",
+            expiryDaysLeft: typeof d.expiry_days_left === "number" ? d.expiry_days_left : null,
           };
         },
         ["organizations", "organization_members"],

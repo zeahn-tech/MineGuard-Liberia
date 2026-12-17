@@ -31,6 +31,18 @@ export const MINISTRY_GUIDES: HelpGuide[] = [
     ],
   },
   {
+    id: "licence-expiry",
+    title: "Record when a company's licence expires",
+    menu: "Licence Expiry",
+    to: "/portal/licences",
+    who: "Ministry administrators and supervisors (registrars use the same screen in their own workspace)",
+    steps: [
+      "Open Licence Expiry. Expired and soon-to-expire licences are at the top.",
+      "Choose Set date, enter the last valid day, and save. Changing or clearing an existing date needs a reason, which is recorded in the audit log.",
+      "The company and the Ministry are warned 30 days before the last valid day. A company needs a licence number on record before a date can be set.",
+    ],
+  },
+  {
     id: "verify-action",
     title: "Verify or close a corrective action",
     menu: "Corrective Actions",
@@ -140,6 +152,17 @@ export const COMPANY_GUIDES: HelpGuide[] = [
     to: "/operate/site-requests",
     who: "Company administrators",
     steps: ["Open Site requests, enter the site's details and send the request.", "Its status shows as waiting for the Ministry, approved or declined. Once approved, the site appears in My Sites."],
+  },
+  {
+    id: "licence",
+    title: "Check your licence and its expiry date",
+    menu: "Company profile",
+    to: "/operate/company",
+    who: "Company administrators",
+    steps: [
+      "Company profile shows the licence number and the expiry date the Ministry has on record.",
+      "You are warned 30 days before the last valid day, and again after it passes. To renew, contact the Ministry registrar and ask them to record the new date.",
+    ],
   },
   {
     id: "team",
