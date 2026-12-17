@@ -6,6 +6,7 @@
 // The browser parses for fast feedback; the DATABASE re-validates every row.
 // ---------------------------------------------------------------------------
 
+import { deliverFile } from "@/lib/deliver-file";
 import { importRowMessage } from "@/lib/site-codes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,12 +36,7 @@ interface Preview {
 }
 
 function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
+  deliverFile(new File([text], name, { type: "text/csv;charset=utf-8" }));
 }
 
 function errMsg(e: unknown): string {

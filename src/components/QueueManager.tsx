@@ -19,6 +19,7 @@
 //    the server's current version and retries). Nothing auto-resolves.
 // ---------------------------------------------------------------------------
 
+import { deliverFile } from "@/lib/deliver-file";
 import { useCallback, useEffect, useState } from "react";
 import { useMutation } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -261,13 +262,7 @@ export default function QueueManager({
         ],
         { type: "application/json" },
       );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `mineguard-queue-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Queue exported as JSON");
+      deliverFile(new File([blob], `mineguard-queue-${new Date().toISOString().slice(0, 19).replace(/:/g, "-")}.json`, { type: "application/json" }));
     } catch (err) {
       toastError(err, { action: "export the data" });
     }

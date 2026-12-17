@@ -1,3 +1,4 @@
+import { deliverFile } from "./deliver-file";
 // ---------------------------------------------------------------------------
 // GOVERNMENT REPORTING EXPORTS (§9) — CSV v1, client-side only.
 //
@@ -141,18 +142,11 @@ export function csvFile<T>(
 }
 
 /** Browser download. Returns the filename the client received. The
- *  DOM-dependent default anchor implementation lives entirely inside the
- *  default trigger, so non-DOM callers/tests can inject their own. */
+ *  DOM-dependent work lives in the default trigger (deliver-file.ts), so
+ *  non-DOM callers/tests can inject their own. */
 export function downloadFile(
   file: File,
-  trigger: (f: File) => void = (f) => {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(f);
-    a.download = f.name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  },
+  trigger: (f: File) => void = deliverFile,
 ): string {
   trigger(file);
   return file.name;

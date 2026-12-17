@@ -6,7 +6,7 @@ export function ChartCsv({ name, headers, rows }: { name: string; headers: strin
   return (
     <button
       type="button"
-      className="mt-1 block min-h-8 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground print:hidden"
+      className="mt-1 block min-h-11 cursor-pointer touch-manipulation text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground active:opacity-60 print:hidden"
       aria-label={`Download CSV: ${name}`}
       onClick={() => downloadFile(chartCsv(name, headers, rows))}
     >
