@@ -332,6 +332,7 @@ const GENERAL_PUSH = {
   inspection_decision: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-inspection-decision" },
   ministry_notice: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-ministry-notice" },
   help_ticket: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-help-ticket" },
+  export_ready: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-export-ready" },
   generic: { body: "You have a new MineGuard notification. Sign in to view it.", tag: "mg-gn-generic" },
 };
 function generalPushKey(event) {

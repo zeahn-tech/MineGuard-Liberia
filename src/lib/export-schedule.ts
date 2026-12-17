@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
-// SCHEDULED EXPORTS (migration 0112) — wording only: no React, no network. Runs happen at 06:00 UTC (Liberia time) weekly on a
+// SCHEDULED EXPORTS (migrations 0112 + 0113) — wording and file building only: no React, no network. Runs happen at 06:00 UTC (Liberia time) weekly on a
 // chosen weekday, or monthly on a chosen day (1-28). The database is the authority on who may schedule which report.
 // ---------------------------------------------------------------------------
-import type { ExportReport, ExportSchedule } from "@/lib/backend";
+import type { ExportDelivery, ExportFile, ExportReport, ExportSchedule } from "@/lib/backend";
+import { chartCsv } from "@/lib/export-csv";
 import { format } from "date-fns";
 
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] as const;
@@ -39,13 +40,26 @@ export function nextRunLabel(ms: number): string {
   return format(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), "EEE d MMM yyyy") + " at 06:00";
 }
 
+export const DELIVERY_OPTIONS: { id: ExportDelivery; label: string; note: string }[] = [
+  { id: "in_app", label: "In the app", note: "A notification (and a push message, if you allow them) tells you it is ready. Open Scheduled exports and download it. Nothing is emailed or stored." },
+  { id: "email", label: "By email", note: "The CSV is emailed to the address you sign in with. Only works once the Ministry has set up the mail service." },
+];
+
+export const deliveryLabel = (d: ExportDelivery): string => (d === "in_app" ? "In the app" : "By email");
+
 /** What the last run did, in plain words. */
-export function lastRunLabel(s: Pick<ExportSchedule, "lastStatus" | "lastRunAt" | "lastError">): string {
+export function lastRunLabel(s: Pick<ExportSchedule, "lastStatus" | "lastRunAt" | "lastError" | "delivery">): string {
+  const app = s.delivery === "in_app";
   switch (s.lastStatus) {
-    case "sent": return "Last email sent.";
-    case "sending": return "Sending now.";
+    case "sent": return app ? "Last notification sent. Download it below." : "Last email sent.";
+    case "sending": return app ? "Notifying you now." : "Sending now.";
     case "blocked": return s.lastError ?? "Switched off: you can no longer receive this report.";
-    case "failed": return `Last email failed: ${s.lastError ?? "it could not be sent."}`;
-    default: return "Not sent yet.";
+    case "failed": return app ? `Last notification failed: ${s.lastError ?? "it could not be created."}` : `Last email failed: ${s.lastError ?? "it could not be sent."}`;
+    default: return app ? "No notification yet." : "Not sent yet.";
   }
+}
+
+/** The downloaded file: the database's columns and rows as CSV. A cell a spreadsheet could run as a formula (= + - @) is defused. */
+export function exportCsvFile(report: ExportReport, built: ExportFile): File {
+  return chartCsv(report === "company_oversight" ? "company-oversight" : "licence-expiry", built.columns, built.rows.map((r) => r.map((c) => c ?? "")));
 }

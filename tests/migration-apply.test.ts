@@ -48,6 +48,7 @@ afterEach(async () => {
     "0026_company_workforce.sql",
     "0027_site_scoped_access.sql",
     "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql", "0080_site_assignment_reason_move_notify.sql", "0084_revoke_client_privileges_template_assignment_tables.sql", "0093_operator_findings_approved_only.sql", "0100_worker_site_code_read.sql", "0101_ministry_role_assignment_hardening.sql", "0111_licence_expiry.sql", "0112_export_schedules.sql",
+    "0113_export_in_app_delivery.sql",
   ]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
@@ -845,8 +846,9 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_emergency_update(uuid, integer, text, text, text, text, text, text, text, text, text)",
     // 0049 (Public User Phase C): feedback queue for reviewers
     // 0112: scheduled exports by email (the owner's own schedules only; the server-side three are service_role)
+    "mg_export_download(uuid)",                      // 0113: the owner's own in-app schedules only; audited and rate-limited
     "mg_export_schedule_delete(uuid)",
-    "mg_export_schedule_save(text, text, integer, integer)",
+    "mg_export_schedule_save(text, text, integer, integer, text)",   // 0113 adds the delivery channel
     "mg_export_schedule_set_enabled(uuid, boolean)",
     "mg_export_schedules_mine()",
     "mg_feedback_queue(text, integer)",

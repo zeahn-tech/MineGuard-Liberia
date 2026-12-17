@@ -2245,7 +2245,9 @@ type DerivedNotification = {
     // a Ministry notice to company administrators (migration 0098)
     | "ministry_notice"
     // a problem report sent to the developers (migration 0108)
-    | "help_ticket";
+    | "help_ticket"
+    // a scheduled export is ready to download in the app (migration 0113)
+    | "export_ready";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -2319,7 +2321,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready") && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,
@@ -2463,7 +2465,7 @@ export interface CompanyLicenceStatus {
   expiryState: "none" | "valid" | "expiring_soon" | "expired";
   expiryDaysLeft: number | null;
 }
-/** A scheduled CSV export delivered to the owner's own sign-in email (0112). */
+/** A scheduled CSV export delivered to the owner's own sign-in email (0112) or, as a notification they open in the app (0113). */
 export type ExportReport = "company_oversight" | "licence_expiry";
 export interface ExportSchedule {
   id: string;
@@ -2478,7 +2480,12 @@ export interface ExportSchedule {
   lastRunAt: number | null;
   lastStatus: "sending" | "sent" | "failed" | "blocked" | null;
   lastError: string | null;
+  /** 0113: "email" (the 0112 behaviour) or "in_app" (a notification, then a download inside the signed-in app). */
+  delivery: ExportDelivery;
 }
+export type ExportDelivery = "email" | "in_app";
+/** The file an in-app export download returns (the same columns and rows the email would carry). */
+export interface ExportFile { filename: string; columns: string[]; rows: (string | number | null)[][] }
 /** One row of the Ministry's licence expiry register (0111). */
 export interface LicenceExpiryRow {
   organizationId: string;
@@ -2774,14 +2781,16 @@ export const api = {
             lastRunAt: r.last_run_at ? Date.parse(String(r.last_run_at)) : null,
             lastStatus: r.last_status === "sending" || r.last_status === "sent" || r.last_status === "failed" || r.last_status === "blocked" ? r.last_status : null,
             lastError: typeof r.last_error === "string" ? r.last_error : null,
+            delivery: r.delivery === "in_app" ? "in_app" : "email",
           }));
         },
         ["export_schedules"],
       ),
-    create: async (args: { report: ExportReport; frequency: "weekly" | "monthly"; weekday?: number; monthDay?: number }): Promise<void> => {
+    create: async (args: { report: ExportReport; frequency: "weekly" | "monthly"; weekday?: number; monthDay?: number; delivery?: ExportDelivery }): Promise<void> => {
       await requireAuthed();
       const { error } = await supabase.rpc("mg_export_schedule_save", {
         p_report: args.report, p_frequency: args.frequency, p_weekday: args.weekday ?? null, p_month_day: args.monthDay ?? null,
+        p_delivery: args.delivery ?? "email",
       });
       if (error) throw friendlyInviteError(error.message);
       notifyLocalWrite("export_schedules");
@@ -2797,6 +2806,19 @@ export const api = {
       const { error } = await supabase.rpc("mg_export_schedule_delete", { p_id: args.id });
       if (error) throw friendlyInviteError(error.message);
       notifyLocalWrite("export_schedules");
+    },
+    /** 0113: build the file for one of the caller's own in-app schedules, from the latest data. Owner only; the database re-checks the
+     *  role, writes an audit entry and limits the rate. Nothing is stored: the file exists only in this browser once downloaded. */
+    download: async (args: { id: string }): Promise<ExportFile> => {
+      await requireAuthed();
+      const { data, error } = await supabase.rpc("mg_export_download", { p_schedule_id: args.id });
+      if (error) throw friendlyInviteError(error.message);
+      const d = (data ?? {}) as { filename?: unknown; columns?: unknown; rows?: unknown };
+      return {
+        filename: typeof d.filename === "string" ? d.filename : "export.csv",
+        columns: Array.isArray(d.columns) ? d.columns.map(String) : [],
+        rows: Array.isArray(d.rows) ? (d.rows as unknown[][]).map((r) => r.map((c) => (typeof c === "number" ? c : c == null ? null : String(c)))) : [],
+      };
     },
   },
 
