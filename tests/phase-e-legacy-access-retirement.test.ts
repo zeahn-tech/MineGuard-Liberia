@@ -10,7 +10,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { getDb, getFixture, restoreBaselineFunctions, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const XA = "aaaaaaaa-0000-4000-8000-0000000000a1"; // AgriLib company administrator
@@ -25,6 +25,7 @@ const mig = (name: string) =>
 
 beforeAll(async () => {
   f = await getFixture();
+  await restoreBaselineFunctions(); // functions leaked by other files' migration replays would fail the posture check
 });
 
 // multi-statement SQL cannot go through the single-statement runner; exec on the same (rolled-back) transaction

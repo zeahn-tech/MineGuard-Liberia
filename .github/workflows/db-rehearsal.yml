@@ -45,6 +45,8 @@ jobs:
           node scripts/db/cli.mjs check-db-url PRODUCTION_DB_URL --ref "$PRODUCTION_PROJECT_REF"
           node scripts/db/cli.mjs check-db-url STAGING_DB_URL --ref "$STAGING_PROJECT_REF" --not-ref "$PRODUCTION_PROJECT_REF"
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4" # same pin as ci.yml, so this gate runs the Bun version the suite is developed with
       - run: bun install --frozen-lockfile
       - run: node scripts/db/cli.mjs validate
       - name: PostgreSQL 17 client (pg_dump must be at least the server's version)

@@ -6,7 +6,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { getDb, getFixture, replayMigrations, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const ROOT = join(import.meta.dir, "..");
@@ -20,14 +20,14 @@ const LADMIN = "aaaaaaaa-0000-4000-8000-000000000296";
 
 beforeAll(async () => {
   f = await getFixture();
-  const db = await getDb();
   // Other files in the same run replay older migrations on the shared database; re-assert the pieces these tests rely on
   // (both are idempotent): the company supervisor role value (0054) and the 0067 objects themselves.
   // The site-request chain 0065..0069 is re-asserted as well: 0034..0039 (replayed by other files) bring back the OLD mg_request_site
   // without the licence check, so "Day After Pit" below was accepted when the runner happened to order those files first.
-  for (const m of ["0054_company_supervisor_role.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]) {
-    await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
-  }
+  // replayMigrations also drops the function signatures this replay resurrects (0054 brings back the 2-argument
+  // mg_assign_member_site / mg_unassign_member_site that 0080 dropped, executable by anon) so it cannot fail a later
+  // file's security-posture check.
+  await replayMigrations(["0054_company_supervisor_role.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql"]);
 });
 
 async function fails(p: Promise<unknown>): Promise<string> {
