@@ -11,6 +11,7 @@
 // buttons and period picker are hidden in print, panels never split across pages, and the page
 // prints with the company, the period and the date, and a meaningful file name.
 // ---------------------------------------------------------------------------
+import { deliverFile } from "@/lib/deliver-file";
 import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -103,12 +104,7 @@ function usePrintTitle(title: string | undefined) {
 }
 
 function download(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob(["\uFEFF", text], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  deliverFile(new File(["\uFEFF", text], name, { type: "text/csv;charset=utf-8" }));
 }
 
 export default function OperatorAnalytics() {
