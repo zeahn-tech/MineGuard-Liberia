@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Link } from "react-router";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -351,12 +352,11 @@ function ObservationDialog({
           </FormField>
           <FormField label="Date observed" required id={OBS_FIELD_IDS.observedAt} error={errors.observedAt}>
             {(a11y) => (
-              <Input
+              <DatePicker
                 {...a11y}
-                type="date"
                 max={localDateString()}
                 value={form.observedAt}
-                onChange={(e) => change({ observedAt: e.target.value })}
+                onChange={(v) => change({ observedAt: v })}
               />
             )}
           </FormField>

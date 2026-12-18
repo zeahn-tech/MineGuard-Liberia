@@ -8,6 +8,7 @@
 // PDF generator, no signature, seal or reference number, by design.
 // ---------------------------------------------------------------------------
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { MetricDefinitions } from "@/components/MetricDefinitions";
 import { Link } from "react-router";
 import { useState } from "react";
@@ -55,13 +56,11 @@ export default function Reports() {
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs text-muted-foreground">
               From
-              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)}
-                className="mt-1 block w-full min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+              <DatePicker value={from} max={to} onChange={setFrom} aria-label="From date" className="mt-1 min-w-0 sm:w-full" />
             </label>
             <label className="block text-xs text-muted-foreground">
               To
-              <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)}
-                className="mt-1 block w-full min-w-0 rounded-sm border border-border bg-background px-2 py-1.5 text-sm text-foreground" />
+              <DatePicker value={to} min={from} onChange={setTo} aria-label="To date" className="mt-1 min-w-0 sm:w-full" />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">

@@ -7,6 +7,7 @@
 // equivalent (a table) so the same figures are available without sight.
 // ---------------------------------------------------------------------------
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { compactTick } from "@/lib/chart-labels";
 import { ChartCsv } from "@/components/ChartCsv";
 import { useState } from "react";
@@ -90,7 +91,7 @@ export default function TrendsPanel() {
         {([["From", from, setFrom], ["To", to, setTo]] as const).map(([name, value, set]) => (
           <label key={name} className="flex items-center gap-2">
             {name}
-            <input type="date" value={value} onChange={(e) => set(e.target.value)} className="min-h-8 rounded-sm border border-border bg-background px-2 text-sm text-foreground" />
+            <DatePicker value={value} onChange={set} aria-label={`${name} date`} clearable className="sm:w-48" />
           </label>
         ))}
         {(from || to) && (

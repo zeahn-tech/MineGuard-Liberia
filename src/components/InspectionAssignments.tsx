@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { CalendarClock, ClipboardCheck, Plus } from "lucide-react";
@@ -17,7 +18,6 @@ import { templateFitsMineral } from "@/lib/template-schema";
 import { newClientRef, upsertDraft, type LocalDraft } from "@/lib/offline-queue";
 import { toastError } from "@/lib/feedback";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -425,13 +425,11 @@ function AssignDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asg-due">Due by</Label>
-            <Input
+            <DatePicker
               id="asg-due"
-              type="date"
-              className="max-w-[200px]"
               min={toDateInput(now)}
               value={due}
-              onChange={(e) => setDue(e.target.value)}
+              onChange={setDue}
             />
           </div>
           <div className="space-y-1.5">
@@ -501,12 +499,10 @@ function RescheduleDialog({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="rs-due">Due by</Label>
-            <Input
+            <DatePicker
               id="rs-due"
-              type="date"
-              className="max-w-[200px]"
               value={due}
-              onChange={(e) => setDue(e.target.value)}
+              onChange={setDue}
             />
           </div>
           <div className="space-y-1.5">

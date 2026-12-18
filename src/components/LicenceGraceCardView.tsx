@@ -15,10 +15,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DatePicker, parseIsoDate } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormField } from "@/components/FormField";
 import type { GraceStatusResult } from "@/lib/backend";
@@ -32,7 +31,7 @@ import {
   graceConfirmText,
   graceReasonProblem,
 } from "@/lib/licence-grace";
-import { CalendarDays, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
 export function LicenceGraceCardView({
@@ -44,7 +43,6 @@ export function LicenceGraceCardView({
   setGrace: (args: { until: string | null; reason: string }) => Promise<unknown>;
 }) {
   const [date, setDate] = useState<Date | undefined>();
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [fieldError, setFieldError] = useState<{ date?: string; reason?: string }>({});
   const [confirm, setConfirm] = useState<"save" | "off" | null>(null);
@@ -121,22 +119,8 @@ export function LicenceGraceCardView({
 
         <FormField label="New last day" id="grace-date" error={fieldError.date} className="space-y-2">
           {(a11y) => (
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button {...a11y} type="button" variant="outline" className="w-full justify-start sm:w-64">
-                  <CalendarDays className="size-4" /> {date ? format(date, "d MMMM yyyy") : "Choose a date"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(d) => { setDate(d); setPickerOpen(false); setFieldError((e) => ({ ...e, date: undefined })); }}
-                  disabled={{ before: today, after: addDays(today, GRACE_MAX_DAYS) }}
-                  defaultMonth={date ?? today}
-                />
-              </PopoverContent>
-            </Popover>
+            <DatePicker {...a11y} value={iso ?? ""} min={format(today, "yyyy-MM-dd")} max={format(addDays(today, GRACE_MAX_DAYS), "yyyy-MM-dd")}
+              onChange={(v) => { setDate(parseIsoDate(v)); setFieldError((e) => ({ ...e, date: undefined })); }} />
           )}
         </FormField>
 

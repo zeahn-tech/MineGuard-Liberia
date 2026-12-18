@@ -4,6 +4,7 @@
 // last 30 days and the last inspection. The database scopes every number to the
 // signed-in person (a county inspector sees their scope; an administrator sees all).
 // ---------------------------------------------------------------------------
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,7 +14,6 @@ import { Link } from "react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Download, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { csvFile, downloadFile } from "@/lib/export-csv";
 import {
   DEFAULT_OVERSIGHT_FILTER, oversightExportColumns, filterOversight, sortOversight,
@@ -155,13 +155,12 @@ export default function Oversight() {
           ) : (
             <>
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <Input
-                type="search"
+              <SearchInput
                 value={filter.query}
-                onChange={(e) => setFilter({ ...filter, query: e.target.value })}
+                onValueChange={(query) => setFilter({ ...filter, query })}
                 placeholder="Search companies"
                 aria-label="Search companies"
-                className="w-full sm:w-64"
+                containerClassName="w-full sm:w-64"
               />
               <select
                 value={filter.status}

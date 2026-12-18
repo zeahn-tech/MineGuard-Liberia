@@ -1,4 +1,5 @@
 import { levelTextClass } from "@/lib/severity";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useParams, Link } from "react-router";
 import { useQuery, useMutation } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -548,11 +549,11 @@ export default function InspectionDetail() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Deadline</Label>
-                <Input
-                  type="date"
+                <Label htmlFor="ca-deadline">Deadline</Label>
+                <DatePicker
+                  id="ca-deadline"
                   value={caForm.dueAt}
-                  onChange={(e) => setCaForm({ ...caForm, dueAt: e.target.value })}
+                  onChange={(v) => setCaForm({ ...caForm, dueAt: v })}
                 />
               </div>
             </div>

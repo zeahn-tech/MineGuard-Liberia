@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { SearchInput } from "@/components/ui/search-input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useQuery, useMutation } from "@/lib/backend-react";
 import { api, type ContentDetail, type ContentListItem, type ContentStatus, type PublicContentKind } from "@/lib/backend";
 import { useAuth } from "@/hooks/use-auth";
@@ -167,7 +169,7 @@ function Inner() {
       </header>
 
       <div className="flex flex-wrap gap-2">
-        <Input aria-label="Search content" placeholder="Search title or slug" className="w-56" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput aria-label="Search content" placeholder="Search title or slug" containerClassName="w-full sm:w-64" value={q} onValueChange={setQ} />
         <select aria-label="Status" className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value as ContentStatus | "all")}>
           <option value="all">All statuses</option>
           {(Object.keys(STATUS_LABEL) as ContentStatus[]).map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
@@ -347,7 +349,7 @@ function EditorForm({ start, id, onClose, onSave }: { start: ContentDetail | nul
                 <div key={i} className="grid grid-cols-[1fr_6rem_8rem] gap-2">
                   <Input aria-label={`Label ${i + 1}`} placeholder="Label" value={it.label} onChange={(e) => setItems((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))} />
                   <Input aria-label={`Value ${i + 1}`} type="number" min={0} value={it.value} onChange={(e) => setItems((x) => x.map((y, j) => (j === i ? { ...y, value: Number(e.target.value) } : y)))} />
-                  <Input aria-label={`As of ${i + 1}`} type="date" value={it.as_of} onChange={(e) => setItems((x) => x.map((y, j) => (j === i ? { ...y, as_of: e.target.value } : y)))} />
+                  <DatePicker aria-label={`As of ${i + 1}`} value={it.as_of} onChange={(v) => setItems((x) => x.map((y, j) => (j === i ? { ...y, as_of: v } : y)))} />
                 </div>
               ))}
               <div className="flex gap-2">
@@ -359,8 +361,8 @@ function EditorForm({ start, id, onClose, onSave }: { start: ContentDetail | nul
             <Textarea aria-label="Text" rows={8} placeholder="Plain text. Separate paragraphs with a blank line." value={body} maxLength={20000} onChange={(e) => setBody(e.target.value)} />
           )}
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <label>Visible from (optional)<Input type="date" value={publishAt} onChange={(e) => setPublishAt(e.target.value)} /></label>
-            <label>Expires (optional)<Input type="date" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></label>
+            <label>Visible from (optional)<DatePicker value={publishAt} onChange={setPublishAt} clearable /></label>
+            <label>Expires (optional)<DatePicker value={expiresAt} onChange={setExpiresAt} clearable /></label>
           </div>
         </div>
         <Button

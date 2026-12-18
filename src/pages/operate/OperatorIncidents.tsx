@@ -13,6 +13,7 @@
 // (documents are application/pdf and text/*, images become 'photo' etc).
 // ---------------------------------------------------------------------------
 
+import { DatePicker } from "@/components/ui/date-picker";
 import { levelChipClass } from "@/lib/severity";
 import { Button } from "@/components/ui/button";
 import {
@@ -300,11 +301,10 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
             </FormField>
             <FormField label="Occurred on" required id={OP_FIELD_IDS.occurredAt} error={errors.occurredAt}>
               {(a11y) => (
-                <Input
+                <DatePicker
                   {...a11y}
-                  type="date"
                   value={occurredAt}
-                  onChange={(e) => change({ occurredAt: e.target.value })}
+                  onChange={(v) => change({ occurredAt: v })}
                   disabled={busy}
                 />
               )}
