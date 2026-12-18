@@ -1,0 +1,34 @@
+# ADVISORY ONLY.
+# GitHub uses this file to suggest reviewers and to label which areas a PR touches.
+# It is NOT enforced: the "Protect main" ruleset does not require code-owner review
+# (the repository has a single human maintainer, who could not approve their own PRs).
+# If more maintainers join, tighten this by enabling "Require review from Code Owners".
+#
+# These are the files that change most often and where a mistake does the most damage.
+
+# Access control and routing
+/src/components/RequireAuth.tsx          @zeahn-tech
+/src/main.tsx                            @zeahn-tech
+/src/routes/                             @zeahn-tech
+/tests/routes-integrity.test.ts          @zeahn-tech
+/tests/route-access-boundaries.test.tsx  @zeahn-tech
+/tests/helpers/route-model.ts            @zeahn-tech
+/tests/fixtures/                         @zeahn-tech
+
+# Portal shells (edited by many features)
+/src/pages/PortalLayout.tsx              @zeahn-tech
+/src/pages/RegistryLayout.tsx            @zeahn-tech
+/src/pages/operate/OperatorLayout.tsx    @zeahn-tech
+
+# Data layer and database
+/src/lib/backend.ts                      @zeahn-tech
+/supabase/                               @zeahn-tech
+
+# Service worker, notifications, navigation badges
+/public/sw.js                            @zeahn-tech
+/src/lib/nav-attention.ts                @zeahn-tech
+
+# CI, deployment and collaboration process
+/.github/                                @zeahn-tech
+/scripts/verify-production-bundle.sh     @zeahn-tech
+/docs/collaboration.md                   @zeahn-tech

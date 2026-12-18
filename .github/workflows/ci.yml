@@ -38,6 +38,26 @@ jobs:
         run: bunx eslint .
       - name: Build
         run: bunx vite build
+      # Build again with the PRODUCTION configuration and check the result, so a
+      # change that breaks or mis-configures the production bundle is caught here,
+      # before merge, not at release time. Nothing is deployed and no secret is used:
+      # only public repository variables (the same VITE_* values the release build
+      # reads) are passed. Runs for pull requests and manual runs; the release build
+      # in deploy-production.yml performs its own checks on the final artifact.
+      - name: Production-configuration build
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          VITE_MINEGUARD_ENV: production
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+          VITE_SATELLITE_TILE_URL: ${{ vars.VITE_SATELLITE_TILE_URL }}
+          VITE_SATELLITE_ATTRIBUTION: ${{ vars.VITE_SATELLITE_ATTRIBUTION }}
+          VITE_SATELLITE_MAX_ZOOM: ${{ vars.VITE_SATELLITE_MAX_ZOOM }}
+        run: bunx vite build --outDir dist/production-check --emptyOutDir
+      - name: Verify production bundle
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        env:
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VITE_VAPID_PUBLIC_KEY }}
+        run: scripts/verify-production-bundle.sh dist/production-check dist
       - name: Test (full suite)
         run: |
           echo "::notice title=runner::$(. /etc/os-release; echo "$PRETTY_NAME") | bun $(bun --version) | $(nproc) cpu | TZ=${TZ:-unset}"
