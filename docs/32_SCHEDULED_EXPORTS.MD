@@ -7,6 +7,8 @@
 | **In the app** (a notification, then a download inside the signed-in app) | One cron job. **No mail provider, no domain, no secret.** | 0113 |
 | **By email** (the CSV is emailed to the owner's own sign-in address) | A mail provider (Resend) with a verified sending domain, three secrets and its own cron job. | 0112 |
 
+**Email is hidden in the app until it is set up:** the "By email" choice appears only when the app is built with `VITE_EXPORT_EMAIL_ENABLED=true`. Set that only after the email setup below is complete and tested; until then people can choose only "In the app", so nobody schedules an email that would never arrive. (The database still accepts email schedules, which is how migration 0112 shipped; the flag is a screen-level safeguard, and an email schedule only ever goes to its owner's own address.)
+
 **Nothing is delivered until the matching setup below is done.** Schedules can be created in the app before then; they simply wait.
 
 ## What it does

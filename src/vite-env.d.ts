@@ -9,6 +9,8 @@ interface ImportMetaEnv {
    *  Privacy pages. Unset → those pages point to the program office that
    *  provides access instead (no address is ever invented). */
   readonly VITE_LEGAL_CONTACT_EMAIL?: string;
+  /** "true" once the Ministry has set up the mail service for scheduled exports (docs/32). Anything else hides email delivery. */
+  readonly VITE_EXPORT_EMAIL_ENABLED?: string;
   /** Public address people are given when they use Share (in-app sharing). Unset →
    *  the address the app is served from. Set it to the canonical public domain. */
   readonly VITE_PUBLIC_APP_URL?: string;

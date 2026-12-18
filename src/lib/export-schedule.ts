@@ -45,6 +45,15 @@ export const DELIVERY_OPTIONS: { id: ExportDelivery; label: string; note: string
   { id: "email", label: "By email", note: "The CSV is emailed to the address you sign in with. Only works once the Ministry has set up the mail service." },
 ];
 
+/** Email delivery needs a mail provider with a verified domain (docs/32). Until the Ministry has set that up, "By email" is hidden so
+ *  nobody schedules an email that would silently never arrive. Turn it on at build time with VITE_EXPORT_EMAIL_ENABLED=true. */
+export const isEmailDeliveryEnabled = (flag: string | undefined = import.meta.env.VITE_EXPORT_EMAIL_ENABLED): boolean =>
+  (flag ?? "").trim().toLowerCase() === "true";
+
+/** The delivery choices a person may pick when creating a schedule. */
+export const deliveryOptions = (emailEnabled: boolean = isEmailDeliveryEnabled()) =>
+  emailEnabled ? DELIVERY_OPTIONS : DELIVERY_OPTIONS.filter((o) => o.id === "in_app");
+
 export const deliveryLabel = (d: ExportDelivery): string => (d === "in_app" ? "In the app" : "By email");
 
 /** What the last run did, in plain words. */

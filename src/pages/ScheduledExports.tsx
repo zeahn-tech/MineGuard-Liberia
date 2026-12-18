@@ -17,7 +17,7 @@ import { api, type ExportDelivery, type ExportReport } from "@/lib/backend";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { errorSentence } from "@/lib/error-messages";
 import { downloadFile } from "@/lib/export-csv";
-import { DELIVERY_OPTIONS, REPORT_OPTIONS, WEEKDAYS, deliveryLabel, exportCsvFile, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "@/lib/export-schedule";
+import { REPORT_OPTIONS, WEEKDAYS, deliveryLabel, deliveryOptions, exportCsvFile, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "@/lib/export-schedule";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -32,6 +32,7 @@ export default function ScheduledExports() {
   const download = useMutation(api.exportSchedules.download);
   const allowed = reportsFor(user?.role);
   const [report, setReport] = useState<ExportReport | "">("");
+  const choices = deliveryOptions();                     // "By email" only once the mail service is set up (see isEmailDeliveryEnabled)
   const [delivery, setDelivery] = useState<ExportDelivery>("in_app");
   const [frequency, setFrequency] = useState<"weekly" | "monthly">("weekly");
   const [weekday, setWeekday] = useState(1);
@@ -76,19 +77,23 @@ export default function ScheduledExports() {
         <p className="kicker">Reports</p>
         <h1 className="display text-3xl">Scheduled exports</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-          Get a CSV on a schedule, at 06:00 Liberia time. Choose a notification you open in the app, or email to the address you sign in with{user?.email ? ` (${user.email})` : ""}. It is never sent to anyone else.
+          {choices.length > 1
+            ? <>Get a CSV on a schedule, at 06:00 Liberia time. Choose a notification you open in the app, or email to the address you sign in with{user?.email ? ` (${user.email})` : ""}. It is never sent to anyone else.</>
+            : <>Get a CSV on a schedule, at 06:00 Liberia time. You are notified in the app and download the file here. It is built for you when you press Download and is never sent to anyone else.</>}
         </p>
       </header>
 
       <section aria-labelledby="new-schedule" className="space-y-3 rounded-md border bg-card p-4">
         <h2 id="new-schedule" className="text-base font-medium">New schedule</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="exp-delivery">How you get it</Label>
-            <select id="exp-delivery" className={SELECT} value={delivery} onChange={(e) => setDelivery(e.target.value as ExportDelivery)}>
-              {DELIVERY_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-          </div>
+          {choices.length > 1 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="exp-delivery">How you get it</Label>
+              <select id="exp-delivery" className={SELECT} value={delivery} onChange={(e) => setDelivery(e.target.value as ExportDelivery)}>
+                {choices.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+              </select>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="exp-report">Report</Label>
             <select id="exp-report" className={SELECT} value={chosen} onChange={(e) => setReport(e.target.value as ExportReport)}>
@@ -119,7 +124,7 @@ export default function ScheduledExports() {
           )}
         </div>
         <p className="text-xs text-muted-foreground">{REPORT_OPTIONS.find((o) => o.id === chosen)?.note}</p>
-        <p className="text-xs text-muted-foreground">{DELIVERY_OPTIONS.find((o) => o.id === delivery)?.note}</p>
+        <p className="text-xs text-muted-foreground">{choices.find((o) => o.id === delivery)?.note}</p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button type="button" onClick={add} disabled={busy}>{busy ? "Scheduling…" : "Schedule"}</Button>
       </section>
@@ -127,7 +132,7 @@ export default function ScheduledExports() {
       <section aria-labelledby="my-schedules" className="space-y-3">
         <h2 id="my-schedules" className="text-base font-medium">Your schedules</h2>
         {rows.length === 0 ? (
-          <EmptyState title="No scheduled exports" why="Choose a report and how often above. You are notified, or emailed, at 06:00 Liberia time." />
+          <EmptyState title="No scheduled exports" why={choices.length > 1 ? "Choose a report and how often above. You are notified, or emailed, at 06:00 Liberia time." : "Choose a report and how often above. You are notified in the app at 06:00 Liberia time."} />
         ) : (
           <ul className="space-y-2">
             {rows.map((s) => (

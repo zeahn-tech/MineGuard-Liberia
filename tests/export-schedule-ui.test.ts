@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DELIVERY_OPTIONS, REPORT_OPTIONS, WEEKDAYS, deliveryLabel, exportCsvFile, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "../src/lib/export-schedule";
+import { DELIVERY_OPTIONS, REPORT_OPTIONS, deliveryOptions, isEmailDeliveryEnabled, WEEKDAYS, deliveryLabel, exportCsvFile, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "../src/lib/export-schedule";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
 
@@ -54,6 +54,24 @@ describe("wording", () => {
     expect(DELIVERY_OPTIONS.map((o) => o.id).sort()).toEqual(["email", "in_app"]);
     const sql = read("supabase/migrations/0113_export_in_app_delivery.sql");
     for (const o of DELIVERY_OPTIONS) expect(sql).toContain(`'${o.id}'`);
+  });
+});
+
+describe("email delivery stays hidden until the mail service is set up", () => {
+  test("the flag is off unless it is exactly 'true'", () => {
+    for (const v of [undefined, "", "false", "0", "yes", "1"]) expect(isEmailDeliveryEnabled(v)).toBe(false);
+    for (const v of ["true", "TRUE", " true "]) expect(isEmailDeliveryEnabled(v)).toBe(true);
+  });
+  test("only the in-app choice is offered by default; both once enabled", () => {
+    expect(deliveryOptions(false).map((o) => o.id)).toEqual(["in_app"]);
+    expect(deliveryOptions(true).map((o) => o.id).sort()).toEqual(["email", "in_app"]);
+  });
+  test("the page builds its choices from deliveryOptions (never the full list), and the flag is documented", () => {
+    const page = read("src/pages/ScheduledExports.tsx");
+    expect(page).toContain("deliveryOptions()");
+    expect(page).not.toContain("DELIVERY_OPTIONS");
+    expect(read("src/vite-env.d.ts")).toContain("VITE_EXPORT_EMAIL_ENABLED");
+    expect(read(".env.example")).toContain("VITE_EXPORT_EMAIL_ENABLED");
   });
 });
 
