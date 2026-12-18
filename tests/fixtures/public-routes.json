@@ -1,0 +1,23 @@
+{
+  "_readme": "Routes allowed to have NO <RequireX> guard. Anything not listed here (or under a listed prefix) must be guarded, so a new route is private by default. To add a public page, add one entry with a real reason; a reviewer sees it in the diff. Entries here can never loosen /portal, /operate, /registry or /account: tests/routes-integrity.test.ts enforces those separately. Parameter names are written as ':'.",
+  "exact": [
+    { "path": "/", "reason": "Landing page." },
+    { "path": "/*", "reason": "Catch-all NotFound page." },
+    { "path": "/auth", "reason": "Sign-in / sign-up screen." },
+    { "path": "/cookies", "reason": "Legal page." },
+    { "path": "/developer/help", "reason": "Developer inbox; the page shows a notice to everyone else and the database only returns rows to developers." },
+    { "path": "/emergency/:", "reason": "Push-notification landing; only redirects (to sign-in, or to the guarded /portal or /operate emergency screen)." },
+    { "path": "/help/report", "reason": "Report-a-problem form; the page sends signed-out and guest visitors to /auth itself." },
+    { "path": "/invitation", "reason": "Invitation acceptance; the page sends signed-out and guest visitors to /auth itself." },
+    { "path": "/join", "reason": "Join-a-company request; the page sends signed-out and guest visitors to /auth itself." },
+    { "path": "/privacy", "reason": "Legal page." },
+    { "path": "/report", "reason": "Community problem report; open to the public by design." },
+    { "path": "/report/track", "reason": "Track a community report by reference; open to the public by design." },
+    { "path": "/terms", "reason": "Legal page." },
+    { "path": "/voice", "reason": "Anonymous worker-voice submission; open by design (database rate-limits and validates)." },
+    { "path": "/voice/status", "reason": "Anonymous worker-voice status lookup by reference; open by design." }
+  ],
+  "prefixes": [
+    { "prefix": "/public", "reason": "Public information area: approved, published content only, open to everyone." }
+  ]
+}
