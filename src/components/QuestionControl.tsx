@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { PhotoAnswer } from "@/components/PhotoAnswer";
 import { SignaturePad } from "@/components/SignaturePad";
@@ -122,13 +123,13 @@ export function QuestionControl({
       );
     case "date":
       return (
-        <Input
-          type="date"
+        <DatePicker
           id={id}
           disabled={disabled}
-          className="max-w-[200px]"
+          clearable
+          className="sm:w-52"
           value={typeof value === "string" ? value : ""}
-          onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
+          onChange={(v) => onChange(v === "" ? undefined : v)}
         />
       );
     default:

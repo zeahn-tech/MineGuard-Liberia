@@ -5,16 +5,16 @@
 // way to find the company — it never binds the account.
 // ---------------------------------------------------------------------------
 
+import { SearchInput } from "@/components/ui/search-input";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import type { CompanySearchResult } from "@/lib/types";
-import { Building2, Loader2, Search } from "lucide-react";
+import { Building2, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate } from "react-router";
 import { PublicHeader } from "@/components/PublicHeader";
@@ -119,10 +119,10 @@ export default function Join() {
             <CardContent className="space-y-3">
               <Label htmlFor="join-q">Company name</Label>
               <div className="flex gap-2">
-                <Input id="join-q" value={q} placeholder="e.g. ArcelorMittal" onChange={(e) => setQ(e.target.value)}
+                <SearchInput id="join-q" containerClassName="flex-1" value={q} placeholder="e.g. ArcelorMittal" onValueChange={setQ}
                   onKeyDown={(e) => { if (e.key === "Enter") void search(); }} />
                 <Button variant="outline" disabled={busy} onClick={() => void search()} aria-label="Search companies">
-                  {busy ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
+                  {busy ? <Loader2 className="size-4 animate-spin" /> : null} Search
                 </Button>
               </div>
               {results && results.length === 0 && (

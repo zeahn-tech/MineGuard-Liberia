@@ -1,4 +1,5 @@
 import { acknowledgeEmergency } from "@/lib/emergency";
+import { SearchInput } from "@/components/ui/search-input";
 import { useSpin } from "@/hooks/use-spin";
 import { Siren,
   BookOpen,
@@ -706,7 +707,7 @@ export default function PortalLayout() {
             {pickingSites && (
               <div className="space-y-1.5">
                 <Label htmlFor="prov-site-filter">Sites this person covers ({targetSites.length} chosen)</Label>
-                <Input id="prov-site-filter" value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} placeholder="Search by name, code or county" />
+                <SearchInput id="prov-site-filter" value={siteFilter} onValueChange={setSiteFilter} placeholder="Search by name, code or county" />
                 <div className="max-h-48 overflow-y-auto rounded-md border border-border">
                   {siteRows === undefined && <div role="status" className="flex items-center gap-2 p-3 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" aria-hidden="true" />Loading sites</div>}
                   {siteRows !== undefined && visibleSites.length === 0 && <p className="p-3 text-xs text-muted-foreground">No sites match.</p>}

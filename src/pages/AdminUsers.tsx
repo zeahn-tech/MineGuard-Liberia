@@ -6,6 +6,7 @@
 // platform administrator, a company's only administrator) and the typed email, and the
 // server re-verifies the administrator's password.
 // ---------------------------------------------------------------------------
+import { SearchInput } from "@/components/ui/search-input";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -23,7 +24,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { takeOrLoad } from "@/lib/warm-cache";
 import type { AdminUserRow } from "@/lib/types";
-import { Loader2, Search, ShieldAlert } from "lucide-react";
+import { Loader2, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { errorSentence } from "@/lib/error-messages";
@@ -139,8 +140,8 @@ export default function AdminUsers() {
       </header>
 
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setTerm(query.trim()); }} role="search">
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or email" aria-label="Search people" />
-        <Button type="submit" variant="outline" aria-label="Search"><Search className="size-4" /></Button>
+        <SearchInput containerClassName="flex-1" value={query} onValueChange={setQuery} placeholder="Search by name or email" aria-label="Search people" />
+        <Button type="submit" variant="outline" aria-label="Search">Search</Button>
       </form>
 
       {loadError && <p role="alert" className="text-sm text-destructive">{loadError}</p>}

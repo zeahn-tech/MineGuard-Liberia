@@ -1,4 +1,5 @@
 import { CollapsibleNote } from "@/components/CollapsibleNote";
+import { SearchInput } from "@/components/ui/search-input";
 import { RefreshCw } from "lucide-react";
 import { useSpin } from "@/hooks/use-spin";
 import { toast } from "sonner";
@@ -716,12 +717,11 @@ export default function NationalMap() {
             </span>
           </div>
           <div className="border-b border-border p-2">
-            <input
+            <SearchInput
               value={filters.text}
-              onChange={(e) => setFilters((p) => ({ ...p, text: e.target.value }))}
+              onValueChange={(text) => setFilters((p) => ({ ...p, text }))}
               placeholder="Search visible features…"
               aria-label="Search map features"
-              className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-ring"
             />
           </div>
           <ul className="max-h-[45vh] divide-y divide-border overflow-y-auto">

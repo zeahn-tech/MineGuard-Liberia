@@ -7,6 +7,7 @@
 // (migrations 0046 and 0050): a Ministry report is never visible to the company. Status is
 // honest: "saved on this device" is never presented as "received".
 // ---------------------------------------------------------------------------
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { Copy, ShieldCheck } from "lucide-react";
@@ -280,7 +281,7 @@ export function VoiceReportForm({ context }: { context: "member" | "public" }) {
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="wv-when">Approximately when? (optional)</Label>
-                  <Input id="wv-when" type="datetime-local" value={occurred} onChange={(e) => setOccurred(e.target.value)} />
+                  <DateTimePicker id="wv-when" value={occurred} onChange={setOccurred} clearable defaultTime="12:00" />
                 </div>
                 <fieldset className="space-y-1">
                   <legend className="text-sm">Has this been reported before?</legend>

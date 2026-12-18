@@ -263,7 +263,10 @@ describe("filters (keyboard-operable controls with state)", () => {
   test("form controls are labelled", async () => {
     await render({ feed });
     for (const el of host.querySelectorAll("select, input")) {
-      expect(el.closest("label"), "control must sit inside a <label>").not.toBeNull();
+      // Labelled = sits inside a <label>, or carries its own accessible name
+      // (the shared SearchInput has an icon, not a visible label, so it uses aria-label).
+      const named = el.closest("label") !== null || !!el.getAttribute("aria-label")?.trim();
+      expect(named, "control must have a <label> or an aria-label").toBe(true);
     }
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { SearchInput } from "@/components/ui/search-input";
 import { Link } from "react-router";
 import { useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
@@ -279,16 +280,13 @@ export function SiteStatusBoardView({
               <option value="none">None on record</option>
             </select>
           </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-muted-foreground">Search</span>
-            <input
-              type="search"
-              className="w-40 rounded-sm border border-border bg-background px-2 py-1"
-              value={filters.text}
-              placeholder="Site, code or company"
-              onChange={(e) => setFilters((f) => ({ ...f, text: e.target.value }))}
-            />
-          </label>
+          <SearchInput
+            containerClassName="w-full sm:w-56"
+            aria-label="Search sites"
+            value={filters.text}
+            placeholder="Site, code or company"
+            onValueChange={(text) => setFilters((f) => ({ ...f, text }))}
+          />
           <label className="flex items-center gap-1.5">
             <input
               type="checkbox"

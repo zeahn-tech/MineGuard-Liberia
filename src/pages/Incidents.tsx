@@ -1,4 +1,5 @@
 import { levelTextClass } from "@/lib/severity";
+import { DatePicker } from "@/components/ui/date-picker";
 import { useState } from "react";
 import { Link } from "react-router";
 import { useKeysetPage, useMutation, useQuery } from "@/lib/backend-react";
@@ -391,12 +392,11 @@ function ReportDialog({
           </FormField>
           <FormField label="Date occurred" required id={FIELD_IDS.occurredAt} error={errors.occurredAt}>
             {(a11y) => (
-              <Input
+              <DatePicker
                 {...a11y}
-                type="date"
                 max={localDateString()}
                 value={form.occurredAt}
-                onChange={(e) => change({ occurredAt: e.target.value })}
+                onChange={(v) => change({ occurredAt: v })}
               />
             )}
           </FormField>

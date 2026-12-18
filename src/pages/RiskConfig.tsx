@@ -11,6 +11,7 @@
 //   weights of its own (the editor starts from the latest published version).
 // ---------------------------------------------------------------------------
 
+import { DateTimePicker } from "@/components/ui/date-picker";
 import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useMemo, useState } from "react";
 import { History, ShieldAlert } from "lucide-react";
@@ -244,11 +245,12 @@ function PublishForm({ latest, now }: { latest: RiskConfigVersion; now: number }
         </label>
         <label className="block text-sm">
           <span className="text-xs text-muted-foreground">Effective from (blank = immediately)</span>
-          <input
-            type="datetime-local"
+          <DateTimePicker
+            aria-label="Effective from date"
             value={effective}
-            onChange={(e) => setEffective(e.target.value)}
-            className="mt-1 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm"
+            onChange={setEffective}
+            clearable
+            className="mt-1"
           />
         </label>
       </div>

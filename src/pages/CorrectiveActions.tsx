@@ -5,14 +5,14 @@
 // escalate what companies have answered; inspectors follow progress read-only
 // (they open actions from the inspection itself).
 // ---------------------------------------------------------------------------
+import { SearchInput } from "@/components/ui/search-input";
 import { levelChipClass } from "@/lib/severity";
 import { useMemo, useState } from "react";
 import { CorrectiveActionsChart } from "@/components/CorrectiveActionsChart";
 import { Link } from "react-router";
-import { CheckCircle2, ClipboardCheck, Loader2, Search } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoading } from "@/components/PageLoading";
 import { api } from "@/lib/backend";
@@ -149,16 +149,13 @@ export default function CorrectiveActions() {
             {f.label}
           </Button>
         ))}
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" strokeWidth={1.5} />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Site, county or finding"
-            aria-label="Search corrective actions"
-            className="pl-8"
-          />
-        </div>
+        <SearchInput
+          containerClassName="ml-auto w-full sm:w-64"
+          value={q}
+          onValueChange={setQ}
+          placeholder="Site, county or finding"
+          aria-label="Search corrective actions"
+        />
       </div>
 
       {rows.length === 0 ? (
