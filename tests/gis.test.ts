@@ -1033,7 +1033,14 @@ describe("live queries refresh after this client's own writes", () => {
 
   /** Subscribe like a page does; resolves with the first payload satisfying
    *  `ok`, failing the test if none arrives in time. No realtime exists in this
-   *  harness, so only the local-write signal can deliver the update. */
+   *  harness, so only the local-write signal can deliver the update.
+   *
+   *  The subscription is ALWAYS released once `done` settles (match or timeout).
+   *  A live query that is never unsubscribed stays registered for the rest of the
+   *  test process: it wakes on every resume / local write made by any later test
+   *  file and re-reads through whatever client that file installed, which showed
+   *  up as random counts in tests/read-reliability.test.ts. `stop()` remains for
+   *  callers that want to release earlier; releasing twice is harmless. */
   function untilPayload<T>(
     handle: { subscribe: (cb: (v: T | undefined) => void) => () => void },
     ok: (v: T) => boolean,
@@ -1048,7 +1055,7 @@ describe("live queries refresh after this client's own writes", () => {
           resolve(v);
         }
       });
-    });
+    }).finally(() => unsub());
     return { done, stop: () => unsub() };
   }
 
