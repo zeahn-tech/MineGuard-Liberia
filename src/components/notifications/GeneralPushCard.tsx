@@ -5,7 +5,9 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { currentPushState, enablePush, type PushState } from "@/lib/emergency";
 import { PushDeviceTrustControl } from "./PushDeviceTrust";
+import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
+import { reportsFor } from "@/lib/export-schedule";
 import { useQuery } from "@/lib/backend-react";
 import { describePushError, getPushPrefs, PUSH_CATEGORIES, setPushPref, type PushPrefs } from "@/lib/general-push";
 
@@ -21,6 +23,8 @@ const DEVICE_COPY: Record<PushState, string> = {
 /** Category choices for general push notifications. Separate from the in-app bell and from emergency / Voice alerts. */
 export function GeneralPushCard() {
   const isDeveloper = useQuery(api.help.isDeveloper);
+  const { user } = useAuth();
+  const canSchedule = reportsFor(user?.role).length > 0;
   const [prefs, setPrefs] = useState<PushPrefs | null>(null);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [device, setDevice] = useState<PushState | null>(null);
@@ -80,7 +84,7 @@ export function GeneralPushCard() {
       )}
 
       <ul className="mt-3 divide-y divide-border/60" aria-label="Notification types">
-        {PUSH_CATEGORIES.filter((c) => !c.developersOnly || isDeveloper === true).map((c) => (
+        {PUSH_CATEGORIES.filter((c) => (!c.developersOnly || isDeveloper === true) && (!c.exportsOnly || canSchedule)).map((c) => (
           <li key={c.id} className="flex items-start justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <Label htmlFor={`gp-${c.id}`} className="text-sm">{c.label}</Label>

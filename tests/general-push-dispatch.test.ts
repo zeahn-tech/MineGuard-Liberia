@@ -24,8 +24,8 @@ function fakeService(rows: any[], opts: { claimError?: boolean; stats?: any } = 
 }
 
 describe("payloads", () => {
-  test("the thirteen categories match the database list; every payload is exactly {v,t,c} and carries nothing else", () => {
-    const sql = readFileSync(join(ROOT, "supabase/migrations/0108_help_ticket_notifications.sql"), "utf8");
+  test("the fourteen categories match the database list; every payload is exactly {v,t,c} and carries nothing else", () => {
+    const sql = readFileSync(join(ROOT, "supabase/migrations/0113_export_in_app_delivery.sql"), "utf8");
     const dbList = [...sql.slice(sql.indexOf("function public.mg_push_categories"), sql.indexOf("function public.mg_push_category_for")).matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     expect([...GENERAL_PUSH_CATEGORIES].sort()).toEqual(dbList);
     for (const c of GENERAL_PUSH_CATEGORIES) {

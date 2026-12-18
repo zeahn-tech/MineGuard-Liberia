@@ -19,6 +19,7 @@ import {
 import {
   AlertTriangle,
   Bell,
+  FileDown,
   BellOff,
   ClipboardList,
   Info,
@@ -57,6 +58,8 @@ const KIND_ICON = {
   ministry_notice: Landmark,
   // a problem report sent to the developers (migration 0108)
   help_ticket: LifeBuoy,
+  // a scheduled export is ready to download (migration 0113)
+  export_ready: FileDown,
 } as const;
 
 export interface BellNotification {

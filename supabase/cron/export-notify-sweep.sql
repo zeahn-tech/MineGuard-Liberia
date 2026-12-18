@@ -1,0 +1,21 @@
+-- OPTIONAL scheduler for scheduled exports delivered IN THE APP (migration 0113; not applied by migrations). Review before running.
+-- Needs NO mail provider, NO domain and NO secret. Without it: in-app schedules can be created and show their next run, but nobody
+-- is notified. (Email schedules, migration 0112, use their own job: supabase/cron/export-email-sweep.sql.)
+-- Requires pg_cron (Supabase: Database -> Extensions). It calls a database function directly: no HTTP.
+--
+-- BEFORE creating anything, look at what already exists (never overwrite a job you have not read):
+--   select jobid, jobname, schedule, active from cron.job where jobname like 'mineguard-%';
+--
+-- Every 15 minutes it notifies the owner of each in-app schedule that is due (schedules run at 06:00 UTC = Liberia time; each is
+-- claimed once and each notification is unique per schedule per day, so a short interval never notifies twice).
+--
+-- select cron.schedule('mineguard-export-notify-sweep', '*/15 * * * *', $$ select public.mg_export_notify_sweep() $$);
+--
+-- Stop it:  select cron.unschedule('mineguard-export-notify-sweep');
+-- Check it: select jobid, jobname, schedule, active from cron.job where jobname = 'mineguard-export-notify-sweep';
+--           select status, return_message, start_time from cron.job_run_details order by start_time desc limit 10;
+-- Test:     create an in-app schedule in the app, then in the SQL editor (as the project owner)
+--           update public.export_schedules set next_run_at = now() where id = '<schedule id>';
+--           select public.mg_export_notify_sweep();      -- returns {"notified":1,"blocked":0,"failed":0}
+-- PUSH: the notification always appears in the app's bell. A push message to the person's device ALSO needs the general push setup
+-- (VAPID keys, NOTIFY_PUSH_SECRET and supabase/cron/notify-push-sweep.sql); without it, in-app delivery still works.

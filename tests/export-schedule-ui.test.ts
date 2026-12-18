@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPORT_OPTIONS, WEEKDAYS, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "../src/lib/export-schedule";
+import { DELIVERY_OPTIONS, REPORT_OPTIONS, WEEKDAYS, deliveryLabel, exportCsvFile, frequencyLabel, lastRunLabel, nextRunLabel, reportLabel, reportsFor } from "../src/lib/export-schedule";
 
 const read = (f: string) => readFileSync(join(import.meta.dir, "..", f), "utf8");
 
@@ -35,10 +35,40 @@ describe("wording", () => {
     expect(nextRunLabel(Date.UTC(2026, 11, 21, 6, 0))).toBe("Mon 21 Dec 2026 at 06:00");
   });
   test("last-run wording is plain, and failures say why", () => {
-    expect(lastRunLabel({ lastStatus: null, lastRunAt: null, lastError: null })).toBe("Not sent yet.");
-    expect(lastRunLabel({ lastStatus: "sent", lastRunAt: 1, lastError: null })).toBe("Last email sent.");
-    expect(lastRunLabel({ lastStatus: "failed", lastRunAt: 1, lastError: "refused (HTTP 403)" })).toContain("refused (HTTP 403)");
-    expect(lastRunLabel({ lastStatus: "blocked", lastRunAt: 1, lastError: "The owner is no longer allowed to receive this report." })).toContain("no longer allowed");
+    const e = "email" as const;
+    expect(lastRunLabel({ lastStatus: null, lastRunAt: null, lastError: null, delivery: e })).toBe("Not sent yet.");
+    expect(lastRunLabel({ lastStatus: "sent", lastRunAt: 1, lastError: null, delivery: e })).toBe("Last email sent.");
+    expect(lastRunLabel({ lastStatus: "failed", lastRunAt: 1, lastError: "refused (HTTP 403)", delivery: e })).toContain("refused (HTTP 403)");
+    expect(lastRunLabel({ lastStatus: "blocked", lastRunAt: 1, lastError: "The owner is no longer allowed to receive this report.", delivery: e })).toContain("no longer allowed");
+  });
+  test("in-app wording says notification, never email", () => {
+    const a = "in_app" as const;
+    expect(deliveryLabel("in_app")).toBe("In the app");
+    expect(deliveryLabel("email")).toBe("By email");
+    expect(lastRunLabel({ lastStatus: null, lastRunAt: null, lastError: null, delivery: a })).toBe("No notification yet.");
+    expect(lastRunLabel({ lastStatus: "sent", lastRunAt: 1, lastError: null, delivery: a })).toContain("notification sent");
+    expect(lastRunLabel({ lastStatus: "failed", lastRunAt: 1, lastError: "x", delivery: a })).toContain("notification failed");
+    for (const st of ["sent", "sending", "failed"] as const) expect(lastRunLabel({ lastStatus: st, lastRunAt: 1, lastError: null, delivery: a })).not.toMatch(/email/i);
+  });
+  test("the delivery options match the two channels the database accepts", () => {
+    expect(DELIVERY_OPTIONS.map((o) => o.id).sort()).toEqual(["email", "in_app"]);
+    const sql = read("supabase/migrations/0113_export_in_app_delivery.sql");
+    for (const o of DELIVERY_OPTIONS) expect(sql).toContain(`'${o.id}'`);
+  });
+});
+
+describe("the downloaded file", () => {
+  test("is a CSV of the database's columns and rows, and a cell a spreadsheet could run as a formula is defused", async () => {
+    const f = exportCsvFile("company_oversight", { filename: "ignored.csv", columns: ["Company", "Sites"], rows: [["=HYPERLINK(\"http://evil\")", 2], ["Plain Mining, Ltd", null], ["+cmd", "@x"]] });
+    expect(f.name).toMatch(/^company-oversight-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(f.type).toContain("text/csv");
+    const text = (await f.text()).replace(/^\uFEFF/, "");
+    const lines = text.split(/\r\n/).filter(Boolean);
+    expect(lines[0]).toBe("Company,Sites");
+    expect(lines[1].startsWith("\"'=HYPERLINK") || lines[1].startsWith("'=HYPERLINK")).toBe(true);
+    expect(lines[2]).toBe('"Plain Mining, Ltd",');
+    expect(lines[3]).toBe("'+cmd,'@x");
+    expect(exportCsvFile("licence_expiry", { filename: "x", columns: ["A"], rows: [] }).name).toMatch(/^licence-expiry-/);
   });
 });
 
@@ -56,9 +86,9 @@ describe("the screen", () => {
     expect(read("src/pages/PortalLayout.tsx")).toMatch(/to: "\/portal\/exports", label: "Scheduled Exports"[^}]*reviewerOnly: true/);
     expect(read("src/pages/RegistryLayout.tsx")).toContain('to: "/registry/exports", label: "Scheduled Exports"');
   });
-  test("it writes only through the four database functions", () => {
+  test("it works only through the five database functions", () => {
     const api = read("src/lib/backend.ts");
-    for (const fn of ["mg_export_schedules_mine", "mg_export_schedule_save", "mg_export_schedule_set_enabled", "mg_export_schedule_delete"]) expect(api).toContain(`supabase.rpc("${fn}"`);
+    for (const fn of ["mg_export_schedules_mine", "mg_export_schedule_save", "mg_export_schedule_set_enabled", "mg_export_schedule_delete", "mg_export_download"]) expect(api).toContain(`supabase.rpc("${fn}"`);
     expect(page).not.toMatch(/\.from\("export_schedules"\)|\.insert\(|\.update\(/);
   });
 });
