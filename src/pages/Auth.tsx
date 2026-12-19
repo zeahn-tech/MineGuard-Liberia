@@ -23,7 +23,9 @@ import { useRecoveryState } from "@/hooks/use-recovery";
 import { clearRecovery, dismissRecoveryLinkError } from "@/lib/recovery";
 import { clearSignedOutNotice, peekSignedOutNotice, signedOutCopy } from "@/lib/session-expiry";
 import {
+  ensureProfileDoc,
   mfaAal,
+  mfaSignInVerify,
   resetPasswordEmail,
   signInEmailMfaAware,
   updatePassword,
@@ -106,10 +108,29 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   useEffect(() => {
     // A guest is an anonymous session, not a signed-in person: keep them on this screen so they can
     // sign in or create an account. Only a real account is sent on to its workspace.
-    if (!authLoading && isAuthenticated && !isGuest && !isRecovery) {
-      navigate(redirect);
-    }
-  }, [authLoading, isAuthenticated, isGuest, isRecovery, navigate, redirect]);
+    if (authLoading || !isAuthenticated || isGuest || isRecovery) return;
+    // The password step alone gives an aal1 session. An account with a verified authenticator
+    // must prove the second factor before leaving this screen — also after a reload mid-challenge.
+    if (mfaRequired) return;
+    let cancelled = false;
+    mfaAal()
+      .then((aal) => {
+        if (cancelled) return;
+        if (aal.next === "aal2" && aal.current !== "aal2") {
+          setMfaRequired(true);
+          return;
+        }
+        navigate(redirect);
+      })
+      .catch(() => {
+        // The assurance level is read from the local session, so a failure here is not a
+        // reason to strand the person; the database still decides what the session may do.
+        if (!cancelled) navigate(redirect);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated, isGuest, isRecovery, mfaRequired, navigate, redirect]);
 
   // An expired / already-used link lands here with the reason; the "request a
   // new link" panel opens by itself so the next step is obvious.
@@ -182,20 +203,19 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setMfaBusy(true);
     setMfaError(null);
     try {
-      const aal = await mfaAal();
-      if (aal.current !== "aal2") {
-        setMfaError("That code did not verify — try again.");
-        setMfaBusy(false);
-        return;
-      }
+      // Submit the code to the authenticator factor; only an accepted code lifts the session to aal2.
+      await mfaSignInVerify(mfaCode);
+      await ensureProfileDoc();
       navigate(redirect);
     } catch (err) {
       console.error("MFA verify error:", err);
+      const msg = err instanceof Error ? err.message : "";
       setMfaError(
-        err instanceof Error && err.message.includes("TOO_MANY_ATTEMPTS")
+        msg.includes("TOO_MANY_ATTEMPTS")
           ? "Too many attempts — wait a moment and try again."
           : "That code did not verify — try again.",
       );
+      setMfaCode("");
       setMfaBusy(false);
     }
   };

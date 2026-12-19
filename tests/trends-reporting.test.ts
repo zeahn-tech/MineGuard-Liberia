@@ -10,7 +10,7 @@
 //     trend/report never includes another tenant's rows.
 //  4. GEO: per-county totals for the window vs the preceding equal window.
 //  5. REPORT: payload shape; period vs "as of now" separation; CSV and print
-//     carry the "NOT AN OFFICIAL DOCUMENT" disclaimer (source contracts).
+//     carry no disclaimer text (it lives on the landing page only).
 // Fixtures live in 2020 so they cannot collide with seed data; all removed.
 // ---------------------------------------------------------------------------
 
@@ -21,8 +21,6 @@ import { api } from "../src/lib/backend";
 import { supabase, __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
 import {
   mapSummaryReport,
-  REPORT_BANNER,
-  REPORT_DISCLAIMER,
   reportToCsv,
 } from "../src/lib/reporting";
 import {
@@ -209,7 +207,7 @@ describe("mg_summary_report", () => {
   });
 });
 
-describe("report disclaimer — NOT AN OFFICIAL DOCUMENT", () => {
+describe("report — no in-app disclaimer", () => {
   const rep = mapSummaryReport({
     generatedAt: "2026-10-19T00:00:00Z", scope: "national",
     period: { from: "2026-07-01", to: "2026-09-30" },
@@ -218,25 +216,19 @@ describe("report disclaimer — NOT AN OFFICIAL DOCUMENT", () => {
     topRiskSites: [],
   });
 
-  test("the wording says it is not official and not a Government of Liberia system", () => {
-    expect(REPORT_BANNER).toBe("NOT AN OFFICIAL DOCUMENT");
-    expect(REPORT_DISCLAIMER).toContain("NOT AN OFFICIAL DOCUMENT");
-    expect(REPORT_DISCLAIMER).toContain("not a system of the Government of Liberia");
-    expect(REPORT_DISCLAIMER).toContain("must not be cited as official statistics");
-  });
-
-  test("the CSV ends with the disclaimer and quotes embedded commas", () => {
+  test("the CSV carries no disclaimer row and quotes embedded commas", () => {
     const csv = reportToCsv(rep);
     const lines = csv.trimEnd().split("\r\n");
-    expect(lines[lines.length - 1]).toContain("NOT AN OFFICIAL DOCUMENT");
+    expect(csv).not.toContain("NOT AN OFFICIAL DOCUMENT");
+    expect(lines[lines.length - 1]).not.toContain("disclaimer");
     expect(csv).toContain('"Bomi, Liberia — sites"');
   });
 
-  test("the page renders banner + footer and hides app chrome when printing", () => {
+  test("the page has no disclaimer banner or footer and hides app chrome when printing", () => {
     const page = readFileSync(join(import.meta.dir, "..", "src", "pages", "Reports.tsx"), "utf8");
-    expect(page).toContain("{REPORT_BANNER}");
-    expect(page).toContain("{REPORT_DISCLAIMER}");
-    expect(page).toContain("data-report-footer");
+    expect(page).not.toContain("REPORT_BANNER");
+    expect(page).not.toContain("REPORT_DISCLAIMER");
+    expect(page).not.toContain("data-report-footer");
     expect(page).toContain("print:hidden");
     const layout = readFileSync(join(import.meta.dir, "..", "src", "pages", "PortalLayout.tsx"), "utf8");
     expect(layout).toMatch(/aside[^>]*print:!hidden/);

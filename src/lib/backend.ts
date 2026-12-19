@@ -1914,6 +1914,7 @@ export {
   mfaEnrollStart,
   mfaEnrollVerify,
   mfaListFactors,
+  mfaSignInVerify,
   mfaUnenroll,
 } from "./supabase";
 export { validateTemplateSections } from "./template-schema";

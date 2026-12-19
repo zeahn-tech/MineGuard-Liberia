@@ -18,6 +18,8 @@
 // ---------------------------------------------------------------------------
 
 import { beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   signInEmail,
   signInEmailMfaAware,
@@ -28,6 +30,7 @@ import {
   mfaListFactors,
   mfaEnrollStart,
   mfaEnrollVerify,
+  mfaSignInVerify,
   mfaUnenroll,
 } from "../src/lib/backend";
 import { __testSetSupabaseClient, __testSetAuthUserId } from "../src/lib/supabase";
@@ -178,6 +181,32 @@ describe("MFA sign-in challenge", () => {
 
     // AAL contract: current is now proven aal2 in the bridge's model.
     expect((await mfaAal()).current).toBe("aal2");
+  });
+
+  test("mfaSignInVerify: a wrong code is rejected; the right code proves aal2", async () => {
+    await signInEmailMfaAware("dave@mineguard.test", "pw");
+    const rows = await adminSql(`select secret from auth.mfa_factors where id = '${f.mfaFactor}'`);
+    const secret = String(rows[0].secret);
+
+    await expectError(() => mfaSignInVerify("000000"), "MFA_INVALID_CODE");
+
+    await mfaSignInVerify(edgeTotp(secret));
+    expect((await mfaAal()).current).toBe("aal2");
+  });
+
+  test("mfaSignInVerify without a verified factor reports MFA_NOT_ENROLLED", async () => {
+    await signInEmailMfaAware("erin@mineguard.test", "pw");
+    await expectError(() => mfaSignInVerify("123456"), "MFA_NOT_ENROLLED");
+  });
+
+  test("source contract: the sign-in screen submits the code and the portal gate requires aal2", () => {
+    const root = join(import.meta.dir, "..", "src");
+    const auth = readFileSync(join(root, "pages", "Auth.tsx"), "utf8");
+    expect(auth).toContain("await mfaSignInVerify(mfaCode)");
+    // The "already signed in -> go to the portal" redirect must wait for the second factor.
+    expect(auth).toContain("if (mfaRequired) return;");
+    const gate = readFileSync(join(root, "components", "RequireAuth.tsx"), "utf8");
+    expect(gate).toContain("useMfaStepUpPending");
   });
 });
 

@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useMfaStepUpPending } from "@/hooks/use-mfa-state";
 import { isStaffRole, ROLES } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { getLoadProblems, subscribeLoadProblems } from "@/lib/backend";
@@ -119,13 +120,16 @@ export function AuthLoading({
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
+  const stepUpPending = useMfaStepUpPending(!isLoading && isAuthenticated && !isGuest);
 
-  if (isLoading) {
+  if (isLoading || (stepUpPending === undefined && isAuthenticated && !isGuest)) {
     return <AuthLoading />;
   }
 
   // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
-  if (!isAuthenticated || isGuest) {
+  // So is a session that passed the password but still owes the authenticator code: the sign-in
+  // screen opens on the code step instead of letting an aal1 session into the portal.
+  if (!isAuthenticated || isGuest || stepUpPending) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
