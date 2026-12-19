@@ -4,27 +4,48 @@
 
 > Not an official Government of Liberia system. Designed for potential government adoption — no government approval, partnership, seal, dataset or statistic is claimed or implied.
 
-MineGuard Liberia gives authorized oversight personnel a unified platform for the mining-site registry, field inspections, incident management, the compliance chain (inspection → finding → corrective action → verification), environmental observations, community reporting with public tracking, an explainable site-risk engine, and a national GIS map. Field operations are **offline-first**: submissions are persisted on-device before any network attempt and sync with idempotent dedupe.
+Live app: <https://zeahn-tech.github.io/MineGuard-Liberia/>
 
-Built with React 19 + Vite + TypeScript, a **Papery** editorial design system (paper `#F0EEE6`, ink accents, serif hierarchy), and **Supabase** (Postgres + Row Level Security, Auth, Storage, Realtime) with RLS policies + guard triggers + security-definer RPCs as the server-side authorization boundary.
+MineGuard Liberia gives the Ministry, mining companies, workers and communities one platform for the mining-site registry, field inspections, incident management, the compliance chain (inspection → finding → corrective action → verification), environmental observations, community and worker reporting, an explainable site-risk engine and a national GIS map. Field operations are **offline-first**: submissions are persisted on-device before any network attempt and sync with idempotent dedupe.
+
+Built with React 19 + Vite + TypeScript, a **Papery** editorial design system (paper `#F0EEE6`, ink accents, serif hierarchy), and **Supabase** (Postgres + Row Level Security, Auth, Storage, Realtime, Edge Functions). RLS policies, guard triggers and security-definer RPCs are the server-side authorization boundary; the interface never grants access by hiding buttons.
 
 ---
+
+## Who it is for
+
+| Audience | Entry point | What they do |
+|----------|-------------|--------------|
+| Communities and the public | `/report`, `/public` | Report a concern with a tracking code (no account needed), read Ministry-approved safety information, glossary and notices. An optional verified account (`/account`) tracks the person's own reports and feedback |
+| Workers | `/voice` | Raise safety or labour concerns through **Worker Voice**, to their company or confidentially to the Ministry (two separate channels) |
+| Company teams | `/operate` | Company workspace: sites, findings, corrective actions, incidents, JSAs, team and analytics. Join with an invitation (`/invitation`, `/join`) |
+| Ministry staff | `/portal` | Administrators, supervisors and inspectors work within a geographic scope. Registrars use the licensing workspace at `/registry` |
 
 ## Features
 
 | Area | What it does |
 |------|--------------|
-| Command Center | Live statistics computed from real data — never hardcoded |
-| Mining-site registry | Admin-authored sites with codes (`MGL-<COUNTY>-0001`), status lifecycle, explainable risk scores |
-| Field inspections | Configurable templates, GPS capture with accuracy, draft → review → approve/reject lifecycle |
-| Offline queue | localStorage drafts + submission queue for inspections, incidents and environmental observations; auto-sync on reconnect; server-side `clientRef` dedupe; nothing silently dropped |
-| Evidence | Photo/video/audio/document attachments (≤25MB) with thumbnails, captions and access-controlled downloads, on inspection, incident and observation detail pages; **offline attach** queues bytes on-device (IndexedDB) and uploads on reconnect |
-| Incidents | Configurable types (fatality, injury, near-miss, environmental, …), severity, status workflow |
+| Command Center & Oversight | Statistics computed from real data, never hardcoded; company oversight table with risk, recency and overdue indicators |
+| Mining-site registry | Sites with codes (`MGL-<COUNTY>-0001`), status lifecycle, company site requests approved atomically, explainable risk scores |
+| Field inspections | Configurable templates (Ministry-administered), GPS capture with accuracy, assignment-based inspector workflow, draft → review → approve/reject, revisions |
+| Compliance chain | Findings, corrective actions and verification, plus a printable site action pack |
+| Offline queue | Local drafts and submission queue for inspections, incidents and observations; auto-sync on reconnect; server-side `clientRef` dedupe; offline evidence bytes queued in IndexedDB; service worker precaches all build assets so every page works offline |
+| Evidence | Photo/video/audio/document attachments (≤25MB) with captions and access-controlled downloads on inspections, incidents and observations |
+| Incidents | Configurable types, severity, company-controlled status workflow |
+| Job Safety Analysis | Company JSAs with supervisor review; Ministry JSA register at `/portal/jsa` |
 | Environment | Observations with explicit verification states: observed / measured / verified / unverified / alleged |
-| Community reports | Public submission (no account), tracking code, human triage workflow — a report is never an automatic accusation |
-| Audit log | Append-only trail of every consequential action, visible in-app |
-| Access control | 4 roles (admin / supervisor / inspector / operator), geographic scope, operator tenant isolation — enforced by Postgres RLS policies (including per-row scoping) *and* re-derived per call |
-| PWA | Installable, offline app shell, theme-colored, maskable icons |
+| Community reports & feedback | Public submission, tracking code, human triage (a report is never an accusation); verified public accounts can link reports, send feedback and rate the service they received |
+| Worker Voice | Company-directed and Ministry-confidential channels; the Ministry reviews its own channel separately |
+| Emergency alerts | Supplementary coordination aid with opt-in web push. It does not replace sirens, radios or approved emergency procedures, and is not approved for operational use |
+| Notices & push | Ministry notices to company administrators; opt-in, content-free general push notifications |
+| Licence oversight | Register of company licence expiry and grace periods, warnings 30 days ahead, reasons required and audited |
+| Public content | Draft → review → approved → published lifecycle with four-eyes publishing; approved statistics snapshots only |
+| Analytics & exports | Company safety analytics with an anonymous national benchmark; scheduled CSV exports delivered in-app (email optional) |
+| National map | Sites, incidents, observations and boundaries (national to community), verified data visually distinct from reports |
+| Audit log | Append-only trail of consequential actions, geographically scoped for Ministry readers |
+| Access control | Ministry roles (admin / supervisor / inspector / registrar), company roles (company admin, supervisor, safety officer, worker, …), public users and guests; geographic scope and company tenant isolation enforced by Postgres RLS and re-derived per call |
+| Two-factor sign-in | TOTP authenticator support; accounts with a verified authenticator are held to an `aal2` session by the database itself (docs/34) |
+| PWA | Installable, offline app shell, maskable icons |
 
 ## Quick start
 
@@ -32,55 +53,51 @@ Built with React 19 + Vite + TypeScript, a **Papery** editorial design system (p
 bun install          # or npm install / pnpm install
 bun run dev          # local dev server on :5173
 bun run typecheck    # tsc -b --noEmit
-bun test             # run the automated test suite (bun:test)
+bun run lint         # eslint .
+bun test             # automated test suite (bun:test)
+bun run test:e2e     # Playwright flow + accessibility tests (stubbed backend)
 bun run build        # typecheck + production build to dist/
+bun run verify       # typecheck + lint + build + tests
 ```
 
-### Supabase setup (one-time, project owner)
+Copy `.env.example` for the optional build-time variables (for example the public VAPID key and the export-email switch).
 
-1. Project URL + anon key are already configured in `src/lib/supabase.ts` (public client identifiers by design — authorization lives in the database, not in secret config)
-2. Run **`supabase/migrations/0001_initial_schema.sql`** in the Supabase SQL editor (Dashboard → SQL Editor → paste → Run). It creates every table, enum, RLS policy, guard trigger, security-definer RPC, the private `evidence` storage bucket, and the realtime publication in one pass
-3. Enable **Email** sign-in (Authentication → Providers) and **Anonymous** sign-in (for the public guest mode)
-4. First email account to complete a staff profile becomes the **administrator** (one-time bootstrap inside `complete_staff_profile`; only when no admin exists)
-5. Never share the service-role key — the client uses only the anon key
+## Database
+
+The schema lives in `supabase/migrations/` (currently `0001` to `0116`, applied in filename order; each change ships with a rollback under `supabase/maintenance/` where one applies). Do **not** paste migrations into production by hand.
+
+- **Production** migrations are applied only by the `Database migrations (production)` workflow (`db-migrate.yml`) from `main`: validate → plan (dry run) → apply, with the apply step waiting on the GitHub `production` environment approval. Setup, secrets and recovery: [`docs/db-deployment.md`](docs/db-deployment.md)
+- **Staging** rehearsals use `db-rehearsal.yml` (manual)
+- Migration numbering rules and clash handling: [`supabase/migration-policy.json`](supabase/migration-policy.json), [`supabase/migration-renumbering.md`](supabase/migration-renumbering.md)
+- Supabase **Edge Functions** (`supabase/functions/`): `account-delete`, `ai-assist`, `company-admin-invite`, `emergency-dispatch`, `export-email`, `notify-push`, `report-evidence-upload`, `worker-voice-push`
+
+The Supabase URL and anon key in `src/lib/supabase.ts` are public client identifiers by design. Never share the service-role key.
 
 ## Deployment
 
-Static hosting anywhere (Netlify, Vercel, Cloudflare Pages, any web server):
+The frontend deploys to GitHub Pages through `.github/workflows/deploy-production.yml`:
 
-```bash
-bun run build        # output in dist/
-```
+1. **Settings → Pages → Source: GitHub Actions** (not "Deploy from a branch")
+2. Merge to `main`. The CI gate (typecheck, lint, build, full test suite, RLS/security suites) runs first, then the production build, deployment and post-deploy verification
 
-**GitHub Pages** — the production workflow is `.github/workflows/deploy-production.yml`:
+The build is repository-aware (it serves from `/<repo>/` on GitHub Pages; override with `PUBLIC_PATH=/custom/base/`). Routing uses `HashRouter`, so deep links need no server configuration. Any static host also works: `bun run build` and serve `dist/`.
 
-1. Push the repository to GitHub
-2. **Settings → Pages → Source: GitHub Actions** (not "Deploy from a branch")
-3. Push or merge to `main` — CI and the security tests run first, then the site builds and deploys automatically to `https://<user>.github.io/<repo>/`
+> **Frontend deployment never applies database migrations.** Those are a separate, approval-gated step (see Database above and `docs/14_DEPLOYMENT_OPERATIONS.MD`).
 
-The build is repository-aware: on GitHub Pages it automatically serves from `/<repo>/` (override with `PUBLIC_PATH=/custom/base/`). Routing uses `HashRouter`, so deep links work with zero server configuration. A service worker provides the offline app shell.
+> **Blank screen or `manifest.webmanifest` 404 after deploying?** GitHub Pages is serving the repository source instead of the built app. Confirm **Settings → Pages → Source** is **GitHub Actions**, confirm the **Deploy production** workflow ran green under **Actions**, then re-run it on `main` and hard-refresh.
 
-> **Blank screen / 404s for `manifest.webmanifest` after deploying?** GitHub
-> Pages is serving the repository source instead of the built app. Check:
-> 1. **Settings → Pages → Source** must be **GitHub Actions**. If it says
->    "Deploy from a branch", Pages publishes raw repo files (the raw
->    `index.html` references `/src/main.tsx`, which only exists in dev → blank
->    screen; `manifest.webmanifest` 404s because it lives in `public/`).
-> 2. The **Deploy production** workflow triggers on pushes to `main` — confirm it
->    ran under the **Actions** tab (all of its `CI gate` jobs must be green) and
->    check its error logs.
-> 3. After fixing the source setting, push again (or use *Actions → Deploy production →
->    Run workflow* on `main`) and hard-refresh (Ctrl+Shift+R).
+### GitHub Actions
 
-### GitHub Actions setup checklist
+| Workflow | Trigger | Purpose |
+|----------|---------|---------|
+| `ci.yml` | pull requests to `main`, manual, reused by deploy | `Validate` (typecheck, lint, build, production-config build, bundle verification, full tests) and `rls-security-test`. Never deploys |
+| `deploy-production.yml` | push to `main`, manual re-run | Runs the CI gate, builds and deploys the frontend to GitHub Pages |
+| `db-migrate.yml` | push to `main` touching migrations or functions, manual | Validates and plans production migrations; applies them only after `production` environment approval, then deploys Edge Functions |
+| `db-rehearsal.yml` | manual | Rehearses migrations against the staging project |
+| `codeql.yml` | push and PR to `main`, weekly | Code scanning |
+| `backup.yml` | nightly (+ Sunday drill), manual, **optional** | Encrypted database backups and restore drill; skipped until configured, never blocks a deploy |
 
-| Workflow | Trigger | Needs |
-|----------|---------|-------|
-| `deploy-production.yml` | push / merge to `main` (automatic), manual re-run | **Settings → Pages → Source = GitHub Actions** (nothing else; no backup secret, no approval step). Runs the CI gate first |
-| `ci.yml` | pull requests, manual; reused by the deploy workflow | Nothing. Never deploys |
-| `backup.yml` | nightly 03:30 UTC (+ Sunday drill), manual — **optional** | Repo **variables** `SUPABASE_PROJECT_REF`, `SUPABASE_DB_HOST`, `SUPABASE_DB_USER`; **secrets** `SUPABASE_DB_PASSWORD`, `BACKUP_PASSPHRASE`. Skipped cleanly until configured; never blocks a deploy |
-
-> Frontend deployment does **not** apply database migrations. Apply them separately (docs/14).
+`main` is protected: changes arrive by pull request with an up-to-date branch and both `Validate` and `rls-security-test` passing. Working in parallel with other contributors: [`docs/collaboration.md`](docs/collaboration.md).
 
 Live-database tests (`tests/live-anon.test.ts`) are opt-in: `RUN_LIVE_TESTS=1 bun test tests/live-anon.test.ts`.
 
@@ -88,34 +105,38 @@ Live-database tests (`tests/live-anon.test.ts`) are opt-in: `RUN_LIVE_TESTS=1 bu
 
 ```
 src/
-  lib/
-    supabase.ts        Supabase client + auth state store
-    backend.ts         Data layer: the whole API surface, authz re-derived per call
-    backend-react.ts   Convex-style useQuery/useMutation hooks over Supabase
-    types.ts           Domain types + client-side authorization mirror
-    compat-types.ts    Id<T>/Doc<T> compatibility shims
-    offline-queue.ts   Field queue: local persistence, retry, idempotent sync
-    offline-evidence.ts Evidence byte queue (IndexedDB) for offline attachments
-  pages/               Landing, Auth, Portal (Command Center, Sites, Map,
-                       Inspections, Incidents, Environment, Community, Audit)
-  components/ui/       shadcn/ui primitives
-supabase/migrations/   Postgres schema: tables, RLS policies, guard triggers,
-                       security-definer RPCs, storage policies
-docs/00–16             Full engineering documentation set
-scripts/               Icon generator (dev-only)
+  lib/           Data layer (backend.ts, backend-react.ts), Supabase client, types and the
+                 client-side authorization mirror, offline queues, evidence, ratings, notices
+  pages/         Landing, Auth, Ministry portal (/portal), company workspace (pages/operate),
+                 registrar workspace (/registry), public pages, account, voice, emergency, safety
+  routes/        Route tables for staff and operator areas
+  components/    Shared components, shadcn/ui primitives in components/ui/
+supabase/
+  migrations/    Postgres schema: tables, RLS, guard triggers, security-definer RPCs, storage policies
+  functions/     Edge Functions (see Database)
+  maintenance/   Rollback and maintenance SQL
+  cron/          Scheduled-job definitions
+tests/           bun:test suites (including real-Postgres RLS suites); e2e/ holds Playwright specs
+docs/            Engineering documentation (see below)
+scripts/         Migration tooling, backup/restore, icon and seed generators
+public/          Manifest, icons, service worker (sw.js)
 ```
 
 ## Documentation
 
-The `docs/` directory is the authoritative engineering record (master directive, product spec, system/database/security/GIS/evidence architecture, AI governance, design system, API spec, implementation status, ADRs, test strategy, deployment, data governance, pilot readiness). Requirement classifications are explicit: `IMPLEMENTED` / `PARTIALLY IMPLEMENTED` / `PLANNED` / `REQUIRES GOVERNMENT CONFIRMATION`. Documentation is kept synchronized with the implementation; functionality is never documented that does not exist.
+`docs/` is the authoritative engineering record: master directive and product spec (00–01), architecture (system, database, security, offline, GIS, evidence, AI governance, design system, API; 02–10), implementation status and ADRs (11–12), test strategy, deployment and data governance (13–15), pilot readiness (16), and one document per later feature (17–34: performance baseline, multi-company administration, site status dashboard, UX states, emergency alerts, Worker Voice, Ministry Voice, public content, Public User release, company member controls, site codes, company analytics, service ratings, Ministry notices, audit follow-ups, metric definitions, scheduled exports, Ministry JSA register, `aal2` enforcement), plus `PUSH_NOTIFICATION_IMPLEMENTATION.md`, `db-deployment.md` and `collaboration.md`.
+
+Requirement classifications are explicit (`IMPLEMENTED`, `VERIFIED`, `PROPOSED`, `REQUIRES GOVERNMENT/OWNER CONFIRMATION`). Functionality is never documented that does not exist.
 
 ## Security notes
 
-- Supabase URL + anon key are public client identifiers by design; **all access control lives in Postgres RLS policies, guard triggers and security-definer RPCs** (`supabase/migrations/0001_initial_schema.sql`), never in config secrecy
-- Role/scope live in `public.profiles` and are admin-writable only; self-elevation is impossible (profile guard trigger + data layer both enforce)
-- Audit log is append-only (insert policy exists; no update/delete policy — Postgres denies by default under RLS)
-- Community report submissions are rate-limited server-side inside the `submit_community_report` RPC (30/minute global bucket); a report is a concern, never an accusation of guilt
-- Evidence bytes sit in a **private** storage bucket; the read policy re-derives role/tenant from `profiles` and joins the metadata row by path before any read
+- All access control lives in Postgres RLS policies, guard triggers and security-definer RPCs, never in config secrecy
+- Role and scope live in `public.profiles` and are administrator-controlled; self-elevation is impossible (guard trigger plus the data layer)
+- Public users are identified by the database (authenticated, non-anonymous, no staff role, no active company membership, not restricted), never by the browser; anonymous guests are read-only
+- Accounts with a verified authenticator need an `aal2` session for the data API (restrictive `mg_aal2_required` policies), so a password alone is not enough even through direct API calls
+- The audit log is append-only; community report submission is rate-limited inside the `submit_community_report` RPC; a report is a concern, never an accusation
+- Evidence sits in a **private** storage bucket whose read policy re-derives role and tenant before any read
+- Push notifications are opt-in and content-free; emergency alerts are a supplementary aid only
 
 ## License
 

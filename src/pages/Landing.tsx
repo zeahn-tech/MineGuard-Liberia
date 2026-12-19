@@ -9,8 +9,11 @@ import { ShareAppButton } from "@/components/ShareAppDialog";
 import { sectionJump } from "@/lib/utils";
 import {
   ArrowRight,
+  BellRing,
   Building2,
+  CalendarClock,
   ChartColumn,
+  ClipboardCheck,
   FileCheck2,
   HardHat,
   HeartPulse,
@@ -20,6 +23,7 @@ import {
   Megaphone,
   MessageSquareWarning,
   ScrollText,
+  ShieldCheck,
   Siren,
   Users,
   WifiOff,
@@ -35,12 +39,16 @@ const MODULES = [
   { icon: Map, title: "National Map", desc: "Sites, incidents and observations on one map, with verified data kept visually distinct from reports." },
   { icon: Siren, title: "Emergency Alerts", desc: "A supplementary coordination aid for company teams. It does not replace sirens, radios or approved emergency procedures." },
   { icon: ChartColumn, title: "Safety Analytics", desc: "Company teams see incidents by severity, location and weekday, and compare against an anonymous national benchmark." },
+  { icon: ClipboardCheck, title: "Job Safety Analysis", desc: "Company teams record hazards, controls and PPE before the work starts. A supervisor reviews each JSA, and the Ministry can see submitted ones in its oversight scope." },
+  { icon: ShieldCheck, title: "Licence Oversight", desc: "The Ministry keeps a register of when each company's licence ends, with a warning 30 days ahead. Every change needs a reason and is audited." },
+  { icon: BellRing, title: "Notices & Push Alerts", desc: "The Ministry can send one notice to company administrators. Opt-in push alerts carry no sensitive content; details stay inside the signed-in app." },
+  { icon: CalendarClock, title: "Scheduled Exports", desc: "Schedule a recurring CSV export and download it from inside the app when it is ready. Email delivery is available once configured." },
   { icon: ScrollText, title: "Audit Log", desc: "Every consequential action is recorded: who, what, when. Append-only, reviewable." },
   { icon: WifiOff, title: "Offline Operations", desc: "Field submissions queue locally and sync with server-side dedupe. Nothing is silently lost." },
 ];
 
 const AUDIENCES = [
-  { icon: Users, title: "Communities and the public", desc: "Report a concern and follow it with a tracking code. Read Ministry-approved safety information. No account needed.", to: "/report", cta: "Report a concern" },
+  { icon: Users, title: "Communities and the public", desc: "Report a concern and follow it with a tracking code. Read Ministry-approved safety information. No account needed; an optional account lets you track your own reports and send feedback.", to: "/report", cta: "Report a concern" },
   { icon: HardHat, title: "Workers", desc: "Raise unsafe practices or labour concerns through Worker Voice, to your company or confidentially to the Ministry.", to: "/voice", cta: "Open Worker Voice" },
   { icon: Building2, title: "Company teams", desc: "Manage your sites, findings, corrective actions, incidents and team in one workspace. Join with an invitation.", to: "/auth", cta: "Company sign-in" },
   { icon: Landmark, title: "Ministry staff", desc: "Review reports, inspections and explainable risk indicators across counties, with a full audit trail.", to: "/auth", cta: "Staff sign-in" },
@@ -199,7 +207,7 @@ export default function Landing() {
           {[
             {
               t: "Server-side authorization",
-              d: "Access is derived from role, organization, and geographic scope on every request. The interface never grants permission by hiding buttons.",
+              d: "Access is derived from role, organization, and geographic scope on every request, and accounts with two-factor sign-in are enforced in the database. The interface never grants permission by hiding buttons.",
             },
             {
               t: "Data with provenance",
