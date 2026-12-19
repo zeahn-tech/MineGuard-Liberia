@@ -58,6 +58,7 @@ function resolveRedirectAfterAuth(
 function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const {
     isLoading: authLoading,
+    isSessionLoading,
     isAuthenticated,
     isGuest,
     user,
@@ -105,32 +106,37 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
   const [mfaBusy, setMfaBusy] = useState(false);
   const [mfaError, setMfaError] = useState<string | null>(null);
 
+  // Does this session still owe the second factor? Decided from the session alone (never waits for the
+  // profile, which the database withholds from a password-only session of an MFA account).
+  const [stepUp, setStepUp] = useState<"unknown" | "needed" | "clear">("unknown");
   useEffect(() => {
-    // A guest is an anonymous session, not a signed-in person: keep them on this screen so they can
-    // sign in or create an account. Only a real account is sent on to its workspace.
-    if (authLoading || !isAuthenticated || isGuest || isRecovery) return;
-    // The password step alone gives an aal1 session. An account with a verified authenticator
-    // must prove the second factor before leaving this screen — also after a reload mid-challenge.
-    if (mfaRequired) return;
+    if (isSessionLoading || !isAuthenticated || isGuest || isRecovery) return;
     let cancelled = false;
     mfaAal()
       .then((aal) => {
         if (cancelled) return;
-        if (aal.next === "aal2" && aal.current !== "aal2") {
-          setMfaRequired(true);
-          return;
-        }
-        navigate(redirect);
+        const needed = aal.next === "aal2" && aal.current !== "aal2";
+        setStepUp(needed ? "needed" : "clear");
+        if (needed) setMfaRequired(true);
       })
       .catch(() => {
-        // The assurance level is read from the local session, so a failure here is not a
-        // reason to strand the person; the database still decides what the session may do.
-        if (!cancelled) navigate(redirect);
+        // The level is read from the local session; a failure is not a reason to strand the person.
+        // The database still decides what the session may do.
+        if (!cancelled) setStepUp("clear");
       });
     return () => {
       cancelled = true;
     };
-  }, [authLoading, isAuthenticated, isGuest, isRecovery, mfaRequired, navigate, redirect]);
+  }, [isSessionLoading, isAuthenticated, isGuest, isRecovery, mfaRequired]);
+
+  useEffect(() => {
+    // A guest is an anonymous session, not a signed-in person: keep them on this screen so they can
+    // sign in or create an account. Only a real account is sent on to its workspace, and only once the
+    // second factor (when the account has one) has been proven.
+    if (authLoading || !isAuthenticated || isGuest || isRecovery) return;
+    if (mfaRequired || stepUp !== "clear") return;
+    navigate(redirect);
+  }, [authLoading, isAuthenticated, isGuest, isRecovery, mfaRequired, stepUp, navigate, redirect]);
 
   // An expired / already-used link lands here with the reason; the "request a
   // new link" panel opens by itself so the next step is obvious.
@@ -179,6 +185,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     setOfferSignUp(false);
+    setStepUp("unknown"); // a new session: never reuse the previous one's second-factor result
     const fd = new FormData(event.currentTarget);
     try {
       const { mfaRequired: needsMfa } = await signInEmailMfaAware(
@@ -288,6 +295,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     event.preventDefault();
     setIsLoading(true);
     setError(null);
+    setStepUp("unknown");
     const fd = new FormData(event.currentTarget);
     const password = String(fd.get("password") ?? "");
     const pwProblem = passwordProblem(password);
@@ -436,6 +444,7 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
                     className="w-full"
                     onClick={async () => {
                       await signOut();
+                      setStepUp("unknown");
                       setMfaRequired(false);
                       setMfaCode("");
                       setMfaError(null);

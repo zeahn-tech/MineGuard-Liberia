@@ -295,7 +295,7 @@ async function wireQuery(sql: string): Promise<Row[]> {
     const db = await getEdgeDb();
     const uidAtCall = current.uid;
     const identity = uidAtCall
-      ? `set local role authenticated; set local request.jwt.claims = '${JSON.stringify({ sub: uidAtCall, role: "authenticated" })}';`
+      ? `set local role authenticated; set local request.jwt.claims = '${JSON.stringify({ sub: uidAtCall, role: "authenticated", aal: "aal2" })}';`
       : `set local role anon; set local request.jwt.claims = '';`;
     // One batch: BEGIN → SET role → SET claims → payload → COMMIT (5
     // statements). db.exec() returns one result per statement; the payload

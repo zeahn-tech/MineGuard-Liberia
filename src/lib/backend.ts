@@ -2501,6 +2501,7 @@ export type GraceStatusResult = { state: "ok"; status: GraceStatus } | { state: 
 
 const INVITE_ERRORS: Record<string, string> = {
   FORBIDDEN: "You do not have permission to do that.",
+  MFA_REQUIRED: "Sign in again and enter your authenticator code to continue.",
   CONFLICT: "The person is not assigned to that site any more. Refresh and try again.",
   INVALID_EMAIL: "Enter a valid email address.",
   INVALID_NAME: "Enter a company name of 2–200 characters.",
