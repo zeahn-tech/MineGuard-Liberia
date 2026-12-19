@@ -22,6 +22,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { PPE } from "@/data/safety-reference";
 import { PpeIcon } from "@/components/PpeIcon";
 import { JsaCharts } from "@/components/WorkflowCharts";
+import JsaRegister from "@/components/JsaRegister";
 
 interface Suggestion { id: string; hazard: string; consequences: string[]; controls: string[]; ppe: { id: string; name: string }[]; questions: string[] }
 interface SuggestionData { suggestions: Suggestion[]; generalQuestions: string[] }
@@ -167,7 +168,7 @@ function ReviewBox({ jsa, onDone }: { jsa: Jsa; onDone: () => void }) {
   );
 }
 
-export default function JsaPage() {
+function CompanyJsaPage() {
   const [items, setItems] = useState<Jsa[] | null>(null);
   const [sites, setSites] = useState<JsaSite[] | null>(null);
   const [sitesFailed, setSitesFailed] = useState(false);
@@ -284,4 +285,9 @@ export default function JsaPage() {
       ))}
     </div>
   );
+}
+
+/** Company members keep the working page above; Ministry staff on /portal/jsa get the oversight register. */
+export default function JsaPage() {
+  return useLocation().pathname.startsWith("/operate") ? <CompanyJsaPage /> : <JsaRegister />;
 }
