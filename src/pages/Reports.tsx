@@ -2,10 +2,9 @@
 // SUMMARY REPORT (§1 reporting, Session 9) — printable / exportable
 // government-style summary of what the signed-in account can see.
 //
-// NOT AN OFFICIAL DOCUMENT. The banner at the top and the footer are rendered
-// on screen AND in print, and the CSV carries the same text as its last row.
 // "Print / Save as PDF" uses the browser's print dialog — there is no server
-// PDF generator, no signature, seal or reference number, by design.
+// PDF generator, no signature, seal or reference number, by design. The
+// "not official" wording lives on the landing page only, not in the app.
 // ---------------------------------------------------------------------------
 
 import { DatePicker } from "@/components/ui/date-picker";
@@ -22,8 +21,6 @@ import { DeferredMount } from "@/components/DeferredMount";
 import {
   ACTIVITY_LABELS,
   POSITION_LABELS,
-  REPORT_BANNER,
-  REPORT_DISCLAIMER,
   reportFileName,
   reportToCsv,
 } from "@/lib/reporting";
@@ -56,11 +53,11 @@ export default function Reports() {
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs text-muted-foreground">
               From
-              <DatePicker value={from} max={to} onChange={setFrom} aria-label="From date" className="mt-1 min-w-0 sm:w-full" />
+              <DatePicker value={from} max={to} onChange={setFrom} aria-label="From date" className="mt-1 min-w-0 gap-1.5 px-2 text-[11px] tracking-normal sm:w-full sm:gap-2 sm:px-4 sm:text-[13px] sm:tracking-wide [&_svg]:size-3.5 sm:[&_svg]:size-4" />
             </label>
             <label className="block text-xs text-muted-foreground">
               To
-              <DatePicker value={to} min={from} onChange={setTo} aria-label="To date" className="mt-1 min-w-0 sm:w-full" />
+              <DatePicker value={to} min={from} onChange={setTo} aria-label="To date" className="mt-1 min-w-0 gap-1.5 px-2 text-[11px] tracking-normal sm:w-full sm:gap-2 sm:px-4 sm:text-[13px] sm:tracking-wide [&_svg]:size-3.5 sm:[&_svg]:size-4" />
             </label>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -87,9 +84,6 @@ export default function Reports() {
 
       {report && (
         <article aria-label="Summary report" className="space-y-6 border border-border bg-card p-6 print:border-0 print:p-0">
-          <p className="border-2 border-foreground px-3 py-1.5 text-center text-sm font-semibold tracking-widest">
-            {REPORT_BANNER}
-          </p>
           <header className="space-y-1">
             <h2 className="display text-2xl">MineGuard Liberia — mining oversight summary</h2>
             <p className="text-sm text-muted-foreground">
@@ -208,10 +202,6 @@ export default function Reports() {
               Risk indicators are decision-support only and never determine guilt or enforcement.
             </p>
           </section>
-
-          <footer className="border-t-2 border-foreground pt-3 text-xs leading-relaxed" data-report-footer>
-            {REPORT_DISCLAIMER}
-          </footer>
         </article>
       )}
     </div>
