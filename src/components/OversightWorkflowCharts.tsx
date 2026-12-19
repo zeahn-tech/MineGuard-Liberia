@@ -6,6 +6,7 @@
 import { ChartCard } from "@/components/BarList";
 import { HBars } from "@/components/HBars";
 import { useMemo } from "react";
+import { Link, useNavigate } from "react-router";
 import { activeAlertsByCompany, assignmentsByCompany, jsaReviewByCompany, pendingRequestsByCompany } from "@/lib/oversight-workflow";
 import type { InspectionAssignment, SiteRequest } from "@/lib/types";
 
@@ -38,6 +39,7 @@ export function OversightWorkflowCharts({
   const totalMismatch = requestRows.reduce((n, r) => n + r.mismatch, 0);
 
   const alertRows = useMemo(() => (alerts && sites ? activeAlertsByCompany(alerts, sites, names) : []), [alerts, sites, names]);
+  const navigate = useNavigate();
   const jsaRows = useMemo(() => (jsas && sites ? jsaReviewByCompany(jsas, sites, names) : []), [jsas, sites, names]);
   const alertTop = alertRows.slice(0, TOP);
   const totalActive = alertRows.reduce((n, r) => n + r.active, 0);
@@ -105,8 +107,16 @@ export function OversightWorkflowCharts({
               rows={jsaTop.map((r) => ({ key: r.organizationId, label: r.name, value: r.awaiting, color: "navy" as const }))}
               showShare={false}
               labelWidth={150}
+              onSelect={(row) => navigate(`/portal/jsa?company=${row.key}&status=submitted`)}
             />
           )}
+          {/* The same shortcuts as links, for keyboard and screen-reader use. The register applies the signed-in person's own scope. */}
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+            <li><Link className="underline underline-offset-2" to="/portal/jsa?status=submitted">All waiting JSAs in the register</Link></li>
+            {jsaTop.slice(0, 3).map((r) => (
+              <li key={r.organizationId}><Link className="underline underline-offset-2" to={`/portal/jsa?company=${r.organizationId}&status=submitted`}>{r.name} ({r.awaiting})</Link></li>
+            ))}
+          </ul>
         </ChartCard>
       )}
     </section>
