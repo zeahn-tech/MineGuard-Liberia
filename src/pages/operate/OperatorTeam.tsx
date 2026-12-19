@@ -6,6 +6,7 @@
 // re-checks "active administrator of this approved company" (or the Ministry).
 // ---------------------------------------------------------------------------
 
+import { SearchInput } from "@/components/ui/search-input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +32,7 @@ import { api } from "@/lib/backend";
 import { useQuery } from "@/lib/backend-react";
 import type { CompanyBlock, CompanyInvitation, WorkforceMember } from "@/lib/types";
 import {
-  Ban, Loader2, MailPlus, MoreHorizontal, Pause, RotateCw, Search, ShieldAlert, ShieldOff, Undo2, UserCheck, UserX, XCircle,
+  Ban, Loader2, MailPlus, MoreHorizontal, Pause, RotateCw, ShieldAlert, ShieldOff, Undo2, UserCheck, UserX, XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -336,11 +337,8 @@ export default function OperatorTeam() {
         <CardHeader><CardTitle className="text-base">Members ({active.length + suspended.length})</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden />
-              <Input className="pl-8" placeholder="Search by name or email" aria-label="Search members"
-                value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
+            <SearchInput containerClassName="flex-1" placeholder="Search by name or email" aria-label="Search members"
+              value={search} onValueChange={setSearch} />
             <Select value={roleFilter} onValueChange={setRoleFilter}>
               <SelectTrigger className="w-full sm:w-44" aria-label="Filter by role"><SelectValue /></SelectTrigger>
               <SelectContent>

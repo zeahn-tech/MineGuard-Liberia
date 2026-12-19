@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { SearchInput } from "@/components/ui/search-input";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { GLOSSARY } from "@/data/safety-reference";
 
 /** The mining glossary (search, A–Z filter, tap-to-expand). Shared by Safety Guidance and the
@@ -17,10 +17,7 @@ export function GlossaryBrowser() {
   }, [filter, letter]);
   return (
     <section className="space-y-3">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input className="pl-9" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search terms…" aria-label="Search glossary" />
-      </div>
+      <SearchInput value={filter} onValueChange={setFilter} placeholder="Search terms…" aria-label="Search glossary" />
       <div className="flex gap-1 overflow-x-auto pb-1" role="group" aria-label="Filter by letter">
         {["ALL", ...letters].map((l) => (
           <Button key={l} size="sm" variant={letter === l ? "default" : "outline"} onClick={() => setLetter(l)} aria-pressed={letter === l}>{l}</Button>

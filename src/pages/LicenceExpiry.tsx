@@ -11,16 +11,18 @@ import { PageLoading } from "@/components/PageLoading";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
+import { SearchInput } from "@/components/ui/search-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { api, type LicenceExpiryRow } from "@/lib/backend";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { errorSentence } from "@/lib/error-messages";
 import {
-  EXPIRY_MAX_REASON, LICENCE_WARN_DAYS, expiryDateProblem, expiryLabel, expiryReasonProblem, expiryState, formatExpiry,
+  EXPIRY_FUTURE_DAYS, EXPIRY_MAX_REASON, EXPIRY_PAST_DAYS, LICENCE_WARN_DAYS, expiryDateProblem, expiryLabel, expiryReasonProblem, expiryState, formatExpiry,
   type ExpiryState,
 } from "@/lib/licence-expiry";
+import { addDays, format } from "date-fns";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -66,6 +68,7 @@ export default function LicenceExpiry() {
 
   const open = (r: LicenceExpiryRow) => { setEditing(r); setDate(r.expiresOn ?? ""); setReason(""); setError(undefined); };
   const needsReason = !!editing?.expiresOn;
+  const bound = (days: number) => format(addDays(now, days), "yyyy-MM-dd"); // the database window: last 5 years, next 20
 
   async function submit(clear: boolean) {
     if (!editing) return;
@@ -92,16 +95,23 @@ export default function LicenceExpiry() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by expiry state">
-        {FILTERS.map((f) => (
-          <Button key={f.id} type="button" size="sm" variant={filter === f.id ? "default" : "outline"} aria-pressed={filter === f.id}
-            onClick={() => setFilter(f.id)}>
-            {f.label}{f.id !== "all" ? ` (${counts[f.id]})` : ` (${rows.length})`}
-          </Button>
-        ))}
+      {/* One tidy block: three tiles on the first row, two on the second on a phone; all five side by side from tablet up. */}
+      <div className="grid grid-cols-6 gap-2 sm:grid-cols-5" role="group" aria-label="Filter by expiry state">
+        {FILTERS.map((f, i) => {
+          const active = filter === f.id;
+          const count = f.id === "all" ? rows.length : counts[f.id];
+          return (
+            <Button key={f.id} type="button" size="sm" variant={active ? "default" : "outline"} aria-pressed={active}
+              onClick={() => setFilter(f.id)}
+              className={`h-auto min-w-0 flex-col gap-0.5 px-2 py-2 ${i < 3 ? "col-span-2" : "col-span-3"} sm:col-span-1`}>
+              <span className="text-base font-semibold leading-none tabular-nums">{count}</span>
+              <span className="w-full truncate text-[11px] leading-tight">{f.label}</span>
+            </Button>
+          );
+        })}
       </div>
 
-      <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by company or licence number"
+      <SearchInput value={query} onValueChange={setQuery} placeholder="Search by company or licence number"
         aria-label="Search by company or licence number" maxLength={80} />
 
       {rows.length === 0 ? (
@@ -137,7 +147,8 @@ export default function LicenceExpiry() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="licence-expiry-date">Last valid day</Label>
-              <Input id="licence-expiry-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setError(undefined); }} />
+              <DatePicker id="licence-expiry-date" value={date} yearDropdown min={bound(-EXPIRY_PAST_DAYS)} max={bound(EXPIRY_FUTURE_DAYS)}
+                onChange={(v) => { setDate(v); setError(undefined); }} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="licence-expiry-reason">{needsReason ? "Reason (required)" : "Note (optional)"}</Label>

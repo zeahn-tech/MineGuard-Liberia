@@ -1,5 +1,6 @@
 // Ministry-only panels: the Ministry's OWN intake codes, trends and companies for attention, and requests to a company.
 // Each calls an RPC that checks the caller; hiding a panel is a courtesy.
+import { SearchInput } from "@/components/ui/search-input";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,7 +48,7 @@ export function CodesPanel() {
       <h2 className="text-sm font-medium">Ministry intake codes (anonymous reports)</h2>
       <p className="text-xs text-muted-foreground">These codes are the Ministry&apos;s own: a company cannot see them in its review pages, rotate them or pause them. Post one at a site so workers can report anonymously to the Ministry. Change it, or pause anonymous reporting, if it is misused.</p>
       <div className="flex gap-2">
-        <Input aria-label="Search company or site" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Company or site name" />
+        <SearchInput containerClassName="flex-1" aria-label="Search company or site" value={q} onValueChange={setQ} placeholder="Company or site name" />
         <Button size="sm" variant="outline" onClick={() => { void search(); }}>Find sites</Button>
       </div>
       <ul className="space-y-2">

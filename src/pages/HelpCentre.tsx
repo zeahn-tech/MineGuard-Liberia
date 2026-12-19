@@ -2,8 +2,8 @@
 // HELP GUIDES — one page for both shells (/portal/help, /operate/help). Role-based "How do I…?" answers from
 // lib/help-guides.ts: no data, no network. Each guide opens in place and links to the screen it describes.
 // ---------------------------------------------------------------------------
+import { SearchInput } from "@/components/ui/search-input";
 import { NoResults } from "@/components/NoResults";
-import { Input } from "@/components/ui/input";
 import { guidesFor, searchGuides } from "@/lib/help-guides";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -23,10 +23,9 @@ export default function HelpCentre() {
         </p>
       </header>
 
-      <Input
-        type="search"
+      <SearchInput
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onValueChange={setQuery}
         placeholder="Search the guides"
         aria-label="Search the guides"
         maxLength={80}

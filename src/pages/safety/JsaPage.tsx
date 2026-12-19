@@ -4,6 +4,7 @@
 // authorised person must approve before the JSA counts as reviewed. Approval authorises
 // nothing by itself. All authority is enforced by the database (migration 0043).
 // ---------------------------------------------------------------------------
+import { DatePicker } from "@/components/ui/date-picker";
 import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
@@ -71,7 +72,7 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
           <select id="jsa-site" className="h-9 w-full border border-input bg-background px-2 text-sm" value={siteId} onChange={(e) => setSiteId(e.target.value)} disabled={!!existing}>
             {sites.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.code})</option>)}
           </select></div>
-        <div className="space-y-1"><Label htmlFor="jsa-date">Date</Label><Input id="jsa-date" type="date" value={jobDate} onChange={(e) => setJobDate(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="jsa-date">Date</Label><DatePicker id="jsa-date" value={jobDate} onChange={setJobDate} /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="jsa-task">Job / task description</Label><Textarea id="jsa-task" value={task} maxLength={500} onChange={(e) => setTask(e.target.value)} placeholder="Describe the task and its steps" /></div>
         <div className="space-y-1 sm:col-span-2"><Label htmlFor="jsa-loc">Location / area</Label><Input id="jsa-loc" value={location} maxLength={120} onChange={(e) => setLocation(e.target.value)} placeholder="e.g. Pit 3 - Bench 12" /></div>
       </div>
