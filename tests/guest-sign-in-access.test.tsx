@@ -25,6 +25,15 @@ mock.module("../src/hooks/use-auth", () => ({
   }),
 }));
 
+// The sign-in screen reads the session's assurance level from the shared Supabase client, and other test files swap
+// that client and leave an enrolled, password-only session behind. This file owns its client: a plain account with
+// no second factor, restored afterwards so nothing leaks either way.
+const PLAIN_ACCOUNT_CLIENT = {
+  auth: { mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null }) } },
+};
+let previousClient: unknown;
+let supabaseModule: typeof import("../src/lib/supabase");
+
 let AuthPage: typeof import("../src/pages/Auth").default;
 let PublicShell: typeof import("../src/components/PublicShell").PublicShell;
 let RequireStaff: typeof import("../src/components/RequireAuth").RequireStaff;
@@ -35,6 +44,9 @@ let root: Root;
 let host: HTMLElement;
 
 beforeAll(async () => {
+  supabaseModule = await import("../src/lib/supabase");
+  previousClient = supabaseModule.supabase;
+  supabaseModule.__testSetSupabaseClient(PLAIN_ACCOUNT_CLIENT as never);
   GlobalRegistrator.register();
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const { createRoot } = await import("react-dom/client");
@@ -50,6 +62,7 @@ beforeAll(async () => {
   root = createRoot(host);
 });
 afterAll(async () => {
+  supabaseModule.__testSetSupabaseClient(previousClient as never);
   await act(async () => root.unmount());
   await GlobalRegistrator.unregister();
 });
