@@ -333,7 +333,7 @@ describe("facets and the surface", () => {
         expect(r.a).toBe(false);
         expect(r.u).toBe(true);
       }
-      const pols = await owner(run, "select policyname from pg_policies where tablename = 'job_safety_analyses'");
+      const pols = await owner(run, "select policyname from pg_policies where tablename = 'job_safety_analyses' and policyname <> 'mg_aal2_required'");
       expect(pols.map((p) => p.policyname)).toEqual(["jsa read"]);
     });
   });

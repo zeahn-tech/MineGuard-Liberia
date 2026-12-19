@@ -1,4 +1,4 @@
-# 33 — Server-side two-factor enforcement (migration 0115)
+# 34 — Server-side two-factor enforcement (migration 0116)
 
 ## What it guarantees
 An account with a **verified authenticator** can use the data API only with a session that proved the second factor (JWT `aal = aal2`). A password alone — even through a direct API call that skips the app — gets nothing:
@@ -13,7 +13,7 @@ Not affected: accounts with no verified authenticator, guests (anonymous session
 
 ## How the app behaves
 - Enrolling an authenticator makes the current session aal2, so nothing changes for the person who just set it up.
-- A session that is aal1 for an enrolled account (a stale one from before 0115, or a password step not yet completed) is sent to the code screen by `RequireAuth` and the sign-in page; the code is verified by `mfaSignInVerify`.
+- A session that is aal1 for an enrolled account (a stale one from before 0116, or a password step not yet completed) is sent to the code screen by `RequireAuth` and the sign-in page; the code is verified by `mfaSignInVerify`.
 - Queued offline work refused with `insufficient_aal` stays queued (retryable) and goes through after the code is entered.
 
 ## Safety design
@@ -29,7 +29,7 @@ select public.mg_require_aal2('public.my_new_table'::regclass);
 ```
 
 ## Rehearse before production
-1. Run **Database rehearsal (staging)** on this branch (see `docs/db-deployment.md`): it applies 0115 to a copy of production's schema and runs the posture check, which now also asserts the policies and the hook.
+1. Run **Database rehearsal (staging)** on this branch (see `docs/db-deployment.md`): it applies 0116 to a copy of production's schema and runs the posture check, which now also asserts the policies and the hook.
 2. On staging, with a test account that has an authenticator: sign in with the password only and confirm the app stops at the code screen; call any REST/RPC endpoint with that aal1 token and confirm HTTP 403 `insufficient_aal`; enter the code and confirm everything works.
 3. Confirm the **developer** accounts (without an authenticator) still have full access, and with one, work at aal2.
 4. Only then merge and approve the `production` environment.

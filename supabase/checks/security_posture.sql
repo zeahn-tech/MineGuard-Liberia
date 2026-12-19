@@ -62,7 +62,7 @@ begin
   if not exists (select 1 from pg_constraint where conname = 'audit_log_actor_id_fkey' and convalidated) then
     raise exception 'SECURITY POSTURE: audit_log_actor_id_fkey is missing or not validated';
   end if;
-  -- 7. the second factor is enforced on the server (0115): every public table and storage.objects carry the restrictive
+  -- 7. the second factor is enforced on the server (0116): every public table and storage.objects carry the restrictive
   -- mg_aal2_required policy, and the PostgREST pre-request hook is registered (only where the authenticator role exists).
   -- A new table needs:  select public.mg_require_aal2('public.<table>'::regclass);
   select string_agg(c.relname, ', ' order by c.relname) into bad

@@ -1,4 +1,4 @@
-// Client side of 0115: a second-factor refusal from the server must never park queued field work as dead.
+// Client side of 0116: a second-factor refusal from the server must never park queued field work as dead.
 import { describe, expect, test } from "bun:test";
 import { classifyFailure } from "../src/lib/offline-retry";
 

@@ -1,5 +1,5 @@
 -- ===========================================================================
--- MINEGUARD LIBERIA — migration 0115: enforce the second factor on the SERVER.
+-- MINEGUARD LIBERIA — migration 0116: enforce the second factor on the SERVER.
 --
 -- WHY
 --   Two-factor sign-in was enforced only by the app's screens. A person who knew a password could call
@@ -31,7 +31,7 @@
 --   app sends them to the code step by itself.
 --
 -- ROLLBACK
---   supabase/maintenance/disable_aal2_enforcement.sql (documented in docs/33_AAL2_ENFORCEMENT.md).
+--   supabase/maintenance/disable_aal2_enforcement.sql (documented in docs/34_AAL2_ENFORCEMENT.md).
 --
 -- NEW TABLES: supabase/checks/security_posture.sql fails the deployment if a public table lacks the policy;
 --   add it with:  select public.mg_require_aal2('public.<table>'::regclass);

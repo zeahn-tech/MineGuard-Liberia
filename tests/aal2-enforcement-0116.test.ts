@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// 0115 — the second factor is enforced by the DATABASE, not only by the screens.
+// 0116 — the second factor is enforced by the DATABASE, not only by the screens.
 // An account with a VERIFIED authenticator may use the data API only with an aal2 session; everyone else
 // (no factor, unverified factor, guest, anon, service role) is untouched. Real Postgres via PGlite.
 // ---------------------------------------------------------------------------

@@ -307,7 +307,7 @@ describe("0114 — other read paths and unrelated behaviour", () => {
   });
   test("the policy surface is still exactly one SELECT policy and 0114 only adds objects", async () => {
     const db = await getDb();
-    const pol = (await db.query(`select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'audit_log'`)).rows;
+    const pol = (await db.query(`select policyname, cmd from pg_policies where schemaname = 'public' and tablename = 'audit_log' and policyname <> 'mg_aal2_required'`)).rows; // 0116's restrictive second-factor policy is pinned in its own test
     expect(pol).toEqual([{ policyname: "audit staff read", cmd: "SELECT" }]);
     const sql = readFileSync(join(import.meta.dir, "..", "supabase", "migrations", "0114_audit_log_geographic_scope.sql"), "utf8");
     expect(sql).not.toMatch(/\bdrop table\b|\bdrop column\b|\btruncate\b|\bdelete from\b/i);

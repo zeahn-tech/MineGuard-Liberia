@@ -272,7 +272,8 @@ describe("E1: the policy shape itself (guards against silent regression)", () =>
            from pg_policies p
            join information_schema.columns c
              on c.table_schema='public' and c.table_name=p.tablename and c.column_name='site_id'
-          where p.schemaname='public' and p.cmd in ('UPDATE','ALL')`,
+          where p.schemaname='public' and p.cmd in ('UPDATE','ALL')
+            and p.policyname <> 'mg_aal2_required'`  // 0116's restrictive second-factor policy only narrows access; it is pinned in its own test,
       );
       for (const r of rows) {
         expect(String(r.qual), `${r.tablename}: UPDATE policy must be site-scoped`).toMatch(

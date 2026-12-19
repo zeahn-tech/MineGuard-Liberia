@@ -1,4 +1,4 @@
--- EMERGENCY ROLLBACK of migration 0115 (second-factor enforcement on the server). Review before running.
+-- EMERGENCY ROLLBACK of migration 0116 (second-factor enforcement on the server). Review before running.
 -- Run as the project owner (SQL editor). Safe to run twice. This does NOT touch accounts, factors or data;
 -- it only removes the two server checks, after which two-factor is enforced by the app's screens alone.
 begin;
@@ -17,5 +17,5 @@ end
 $mg$;
 notify pgrst, 'reload config';
 commit;
--- To turn it back on: re-run the body of supabase/migrations/0115_enforce_aal2_for_mfa_accounts.sql
+-- To turn it back on: re-run the body of supabase/migrations/0116_enforce_aal2_for_mfa_accounts.sql
 -- (it is idempotent), or ship a new migration.

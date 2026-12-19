@@ -189,7 +189,7 @@ describe("0077: who can see and open reporter files", () => {
 
   test("existing staff evidence is untouched: same policies on public.evidence", async () => {
     await withRole("postgres", null, async (run) => {
-      const pol = (await run(`select policyname from pg_policies where schemaname = 'public' and tablename = 'evidence' order by 1`)).map(
+      const pol = (await run(`select policyname from pg_policies where schemaname = 'public' and tablename = 'evidence' and policyname <> 'mg_aal2_required' order by 1`)).map(
         (p) => p.policyname,
       );
       expect(pol).toEqual(["evidence insert", "evidence read"]);
