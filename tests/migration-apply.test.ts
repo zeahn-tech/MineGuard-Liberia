@@ -30,7 +30,7 @@ beforeAll(() => getFixture());
 // replays 0011, so this is test plumbing only.
 afterAll(async () => {
   const db = await getDb();
-  for (const m of ["0104_developer_help_requests.sql", "0105_help_request_ticket_fields.sql"]) {
+  for (const m of ["0104_developer_help_requests.sql", "0105_help_request_ticket_fields.sql", "0116_enforce_aal2_for_mfa_accounts.sql"]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
 });
@@ -49,6 +49,7 @@ afterEach(async () => {
     "0027_site_scoped_access.sql",
     "0028_account_names_invitation_cleanup.sql", "0029_onboarding_officer_bulk_import.sql", "0030_registrar_role_value.sql", "0031_company_registrar.sql", "0032_government_roles_hold_no_company.sql", "0033_companies_are_registered_not_typed.sql", "0034_company_notifications.sql", "0035_profile_settings_photo_deletion.sql", "0036_site_scoped_update_policies.sql", "0037_company_profile_and_site_requests.sql", "0038_company_activity_history.sql", "0039_oversight_and_admin_user_removal.sql", "0040_emergency_alerts.sql", "0041_emergency_authority_corrections.sql", "0048_close_admin_bootstrap.sql", "0049_public_user_identity.sql", "0050_public_reports_feedback.sql", "0052_public_content.sql", "0065_site_code_hardening.sql", "0066_county_reject_digits.sql", "0067_grace_period_control.sql", "0068_atomic_site_approval.sql", "0069_request_note_not_on_site.sql", "0080_site_assignment_reason_move_notify.sql", "0084_revoke_client_privileges_template_assignment_tables.sql", "0093_operator_findings_approved_only.sql", "0100_worker_site_code_read.sql", "0101_ministry_role_assignment_hardening.sql", "0111_licence_expiry.sql", "0112_export_schedules.sql",
     "0113_export_in_app_delivery.sql",
+    "0116_enforce_aal2_for_mfa_accounts.sql",
   ]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
@@ -156,7 +157,8 @@ describe("migrations apply to a clean database", () => {
     );
     // 3 evidence policies + 4 avatar policies (0035) + 1 staff-read policy for the report-uploads bucket (0077)
     // + 3 help-screenshots policies (0104: own-folder insert, developer read, developer delete)
-    expect(Number(storage.rows[0]?.n)).toBe(11);
+    // + 1 restrictive second-factor policy (0116: mg_aal2_required)
+    expect(Number(storage.rows[0]?.n)).toBe(12);
   });
 
   test("0003 is idempotent — it can be re-run without error", async () => {
@@ -169,7 +171,8 @@ describe("migrations apply to a clean database", () => {
     await db.exec(sql);
     const profiles = await db.query<{ n: string }>(
       `select count(*)::text as n from pg_policies
-        where schemaname = 'public' and tablename = 'profiles'`,
+        where schemaname = 'public' and tablename = 'profiles'
+          and policyname <> 'mg_aal2_required'`, // 0116's restrictive second-factor policy is pinned in its own test
     );
     expect(Number(profiles.rows[0]?.n)).toBe(3);
   });
@@ -249,7 +252,8 @@ describe("migrations apply to a clean database", () => {
       `select c.relrowsecurity as rls,
               (select count(*)::text from pg_policies pol
                 where pol.schemaname = 'public'
-                  and pol.tablename = 'evidence_url_audit') as policies
+                  and pol.tablename = 'evidence_url_audit'
+                  and pol.policyname <> 'mg_aal2_required') as policies
          from pg_class c
          join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relname = 'evidence_url_audit'`,
@@ -323,6 +327,7 @@ describe("migrations apply to a clean database", () => {
         "help screenshots developer delete",
         "help screenshots developer read",
         "help screenshots insert own",
+        "mg_aal2_required", // 0116: restrictive second-factor policy
         // 0077: staff may read reporter files that have a row; no client role may write the bucket
         "report uploads staff read",
       ]);
@@ -505,7 +510,8 @@ describe("0009 audit & integrity foundation (SEC-1/2/3)", () => {
     // "audit append" (0001) stays gone; only the staff-read policy remains.
     const pol = await db.query<{ n: string }>(
       `select count(*)::text as n from pg_policies
-        where schemaname = 'public' and tablename = 'audit_log'`,
+        where schemaname = 'public' and tablename = 'audit_log'
+          and policyname <> 'mg_aal2_required'`, // 0116's restrictive second-factor policy is pinned in its own test
     );
     expect(Number(pol.rows[0]?.n)).toBe(1);
     // Re-running 0009 DROPS and recreates triage_community_report — a fresh
@@ -735,6 +741,7 @@ describe("0010 organizations, scopes & permissions (SEC-5/SITE-1)", () => {
          from pg_policies
         where schemaname = 'public'
           and tablename in ('admin_areas','organizations','permissions','site_assignments')
+          and policyname <> 'mg_aal2_required' -- 0116's restrictive second-factor policy is pinned in its own test
         group by tablename
         order by tablename`,
     );
@@ -776,6 +783,9 @@ describe("GAP-0: function execute surface (0011)", () => {
    *  for it), so a recreated function with the platform-default =X fails
    *  here too. */
   const ANON_SURFACE = [
+    // 0116: PostgREST runs the pre-request hook as the request's own role, so anon must be able to execute it. It returns at
+    // once for any role other than `authenticated` and reads nothing.
+    "mg_pre_request()",
     "refresh_public_stats()",
     "submit_community_report(text, text, text, text, text, text, double precision, double precision, text)",
     "track_community_report(text)",
@@ -787,6 +797,8 @@ describe("GAP-0: function execute surface (0011)", () => {
     "complete_staff_profile(text, text, text, text, text)",
     "evidence_for_parent(text, uuid)",
     "evidence_url(uuid, integer)",
+    // 0116: second-factor rule and PostgREST pre-request hook (policies and the hook evaluate them as the caller)
+    "mg_aal2_satisfied()",
     "mg_accept_invitation(uuid)",
     // 0035 (profile settings, photo, deletion): each acts only on the caller
     "mg_account_deletion_blockers()",
@@ -889,6 +901,7 @@ describe("GAP-0: function execute surface (0011)", () => {
     "mg_my_push_status()",
     "mg_notifications_sync(jsonb)",
     "mg_operator_name()",
+    "mg_pre_request()",
     "mg_prepare_account_deletion()",
     "mg_prepare_invitation_send(uuid)",
     "mg_profile()",
@@ -1057,6 +1070,8 @@ describe("GAP-0: function execute surface (0011)", () => {
     expect(rows.length).toBeGreaterThanOrEqual(15);
     const PUBLIC_FLOWS = new Set(["submit_community_report", "refresh_public_stats", "track_community_report"]);
     const HELPERS = new Set([
+      "mg_aal2_satisfied", // 0116: the second-factor rule; answers only about the caller's own session
+      "mg_pre_request", // 0116: PostgREST pre-request hook; refuses an aal1 session of an MFA account, reads nothing else
       "mg_any_profile_role",
       "mg_is_anonymous",
       "mg_is_public_user",
@@ -1128,6 +1143,7 @@ describe("0013 evidence parents & integrity (Session 4)", () => {
         `select policyname n, coalesce(qual, '') q, coalesce(with_check, '') w
            from pg_policies
           where schemaname = 'public' and tablename = 'evidence'
+            and policyname <> 'mg_aal2_required' -- 0116's restrictive second-factor policy is pinned in its own test
           order by policyname`,
       )
     ).rows;

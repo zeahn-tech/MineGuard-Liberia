@@ -204,7 +204,7 @@ describe("MFA sign-in challenge", () => {
     const auth = readFileSync(join(root, "pages", "Auth.tsx"), "utf8");
     expect(auth).toContain("await mfaSignInVerify(mfaCode)");
     // The "already signed in -> go to the portal" redirect must wait for the second factor.
-    expect(auth).toContain("if (mfaRequired) return;");
+    expect(auth).toContain('if (mfaRequired || stepUp !== "clear") return;');
     const gate = readFileSync(join(root, "components", "RequireAuth.tsx"), "utf8");
     expect(gate).toContain("useMfaStepUpPending");
   });

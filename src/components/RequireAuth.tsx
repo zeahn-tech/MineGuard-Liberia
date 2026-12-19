@@ -118,11 +118,13 @@ export function AuthLoading({
 
 /** Signed-in + at least one platform role (staff or operator). */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
+  const { isLoading, isSessionLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
-  const stepUpPending = useMfaStepUpPending(!isLoading && isAuthenticated && !isGuest);
+  // Decided from the session alone: a password-only session of an MFA account cannot load its profile
+  // (the database refuses it), so this must not wait for the profile.
+  const stepUpPending = useMfaStepUpPending(!isSessionLoading && isAuthenticated && !isGuest);
 
-  if (isLoading || (stepUpPending === undefined && isAuthenticated && !isGuest)) {
+  if (isSessionLoading || (stepUpPending === undefined && isAuthenticated && !isGuest)) {
     return <AuthLoading />;
   }
 
@@ -134,6 +136,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
     );
+  }
+
+  if (isLoading) {
+    return <AuthLoading />;
   }
 
   if (!user?.role) {

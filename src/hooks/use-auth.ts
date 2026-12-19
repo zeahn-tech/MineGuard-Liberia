@@ -20,6 +20,10 @@ export function useAuth() {
 
   return {
     isLoading,
+    /** The stored session has been read (the profile may still be loading). With server-side two-factor
+     *  enforcement a password-only session of an MFA account cannot read its profile, so the sign-in
+     *  code step must not wait for the profile. */
+    isSessionLoading: isAuthLoading,
     isAuthenticated,
     /** Anonymous guest session: signed in for data access, but not a person with an account. */
     isGuest,

@@ -78,10 +78,10 @@ const POLY = (lng: number, lat: number, d = 0.05) =>
   });
 
 const asAdmin = (sql: string) =>
-  `set local role authenticated; set local request.jwt.claims='{"sub":"${f.admin}","role":"authenticated"}'; ${sql}; reset role; set local request.jwt.claims=''`;
+  `set local role authenticated; set local request.jwt.claims='{"sub":"${f.admin}","role":"authenticated","aal":"aal2"}'; ${sql}; reset role; set local request.jwt.claims=''`;
 
 function asUser(uid: string, sql: string) {
-  return `set local role authenticated; set local request.jwt.claims='{"sub":"${uid}","role":"authenticated"}'; ${sql}; reset role; set local request.jwt.claims=''`;
+  return `set local role authenticated; set local request.jwt.claims='{"sub":"${uid}","role":"authenticated","aal":"aal2"}'; ${sql}; reset role; set local request.jwt.claims=''`;
 }
 
 async function expectDbError(script: string, token: RegExp | string) {
@@ -257,7 +257,7 @@ describe("GIS scope filtering (real backend.ts over real Postgres RLS)", () => {
     void rows;
     const db = await getEdgeDb();
     await db.exec(`begin; set local role authenticated;
-      set local request.jwt.claims='{"sub":"${f.county}","role":"authenticated"}';`);
+      set local request.jwt.claims='{"sub":"${f.county}","role":"authenticated","aal":"aal2"}';`);
     const res = await db.query<{ id: string }>(`select id from public.community_reports`);
     await db.exec(`rollback`);
     const seen = res.rows.map((r) => r.id);

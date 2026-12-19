@@ -53,7 +53,7 @@ begin
   select string_agg(p.proname, ', ' order by p.proname) into bad from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.prokind = 'f' and has_function_privilege('anon', p.oid, 'execute')
      and p.proname !~ '^(armor|crypt|dearmor|decrypt|digest|encrypt|fips_mode|gen_|gin_|gtrgm|hmac|pgp_|show_|similarity|set_limit|strict_word|word_similarity|uuid_|gist_)'
-     and p.proname not in ('mg_content_guard','mg_mv_reply','mg_mv_site_info','mg_mv_status','mg_mv_submit_anonymous','mg_wv_reply','mg_wv_site_info','mg_wv_status','mg_wv_submit_anonymous','rate_report_by_code','record_page_helpful','refresh_public_stats','submit_community_report','track_community_report');
+     and p.proname not in ('mg_content_guard','mg_pre_request','mg_mv_reply','mg_mv_site_info','mg_mv_status','mg_mv_submit_anonymous','mg_wv_reply','mg_wv_site_info','mg_wv_status','mg_wv_submit_anonymous','rate_report_by_code','record_page_helpful','refresh_public_stats','submit_community_report','track_community_report');
   if bad is not null then raise exception 'SECURITY POSTURE: anon can execute unexpected functions: %', bad; end if;
 
   -- 6. no audit row may reference an account that no longer exists (the foreign key from 0061 enforces it).
@@ -61,6 +61,24 @@ begin
   -- migration 0023 that defines it is deliberately NOT VALID, so it is not asserted here.)
   if not exists (select 1 from pg_constraint where conname = 'audit_log_actor_id_fkey' and convalidated) then
     raise exception 'SECURITY POSTURE: audit_log_actor_id_fkey is missing or not validated';
+  end if;
+  -- 7. the second factor is enforced on the server (0116): every public table and storage.objects carry the restrictive
+  -- mg_aal2_required policy, and the PostgREST pre-request hook is registered (only where the authenticator role exists).
+  -- A new table needs:  select public.mg_require_aal2('public.<table>'::regclass);
+  select string_agg(c.relname, ', ' order by c.relname) into bad
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind in ('r','p') and not c.relispartition
+     and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname
+                        and p.policyname = 'mg_aal2_required' and p.permissive = 'RESTRICTIVE');
+  if bad is not null then raise exception 'SECURITY POSTURE: no second-factor (aal2) policy on: %', bad; end if;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+                    and policyname = 'mg_aal2_required' and permissive = 'RESTRICTIVE') then
+    raise exception 'SECURITY POSTURE: storage.objects has no second-factor (aal2) policy';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticator') and not exists (
+       select 1 from pg_db_role_setting s join pg_roles r on r.oid = s.setrole
+        where r.rolname = 'authenticator' and s.setconfig::text like '%pgrst.db_pre_request=public.mg_pre_request%') then
+    raise exception 'SECURITY POSTURE: the PostgREST pre-request hook mg_pre_request is not registered on role authenticator';
   end if;
 end $$;
 select 'security posture ok' as result;
