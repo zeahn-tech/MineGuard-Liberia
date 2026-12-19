@@ -125,7 +125,7 @@ describe("site_assignments has no client write path (0086)", () => {
   test("no INSERT / UPDATE / DELETE policy and no client write privilege: every writer is a definer function", async () => {
     await withRole("postgres", null, async (run) => {
       const pol = await run(
-        "select policyname from pg_policies where schemaname='public' and tablename='site_assignments' and cmd in ('INSERT','UPDATE','DELETE','ALL')",
+        "select policyname from pg_policies where schemaname='public' and tablename='site_assignments' and cmd in ('INSERT','UPDATE','DELETE','ALL') and policyname <> 'mg_aal2_required'",
       );
       expect(pol).toEqual([]);
       const g = await run(

@@ -179,7 +179,7 @@ describe("site_assignments cannot be written by a client at all", () => {
 
   test("the two write policies are gone and no client role holds a write privilege", async () => {
     await world(async (run) => {
-      const pol = await owner(run, "select policyname from pg_policies where schemaname='public' and tablename='site_assignments' and cmd in ('INSERT','UPDATE','DELETE','ALL')");
+      const pol = await owner(run, "select policyname from pg_policies where schemaname='public' and tablename='site_assignments' and cmd in ('INSERT','UPDATE','DELETE','ALL') and policyname <> 'mg_aal2_required'");
       expect(pol).toEqual([]);
       const g = await owner(run, "select count(*)::int n from information_schema.role_table_grants where table_schema='public' and table_name='site_assignments' and grantee in ('anon','authenticated','public') and privilege_type in ('INSERT','UPDATE','DELETE','TRUNCATE')");
       expect(g[0].n).toBe(0);

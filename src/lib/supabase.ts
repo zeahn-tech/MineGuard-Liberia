@@ -256,6 +256,17 @@ export async function mfaEnrollVerify(factorId: string, code: string): Promise<v
   if (error) throw new Error(mfaErrorMessage(error));
 }
 
+/** Sign-in second step: prove aal2 for the session that just passed the
+ *  password step. Picks the account's verified TOTP factor, challenges it and
+ *  verifies the 6-digit code. Resolves only when the code was accepted (the
+ *  session is then aal2); throws MFA_INVALID_CODE / MFA_NOT_ENROLLED otherwise. */
+export async function mfaSignInVerify(code: string): Promise<void> {
+  const factors = await mfaListFactors();
+  const factor = factors.find((f) => f.status === "verified");
+  if (!factor) throw new Error("MFA_NOT_ENROLLED");
+  await mfaEnrollVerify(factor.id, code);
+}
+
 /** Remove a factor entirely (requires an aal2 session in GoTrue). */
 export async function mfaUnenroll(factorId: string): Promise<void> {
   const { error } = await supabase.auth.mfa.unenroll({ factorId });

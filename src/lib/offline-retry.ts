@@ -123,6 +123,11 @@ export function classifyFailure(err: unknown): ClassifiedFailure {
     return { kind: "conflict", message: msg, server };
   }
 
+  // The server refuses a password-only session of an account that uses two-factor sign-in (HTTP 403,
+  // "insufficient_aal"). That is not a verdict on the work: once the person enters the authenticator code
+  // the item goes through, so it must stay queued rather than be parked as dead.
+  if (/insufficient_aal|MFA_REQUIRED/i.test(msg)) return { kind: "retryable", message: msg };
+
   for (const p of PERMANENT_PATTERNS) {
     if (msg.includes(p)) return { kind: "permanent", message: msg };
   }

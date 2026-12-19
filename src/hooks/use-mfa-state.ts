@@ -61,3 +61,31 @@ export function useMfaState() {
 
   return { loading, aal, factors, refresh };
 }
+
+/**
+ * Whether the signed-in session still owes the second factor: the account has a
+ * verified authenticator (next = aal2) but this session only proved the password
+ * (current = aal1). `undefined` while the local session is being read. Read from the
+ * local session, never the network; if it cannot be read it reports `false`, because
+ * the database, not this screen, is what finally decides what a session may do.
+ */
+export function useMfaStepUpPending(enabled: boolean): boolean | undefined {
+  const [pending, setPending] = useState<boolean | undefined>(undefined);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    mfaAal()
+      .then((aal) => {
+        if (!cancelled) setPending(aal.next === "aal2" && aal.current !== "aal2");
+      })
+      .catch(() => {
+        if (!cancelled) setPending(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
+
+  return enabled ? pending : undefined;
+}

@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/use-auth";
+import { useMfaStepUpPending } from "@/hooks/use-mfa-state";
 import { isStaffRole, ROLES } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { getLoadProblems, subscribeLoadProblems } from "@/lib/backend";
@@ -117,19 +118,28 @@ export function AuthLoading({
 
 /** Signed-in + at least one platform role (staff or operator). */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { isLoading, isAuthenticated, isGuest, user } = useAuth();
+  const { isLoading, isSessionLoading, isAuthenticated, isGuest, user } = useAuth();
   const location = useLocation();
+  // Decided from the session alone: a password-only session of an MFA account cannot load its profile
+  // (the database refuses it), so this must not wait for the profile.
+  const stepUpPending = useMfaStepUpPending(!isSessionLoading && isAuthenticated && !isGuest);
 
-  if (isLoading) {
+  if (isSessionLoading || (stepUpPending === undefined && isAuthenticated && !isGuest)) {
     return <AuthLoading />;
   }
 
   // A guest is not signed in as a person: send them to sign in rather than parking them on a staff gate.
-  if (!isAuthenticated || isGuest) {
+  // So is a session that passed the password but still owes the authenticator code: the sign-in
+  // screen opens on the code step instead of letting an aal1 session into the portal.
+  if (!isAuthenticated || isGuest || stepUpPending) {
     const returnTo = `${location.pathname}${location.search}`;
     return (
       <Navigate to={`/auth?returnTo=${encodeURIComponent(returnTo)}`} replace />
     );
+  }
+
+  if (isLoading) {
+    return <AuthLoading />;
   }
 
   if (!user?.role) {
