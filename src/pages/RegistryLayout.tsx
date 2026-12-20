@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { RouteBoundary } from "@/components/RouteBoundary";
 import { useIntentLink } from "@/lib/route-preload";
-import { Building2, Bug, CalendarClock, LogOut, Mail, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
+import { Building2, Bug, CalendarClock, CircleHelp, LogOut, Mail, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLayout";
@@ -43,6 +43,7 @@ const NAV: { to: string; label: string; icon: typeof Building2; end?: boolean }[
   { to: "/registry/exports", label: "Scheduled Exports", icon: Mail },
   { to: "/registry/profile", label: "My Profile", icon: UserRound },
   { to: "/registry/security", label: "Account Security", icon: ShieldEllipsis },
+  { to: "/registry/help", label: "Help Guides", icon: CircleHelp },
   // Any signed-in account may send a ticket; ?from= makes "Back" return here and tells the developers where it happened.
   { to: "/help/report?from=/registry", label: "Report a problem", icon: Bug },
 ];
