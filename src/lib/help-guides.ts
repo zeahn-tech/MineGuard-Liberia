@@ -231,6 +231,17 @@ export const REGISTRAR_GUIDES: HelpGuide[] = [
     ],
   },
   {
+    id: "correct-licence",
+    title: "Correct a licence number entered wrongly",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies, find the company, and choose Correct licence number.",
+      "Enter the corrected number and a reason of at least 5 characters, check the old and new numbers shown, then choose Save correction.",
+      "A number already used by another company is refused, and a number cannot be removed. The expiry date on record is not changed.",
+    ],
+  },
+  {
     id: "first-administrator",
     title: "Appoint a company's first administrator",
     menu: "Companies",

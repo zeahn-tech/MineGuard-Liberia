@@ -61,6 +61,8 @@ describe("registrar guides stay honest", () => {
     for (const label of ["Register a company", "Register and approve", "Nominate an administrator", "Send invitation", "Suspend access", "Deactivate", "Reactivate company", "Companies without a licence number"]) {
       expect(companies).toContain(label);
     }
+    expect(read("src/components/LicenceCorrection.tsx")).toContain("Correct licence number");
+    expect(read("src/components/LicenceCorrection.tsx")).toContain("Save correction");
     expect(read("src/components/LicenceGraceCardView.tsx")).toContain("Save grace date");
     expect(read("src/components/LicenceGraceCardView.tsx")).toContain("Switch off grace period");
   });

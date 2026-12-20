@@ -26,3 +26,17 @@ export function licenceFormatRecognised(raw: string): boolean {
 }
 
 export const LICENCE_FORMAT_WARNING = "Format not recognised, please double-check.";
+
+export const CORRECTION_REASON_MIN = 5;
+export const CORRECTION_REASON_MAX = 300;
+
+/** Licence correction (registrar/admin): what stops the correction from being saved yet, or undefined when it can be. Mirrors the database for instant feedback. */
+export function correctionProblems(current: string, next: string, reason: string): { number?: string; reason?: string } {
+  const out: { number?: string; reason?: string } = {};
+  const lp = licenceProblem(next);
+  if (lp) out.number = lp;
+  else if (normaliseLicence(next) === normaliseLicence(current)) out.number = "That is already the number on record.";
+  if (reason.trim().length < CORRECTION_REASON_MIN) out.reason = `Write a reason of at least ${CORRECTION_REASON_MIN} characters.`;
+  return out;
+}
+
