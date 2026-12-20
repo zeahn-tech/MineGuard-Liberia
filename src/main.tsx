@@ -24,6 +24,7 @@ import {
   Cookies,
   DeveloperHelpInbox,
   EmergencyRedirect,
+  HelpCentre,
   Invitation,
   Join,
   Landing,
@@ -149,6 +150,7 @@ createRoot(document.getElementById("root")!).render(
               <Route index element={<Companies />} />
               <Route path="licences" element={<LicenceExpiry />} />
               <Route path="exports" element={<ScheduledExports />} />
+              <Route path="help" element={<HelpCentre />} />
               {/* the registrar's own password + authenticator (MFA) settings */}
               <Route path="security" element={<OperatorSecurity />} />
               <Route path="profile" element={<ProfileSettings />} />
