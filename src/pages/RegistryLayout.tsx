@@ -7,7 +7,7 @@
 // The shell (desktop sidebar, sticky header, mobile navigation drawer, sign-out)
 // deliberately mirrors the staff portal (PortalLayout) so the Ministry's
 // workspaces look and behave the same. Only the navigation differs: the
-// registrar sees two destinations, nothing else.
+// registrar sees only the destinations listed in NAV below: licensing screens, own account pages and Report a problem.
 // ---------------------------------------------------------------------------
 
 import { useSpin } from "@/hooks/use-spin";
@@ -15,7 +15,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router";
 import { RouteBoundary } from "@/components/RouteBoundary";
 import { useIntentLink } from "@/lib/route-preload";
-import { Building2, CalendarClock, LogOut, Mail, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
+import { Building2, Bug, CalendarClock, LogOut, Mail, Menu, RefreshCw, ShieldEllipsis, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandMark";
 import { LegalLinks } from "@/components/LegalLayout";
@@ -43,6 +43,8 @@ const NAV: { to: string; label: string; icon: typeof Building2; end?: boolean }[
   { to: "/registry/exports", label: "Scheduled Exports", icon: Mail },
   { to: "/registry/profile", label: "My Profile", icon: UserRound },
   { to: "/registry/security", label: "Account Security", icon: ShieldEllipsis },
+  // Any signed-in account may send a ticket; ?from= makes "Back" return here and tells the developers where it happened.
+  { to: "/help/report?from=/registry", label: "Report a problem", icon: Bug },
 ];
 
 // Shared navigation list: rendered in the desktop sidebar and the mobile
