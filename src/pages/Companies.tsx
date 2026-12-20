@@ -33,6 +33,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { PageLoading } from "@/components/PageLoading";
 import LicenceGraceCard from "@/components/LicenceGraceCard";
+import LicenceCorrection from "@/components/LicenceCorrection";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/FormField";
 import { errorSentence } from "@/lib/error-messages";
@@ -141,6 +142,7 @@ export function CompanyCard({
   const revoke = useMutation(api.companies.revokeInvitation);
   const licences = useQuery(api.companies.licences);
   const setStatus = useMutation(api.companies.setStatus);
+  const setLicence = useMutation(api.companies.setLicence);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
@@ -204,6 +206,14 @@ export function CompanyCard({
           <p className="text-xs text-muted-foreground">
             {licences[company.id] ? `Ministry licence ${licences[company.id]}` : "No Ministry licence number recorded"}
           </p>
+        )}
+        {showActions && licences?.[company.id] && (
+          <LicenceCorrection
+            companyId={company.id}
+            companyName={company.name}
+            current={licences[company.id]}
+            onCorrect={(next, why) => setLicence({ organizationId: company.id, licenceNumber: next, reason: why })}
+          />
         )}
       </CardHeader>
       <CardContent className="space-y-5">
