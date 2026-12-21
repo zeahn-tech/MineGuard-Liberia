@@ -5,6 +5,12 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/** Turns a stored key such as "water_pollution" into a readable label: "Water pollution". */
+export function keyToLabel(key: string): string {
+  const text = key.replace(/_/g, " ").trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /**
  * In-page section jump that never mutates the URL hash.
  *
