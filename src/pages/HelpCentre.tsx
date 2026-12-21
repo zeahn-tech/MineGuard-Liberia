@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// HELP GUIDES — one page for both shells (/portal/help, /operate/help). Role-based "How do I…?" answers from
+// HELP GUIDES — one page for the three shells (/portal/help, /registry/help, /operate/help). Role-based "How do I…?" answers from
 // lib/help-guides.ts: no data, no network. Each guide opens in place and links to the screen it describes.
 // ---------------------------------------------------------------------------
 import { SearchInput } from "@/components/ui/search-input";
@@ -9,9 +9,11 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router";
 
 export default function HelpCentre() {
-  const operate = useLocation().pathname.startsWith("/operate");
+  const path = useLocation().pathname;
+  const operate = path.startsWith("/operate");
+  const registry = path.startsWith("/registry");
   const [query, setQuery] = useState("");
-  const shown = searchGuides(guidesFor(operate ? "company" : "ministry"), query);
+  const shown = searchGuides(guidesFor(operate ? "company" : registry ? "registrar" : "ministry"), query);
 
   return (
     <div className={`min-w-0 space-y-4 ${operate ? "p-4 md:p-6" : ""}`}>
@@ -19,7 +21,7 @@ export default function HelpCentre() {
         <p className="kicker">Help</p>
         <h1 className="display text-3xl">Help guides</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Short answers for {operate ? "your company's" : "Ministry"} work. Tap a question to open it.
+          Short answers for {operate ? "your company's" : registry ? "company registry" : "Ministry"} work. Tap a question to open it.
         </p>
       </header>
 

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
-// HELP GUIDES — short, role-based "How do I…?" answers for the Ministry and company portals.
+// HELP GUIDES — short, role-based "How do I…?" answers for the Ministry, the company registry and company portals.
 // Every guide names a screen by its exact menu label and states only rules the app enforces today
 // (checked against the navigation, the role gates and the migrations). Static text: no data, no network.
 // If a screen's behaviour changes, change its guide in the same PR (tests/help-guides.test.ts keeps the
 // menu labels and routes honest).
 // ---------------------------------------------------------------------------
-export type HelpAudience = "ministry" | "company";
+export type HelpAudience = "ministry" | "company" | "registrar";
 
 export interface HelpGuide {
   id: string;
@@ -218,7 +218,102 @@ export const COMPANY_GUIDES: HelpGuide[] = [
   },
 ];
 
-export const guidesFor = (a: HelpAudience): HelpGuide[] => (a === "ministry" ? MINISTRY_GUIDES : COMPANY_GUIDES);
+export const REGISTRAR_GUIDES: HelpGuide[] = [
+  {
+    id: "register-company",
+    title: "Register and approve a company",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies. Under Register a company, enter the company name and its Ministry licence number.",
+      "Choose Register and approve. If the name or licence number looks like one already on file, a warning shows possible duplicates; a true duplicate is refused.",
+      "A company that arrived without a licence number is listed under Companies without a licence number. Enter the number there and choose Save.",
+    ],
+  },
+  {
+    id: "correct-licence",
+    title: "Correct a licence number entered wrongly",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies, find the company, and choose Correct licence number.",
+      "Enter the corrected number and a reason of at least 5 characters, check the old and new numbers shown, then choose Save correction.",
+      "A number already used by another company is refused, and a number cannot be removed. The expiry date on record is not changed.",
+    ],
+  },
+  {
+    id: "first-administrator",
+    title: "Appoint a company's first administrator",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies and find the company. Under Nominate an administrator, enter their email address and choose Send invitation. The company must be approved.",
+      "They receive a one-time email link, sign in with that address and accept. Nothing is granted until they accept, and the invitation expires after 7 days.",
+      "Use Resend or Revoke next to a pending invitation. Further staff are managed by the company's own administrator, not by you.",
+    ],
+  },
+  {
+    id: "suspend-company",
+    title: "Suspend, deactivate or reactivate a company",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies, find the company, and choose Suspend access or Deactivate.",
+      "Write a reason of at least 5 characters. It is recorded in the audit trail. Nothing is deleted.",
+      "To restore access, choose Reactivate company (or Approve company for one still in review).",
+    ],
+  },
+  {
+    id: "licence-grace",
+    title: "Change the licence grace period",
+    menu: "Companies",
+    to: "/registry",
+    steps: [
+      "Open Companies and find the Licence grace period card. It shows the current last day and how many companies still have no licence number.",
+      "Pick the new last day, write the reason, choose Save grace date, and confirm. Switch off grace period is a separate action that also needs a reason.",
+      "After the last day, companies without a licence number cannot request new sites until a number is recorded. Existing sites are not affected.",
+    ],
+  },
+  {
+    id: "licence-expiry",
+    title: "Record when a company's licence expires",
+    menu: "Licence Expiry",
+    to: "/registry/licences",
+    steps: [
+      "Open Licence Expiry. Expired and soon-to-expire licences are at the top.",
+      "Choose Set date, enter the last valid day, and save. Changing or clearing an existing date needs a reason, which is recorded in the audit log.",
+      "The company and the Ministry are warned 30 days before the last valid day. A company needs a licence number on record before a date can be set.",
+    ],
+  },
+  {
+    id: "scheduled-exports",
+    title: "Get the licence register by email on a schedule",
+    menu: "Scheduled Exports",
+    to: "/registry/exports",
+    steps: [
+      "Open Scheduled Exports, choose the licence expiry register, how often, and the weekday or day of the month.",
+      "The CSV is emailed at 06:00 Liberia time, only to the address you sign in with. There is no way to send it to anyone else.",
+      "Switch a schedule off or delete it at any time.",
+    ],
+  },
+  {
+    id: "security",
+    title: "Protect your account",
+    menu: "Account Security",
+    to: "/registry/security",
+    steps: ["Open Account Security to change your password or set up an authenticator app."],
+  },
+  {
+    id: "problem",
+    title: "Report a problem with the app",
+    menu: "Report a problem",
+    to: "/help/report",
+    steps: ["Describe what happened and what you expected. The developers receive it and you are told when it is answered."],
+  },
+];
+
+export const guidesFor = (a: HelpAudience): HelpGuide[] =>
+  a === "ministry" ? MINISTRY_GUIDES : a === "registrar" ? REGISTRAR_GUIDES : COMPANY_GUIDES;
 
 /** Case-insensitive match on the title, menu label, who and every step; an empty query keeps everything. */
 export function searchGuides(guides: readonly HelpGuide[], query: string): HelpGuide[] {
