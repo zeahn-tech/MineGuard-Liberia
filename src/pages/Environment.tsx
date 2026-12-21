@@ -25,6 +25,7 @@ import { useFormDraft } from "@/hooks/use-form-draft";
 import { toastError, toastSuccess } from "@/lib/feedback";
 import { OBSERVATION_FIELD_ORDER, localDateString, validateObservation, type ObservationField } from "@/lib/form-rules";
 import { firstInvalid, focusField, hasErrors, type FieldErrors } from "@/lib/validation";
+import { keyToLabel } from "@/lib/utils";
 
 const CATEGORIES = [
   { value: "water_pollution", label: "Water pollution" },
@@ -112,7 +113,7 @@ export default function Environment() {
                   to={`/portal/environment/${o._id}`}
                   className="text-sm font-medium hover:underline"
                 >
-                  {o.category.replace(/_/g, " ")}
+                  {keyToLabel(o.category)}
                 </Link>
                 <div className="flex items-center gap-2">
                   <span className={`stamp ${VERIF_STYLE[o.verification]}`}>{o.verification}</span>

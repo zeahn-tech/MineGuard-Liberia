@@ -10,6 +10,7 @@ import { isStaffRole } from "@/lib/types";
 import EvidenceSection from "@/components/EvidenceSection";
 import { PageLoading } from "@/components/PageLoading";
 import { toastError } from "@/lib/feedback";
+import { keyToLabel } from "@/lib/utils";
 
 const VERIF_STYLE: Record<string, string> = {
   verified: "text-foreground",
@@ -66,7 +67,7 @@ export default function ObservationDetail() {
         <div>
           <p className="kicker">Environmental observation</p>
           <h1 className="display mt-1 text-2xl">
-            {observation.category.replace(/_/g, " ")}
+            {keyToLabel(observation.category)}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <span className={`stamp ${VERIF_STYLE[observation.verification]}`}>
