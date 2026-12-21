@@ -24,6 +24,7 @@ describe("errors are actionable and never leak database text", () => {
   test.each([
     ["FORBIDDEN: guest sessions have no notification settings", /guest/i],
     ["FORBIDDEN: this account is restricted", /restricted/i],
+    ["FORBIDDEN: this notification type is not available for your role", /not available for your role/i],
     ["INVALID: this browser's push service is not supported", /not supported/i],
     ["UNAUTHENTICATED: sign in required", /sign in/i],
     ["Incomplete push subscription", /try again/i],

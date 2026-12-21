@@ -2272,9 +2272,14 @@ const notifKey = (d: DerivedNotification) =>
 
 async function persistNotifications(
   derived: DerivedNotification[],
+  user?: Pick<UserProfile, "role">,
 ): Promise<NotificationItem[]> {
+  // Without the database's role check (sync unavailable) a company account gets no corrective-action items rather than
+  // items the database never approved for its role (migration 0118).
   const fallback = () =>
-    derived.map((d) => ({ ...d, notificationId: d.id, read: false }));
+    derived
+      .filter((d) => !(user?.role === ROLES.OPERATOR && (d.kind === "ca_deadline" || d.kind === "ca_decision")))
+      .map((d) => ({ ...d, notificationId: d.id, read: false }));
   if (derived.length === 0) {
     // Still sync so resolved deadline rows are closed out.
     await supabase.rpc("mg_notifications_sync", { p_items: [] });
@@ -2322,7 +2327,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready" || r.kind === "inspection_assignment" || r.kind === "inspection_decision") && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,
@@ -6281,7 +6286,7 @@ export const api = {
         // The registrar has no safety records to derive from; its inbox is
         // company-administration events only.
         const derived = user.role === ROLES.REGISTRAR ? [] : await deriveNotifications(user);
-        const [stored, org] = await Promise.all([persistNotifications(derived), loadOrgNotifications()]);
+        const [stored, org] = await Promise.all([persistNotifications(derived, user), loadOrgNotifications()]);
         return [...stored, ...org].sort((a, b) => b.at - a.at);
       }, [
         "corrective_actions",

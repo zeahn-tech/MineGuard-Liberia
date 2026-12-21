@@ -12,11 +12,11 @@ export interface PushCategoryInfo { id: string; label: string; help: string; dev
 
 /** Must equal public.mg_push_categories() — a test compares the two. Sensitive information is deliberately not here. */
 export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
-  { id: "company_invitation", label: "Company invitations", help: "Someone has invited you to join a company." },
+  { id: "company_invitation", label: "Company invitations", help: "Someone has invited you to join a company, or accepted an invitation you sent." },
   { id: "company_join_request", label: "Join requests", help: "A person has asked to join a company you administer." },
   { id: "join_decision", label: "Join request decisions", help: "Your request to join a company was approved or declined." },
   { id: "membership_decision", label: "Membership changes", help: "Your company membership was suspended, restored or ended." },
-  { id: "role_change", label: "Role changes", help: "Your role or site assignment in a company changed." },
+  { id: "role_change", label: "Role changes", help: "Your role or site assignment in a company changed, or a worker was moved at a site you manage." },
   { id: "company_status", label: "Company status changes", help: "The status of a company you work with changed." },
   { id: "site_status", label: "Site status changes", help: "The status of a site you work with changed." },
   { id: "ca_deadline", label: "Corrective-action deadlines", help: "A corrective action is due soon or overdue." },
@@ -39,6 +39,14 @@ export async function getPushPrefs(): Promise<PushPrefs> {
   return out;
 }
 
+/** The categories this account may have (migration 0118: the database decides). null = the database does not offer the list yet
+ *  (an older deployment), so the screen falls back to the role-name rules on each category. */
+export async function getAvailablePushCategories(): Promise<string[] | null> {
+  const { data, error } = await supabase.rpc("mg_push_categories_mine");
+  if (error || !Array.isArray(data)) return null;
+  return data.filter((v): v is string => typeof v === "string");
+}
+
 export async function setPushPref(category: string, enabled: boolean): Promise<void> {
   if (!PUSH_CATEGORIES.some((c) => c.id === category)) throw new Error("Unknown notification type.");
   const { error } = await supabase.rpc("mg_push_prefs_set", { p_prefs: { [category]: enabled } });
@@ -49,6 +57,7 @@ export async function setPushPref(category: string, enabled: boolean): Promise<v
 export function describePushError(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e ?? "");
   if (/guest sessions/i.test(m)) return "Notification settings are not available for guest sessions. Create an account to use them.";
+  if (/not available for your role/i.test(m)) return "This notification type is not available for your role.";
   if (/restricted/i.test(m)) return "This account is restricted, so notifications cannot be changed.";
   if (/push service is not supported/i.test(m)) return "This browser's notification service is not supported. Try a current version of Chrome, Edge, Firefox or Safari.";
   if (/UNAUTHENTICATED|sign in required|JWT/i.test(m)) return "Please sign in again to change notification settings.";

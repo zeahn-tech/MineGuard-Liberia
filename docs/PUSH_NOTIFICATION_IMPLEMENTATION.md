@@ -173,3 +173,7 @@ The installed app shows a number on its home-screen icon: how many things are wa
 * **Sign-out** (manual or idle) clears it (`AppBadgeAuthSync`); opening the app already signed out does not, because pushes that arrived meanwhile are still waiting.
 * **Best-effort:** an unsupported browser, notifications not allowed (iOS requires them) or a storage error never affects the alert itself.
 * **Platforms:** iOS 16.4+ (home-screen app, notifications allowed) shows a number; Android Chrome follows the notification and many launchers show a dot rather than a number; desktop Chrome/Edge show a number. Not verified on real devices.
+
+## Role targeting (0118)
+
+Who may have each category, and how settings, queue and delivery enforce it, is in `docs/35_NOTIFICATION_ROLE_TARGETING.md`.
