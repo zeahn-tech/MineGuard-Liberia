@@ -126,6 +126,54 @@ describe("push adoption", () => {
   });
 });
 
+import { parsePushByType, pushTotalsFromTypes, pushTypeRows, showDeviceTrustChart } from "../src/lib/workflow-charts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+describe("push reach by account type (0117)", () => {
+  const raw = {
+    ministry: { accounts: 4, signed_in: 3, signed_out_only: 1 },
+    company: { accounts: 6, signed_in: 2, signed_out_only: 1 },
+    public: { accounts: 4, signed_in: 0, signed_out_only: 0 },
+  };
+  test("the parser rejects anything unexpected, so the single chart is shown instead", () => {
+    expect(parsePushByType(null)).toBeUndefined();
+    expect(parsePushByType({})).toBeUndefined();
+    expect(parsePushByType({ ...raw, public: { accounts: "x" } })).toBeUndefined();
+    expect(parsePushByType({ ministry: raw.ministry, company: raw.company })).toBeUndefined();
+  });
+  test("rows add up to each type's accounts, never negative, even when the counts disagree", () => {
+    const t = parsePushByType(raw)!;
+    expect(pushTypeRows(t).map((r) => [r.key, r.accounts, r.signedIn, r.signedOutOnly, r.notReachable])).toEqual([
+      ["ministry", 4, 3, 1, 0], ["company", 6, 2, 1, 3], ["public", 4, 0, 0, 4],
+    ]);
+    const odd = parsePushByType({ ...raw, ministry: { accounts: 2, signed_in: 9, signed_out_only: 9 } })!;
+    const r = pushTypeRows(odd)[0];
+    expect(r.signedIn + r.signedOutOnly + r.notReachable).toBe(2);
+    expect(r.notReachable).toBeGreaterThanOrEqual(0);
+  });
+  test("a type with no accounts is left out of the bars, and the totals add the three types together", () => {
+    const t = parsePushByType({ ...raw, public: { accounts: 0, signed_in: 0, signed_out_only: 0 } })!;
+    expect(pushTypeRows(t).map((r) => r.key)).toEqual(["ministry", "company"]);
+    expect(pushTotalsFromTypes(parsePushByType(raw)!)).toEqual({ users: 14, signedIn: 5, signedOutOnly: 2 });
+  });
+  test("the device-trust chart shows only when at least one device is shared", () => {
+    expect(showDeviceTrustChart({ sharedDevices: 0 })).toBe(false);
+    expect(showDeviceTrustChart({ sharedDevices: 1 })).toBe(true);
+  });
+  test("source contracts: the screen asks for the split separately and works without it; the database gates it to administrators", () => {
+    const root = join(import.meta.dir, "..");
+    const backend = readFileSync(join(root, "src/lib/backend.ts"), "utf8");
+    expect(backend).toContain('supabase.rpc("mg_push_adoption_by_type")');
+    expect(backend).toContain("if (summary && !split.error) summary.byType");
+    const sql = readFileSync(join(root, "supabase/migrations/0117_push_adoption_by_account_type.sql"), "utf8");
+    expect(sql).toContain("if not public.mg_is_admin() then raise exception 'FORBIDDEN");
+    expect(sql).toContain("revoke all on function public.mg_push_adoption_by_type() from public, anon;");
+    const chart = readFileSync(join(root, "src/components/WorkflowCharts.tsx"), "utf8");
+    expect(chart).toContain("showDeviceTrustChart(summary) && (");
+    expect(chart).toContain("Reach by account type");
+  });
+});
+
 import { noticeReadRows } from "../src/lib/workflow-charts";
 describe("notice read rate", () => {
   const n = (id: string, recipientCount: number, readCount: number, sentAt: number, title = "T") => ({ id, title, recipientCount, readCount, sentAt });

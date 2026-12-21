@@ -17,7 +17,7 @@
 
 import { deathsOf } from "./incident-rules";
 import { auditActivityFrom, parseAuditActivity, type AuditActivity } from "./workflow-charts";
-import { parsePushAdoption, type PushAdoptionSummary } from "./workflow-charts";
+import { parsePushAdoption, parsePushByType, type PushAdoptionSummary } from "./workflow-charts";
 import {
   parseNavAttention,
   parseOperatorAttention,
@@ -2964,16 +2964,19 @@ export const api = {
   /** "Needs attention" counts for the staff menu (migration 0092): one call, scoped by the caller's own RLS.
    *  Watches the tables behind the badges so a new request moves its badge without a refresh. */
   pushAdoption: {
-    /** Aggregate push reachability for administrators (migration 0099); counts only. */
+    /** Aggregate push reachability for administrators (migration 0099, split by account type in 0117); counts only. */
     summary: () =>
       live<PushAdoptionSummary | null>(
         async () => {
           const user = await requireAuthed(true);
           if (user.role !== "admin") return null;
-          const { data, error } = await supabase.rpc("mg_push_adoption_summary");
+          const [all, split] = await Promise.all([supabase.rpc("mg_push_adoption_summary"), supabase.rpc("mg_push_adoption_by_type")]);
           // Before migration 0099 is applied (or on any failure) the chart is simply not drawn.
-          if (error) return null;
-          return parsePushAdoption(data);
+          if (all.error) return null;
+          const summary = parsePushAdoption(all.data);
+          // Before migration 0117 is applied the split is simply missing and the screen shows the single chart.
+          if (summary && !split.error) summary.byType = parsePushByType(split.data);
+          return summary;
         },
         ["push_subscriptions"],
       ),

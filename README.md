@@ -64,7 +64,7 @@ Copy `.env.example` for the optional build-time variables (for example the publi
 
 ## Database
 
-The schema lives in `supabase/migrations/` (currently `0001` to `0116`, applied in filename order; each change ships with a rollback under `supabase/maintenance/` where one applies). Do **not** paste migrations into production by hand.
+The schema lives in `supabase/migrations/` (currently `0001` to `0117`, applied in filename order; each change ships with a rollback under `supabase/maintenance/` where one applies). Do **not** paste migrations into production by hand.
 
 - **Production** migrations are applied only by the `Database migrations (production)` workflow (`db-migrate.yml`) from `main`: validate → plan (dry run) → apply, with the apply step waiting on the GitHub `production` environment approval. Setup, secrets and recovery: [`docs/db-deployment.md`](docs/db-deployment.md)
 - **Staging** rehearsals use `db-rehearsal.yml` (manual)

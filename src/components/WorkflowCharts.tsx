@@ -16,7 +16,11 @@ import { jsaHighestRisk } from "@/lib/operator-analytics";
 import {
   alertPushRows, alertResponseSlices, type AuditActivity, companyStatusCounts, type AlertCountsLite,
 } from "@/lib/workflow-charts";
-import { jsaApprovalRoute, jsaStatusCounts, noticeReadRows, pushReachSlices, type PushAdoptionSummary } from "@/lib/workflow-charts";
+import {
+  jsaApprovalRoute, jsaStatusCounts, noticeReadRows, pushReachSlices, pushTotalsFromTypes, pushTypeRows, showDeviceTrustChart,
+  type PushAdoptionSummary, type PushByType,
+} from "@/lib/workflow-charts";
+import { ChartCsv } from "@/components/ChartCsv";
 import type { Jsa } from "@/lib/jsa";
 import type { InspectionAssignment, InspectionStatus, SiteRequest } from "@/lib/types";
 import type { ListedAlert } from "@/lib/emergency";
@@ -183,16 +187,67 @@ export function JsaCharts({ jsas }: { jsas: Jsa[] }) {
   );
 }
 
-/** Who a notification can reach: signed in, signed out but still registered, or not at all. Counts only. */
+/** One bar per account type, split into signed in / signed out only / not reachable. Counts are written beside each bar. */
+function PushReachByType({ byType }: { byType: PushByType }) {
+  const rows = pushTypeRows(byType);
+  const seg = [
+    { key: "signedIn", label: "Reachable, signed in", cls: "bg-green-600 dark:bg-green-400" },
+    { key: "signedOutOnly", label: "Reachable, signed out only", cls: "bg-amber-600 dark:bg-amber-400" },
+    { key: "notReachable", label: "Not reachable", cls: "bg-gray-500 dark:bg-gray-400" },
+  ] as const;
+  return (
+    <div className="min-w-0 space-y-3">
+      <ul className="space-y-3">
+        {rows.map((r) => {
+          const pct = (v: number) => `${(v / r.accounts) * 100}%`;
+          const summary = `${r.label}: ${r.accounts} ${r.accounts === 1 ? "account" : "accounts"}; ${r.signedIn} reachable and signed in; ${r.signedOutOnly} reachable, signed out only; ${r.notReachable} not reachable`;
+          return (
+            <li key={r.key} className="min-w-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+                <span className="font-medium">{r.label}</span>
+                <span className="text-xs text-muted-foreground">{r.signedIn + r.signedOutOnly} of {r.accounts} reachable</span>
+              </div>
+              <div role="img" aria-label={summary} className="mt-1 flex h-3 w-full overflow-hidden rounded-sm bg-muted">
+                {seg.map((g) => r[g.key] > 0 && <div key={g.key} className={g.cls} style={{ width: pct(r[g.key]) }} />)}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {r.signedIn} signed in · {r.signedOutOnly} signed out only · {r.notReachable} not reachable
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-hidden="true">
+        {seg.map((g) => <li key={g.key} className="flex items-center gap-1.5"><span className={`size-2.5 rounded-sm ${g.cls}`} />{g.label}</li>)}
+      </ul>
+      <ChartCsv
+        name="Push notification reach by account type"
+        headers={["Account type", "Accounts", "Reachable, signed in", "Reachable, signed out only", "Not reachable"]}
+        rows={rows.map((r) => [r.label, r.accounts, r.signedIn, r.signedOutOnly, r.notReachable])}
+      />
+    </div>
+  );
+}
+
+/** Who a notification can reach: signed in, signed out but still registered, or not at all. Counts only.
+ *  With the 0117 split it also shows the same reach for Ministry staff, company users and public accounts, so a total
+ *  is never read as "Ministry staff"; the device-trust chart appears only when at least one device is shared. */
 export function PushAdoptionChart({ summary }: { summary: PushAdoptionSummary | null | undefined }) {
-  if (!summary || summary.users === 0) return null;
-  const rows = pushReachSlices(summary);
+  if (!summary) return null;
+  const byType = summary.byType;
+  const totals = byType ? pushTotalsFromTypes(byType) : null;
+  // With the split, the donut counts the same real accounts as the bars (guests and deleted accounts left out).
+  const view: PushAdoptionSummary = totals
+    ? { ...summary, users: totals.users, signedInUsers: totals.signedIn, signedOutOnlyUsers: totals.signedOutOnly, reachableUsers: totals.signedIn + totals.signedOutOnly }
+    : summary;
+  if (view.users === 0) return null;
+  const rows = pushReachSlices(view);
   const colors = { signedIn: "green", signedOut: "amber", none: "gray" } as const;
   return (
     <section aria-label="Push notification reach" className={grid}>
       <ChartCard
         title="Push notification reach"
-        note={`${summary.reachableUsers.toLocaleString()} of ${summary.users.toLocaleString()} accounts have a registered device. Signed-out devices receive generic alerts only.`}
+        note={`${view.reachableUsers.toLocaleString()} of ${view.users.toLocaleString()} accounts have a registered device. Signed-out devices receive generic alerts only.`}
       >
         <Donut
           ariaLabel="Accounts by push notification reach"
@@ -200,18 +255,25 @@ export function PushAdoptionChart({ summary }: { summary: PushAdoptionSummary | 
           slices={rows.map((r) => ({ ...r, color: colors[r.key as keyof typeof colors] }))}
         />
       </ChartCard>
-      <ChartCard title="Registered devices by trust" note="As each person described the device: personal, or shared with others.">
-        <KeyedColumns
-          rows={[
-            { key: "personal", label: "Personal", value: summary.personalDevices },
-            { key: "shared", label: "Shared", value: summary.sharedDevices },
-          ]}
-          colors={{ personal: "navy", shared: "amber" }}
-          title="Registered push devices by trust"
-          height={180}
-          emptyText="No devices registered yet."
-        />
-      </ChartCard>
+      {byType && (
+        <ChartCard title="Reach by account type" note="Ministry staff, company users and public accounts, counted separately.">
+          <PushReachByType byType={byType} />
+        </ChartCard>
+      )}
+      {showDeviceTrustChart(summary) && (
+        <ChartCard title="Registered devices by trust" note="As each person described the device: personal, or shared with others.">
+          <KeyedColumns
+            rows={[
+              { key: "personal", label: "Personal", value: summary.personalDevices },
+              { key: "shared", label: "Shared", value: summary.sharedDevices },
+            ]}
+            colors={{ personal: "navy", shared: "amber" }}
+            title="Registered push devices by trust"
+            height={180}
+            emptyText="No devices registered yet."
+          />
+        </ChartCard>
+      )}
     </section>
   );
 }
