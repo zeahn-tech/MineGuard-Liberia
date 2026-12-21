@@ -124,6 +124,23 @@ describe("notification: corrective-action deadlines", () => {
   });
 });
 
+describe("notification: deadlines go only to the company roles that can act on a corrective action (0046 / 0118)", () => {
+  test("a worker or company supervisor can read the action but is not notified; company administrators and safety officers are (site managers: see tests/notification-role-targeting-0118)", async () => {
+    const ca = await seedCA({ dueAt: new Date(Date.now() - 1 * DAY) });
+    try {
+      for (const [role, notified] of [["worker", false], ["supervisor", false], ["company_admin", true], ["safety_officer", true]] as const) {
+        await adminSql(`update public.organization_members set org_role = '${role}' where user_id = '${f.opA}'`);
+        setIdentity(f.opA);
+        const notifs = (await first(api.records.listNotifications()))!;
+        expect({ role, notified: notifs.some((n) => n.id === `ca-${ca}`) }).toEqual({ role, notified });
+      }
+    } finally {
+      await adminSql(`update public.organization_members set org_role = 'safety_officer' where user_id = '${f.opA}'`);
+      await deleteCA(ca);
+    }
+  });
+});
+
 describe("notification: reviewer decisions for operators", () => {
   test("operator sees verified/escalated decisions on CAs they opened; escalated is urgent", async () => {
     // opA opens (responds to) a CA — opened_by_id must be opA for the
@@ -394,7 +411,7 @@ describe("NTF-1: persisted notifications with read/dismiss state", () => {
     setIdentity(f.opA);
     const { supabase } = await import("../src/lib/supabase");
     const r = await supabase.rpc("mg_notifications_sync", {
-      p_items: [{ source_key: "ext", kind: "report_status", severity: "info", title: "t", body: "", link_to: "https://evil.example", event_at: new Date().toISOString() }],
+      p_items: [{ source_key: "ext", kind: "ca_deadline", severity: "info", title: "t", body: "", link_to: "https://evil.example", event_at: new Date().toISOString() }], // opA is a safety officer: allowed this kind (0118), so the link_to check is what refuses it
     });
     expect(r.error).toBeTruthy();
   });

@@ -9,7 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { api } from "@/lib/backend";
 import { reportsFor } from "@/lib/export-schedule";
 import { useQuery } from "@/lib/backend-react";
-import { describePushError, getPushPrefs, PUSH_CATEGORIES, setPushPref, type PushPrefs } from "@/lib/general-push";
+import { describePushError, getAvailablePushCategories, getPushPrefs, PUSH_CATEGORIES, setPushPref, type PushPrefs } from "@/lib/general-push";
 
 const DEVICE_COPY: Record<PushState, string> = {
   on: "Notifications are allowed on this device.",
@@ -26,6 +26,8 @@ export function GeneralPushCard() {
   const { user } = useAuth();
   const canSchedule = reportsFor(user?.role).length > 0;
   const [prefs, setPrefs] = useState<PushPrefs | null>(null);
+  /** undefined = still loading; null = the database does not offer the list (older deployment); otherwise the ids this account may have. */
+  const [available, setAvailable] = useState<string[] | null | undefined>(undefined);
   const [unavailable, setUnavailable] = useState<string | null>(null);
   const [device, setDevice] = useState<PushState | null>(null);
   const [busyCat, setBusyCat] = useState<string | null>(null);
@@ -35,6 +37,7 @@ export function GeneralPushCard() {
   useEffect(() => {
     void currentPushState().then(setDevice);
     getPushPrefs().then(setPrefs, (e) => setUnavailable(describePushError(e)));
+    getAvailablePushCategories().then(setAvailable, () => setAvailable(null));
   }, []);
 
   if (unavailable) {
@@ -44,7 +47,10 @@ export function GeneralPushCard() {
       </section>
     );
   }
-  if (!prefs || !device) return null;
+  if (!prefs || !device || available === undefined) return null;
+  const visible = PUSH_CATEGORIES.filter((c) => (available
+    ? available.includes(c.id)
+    : (!c.developersOnly || isDeveloper === true) && (!c.exportsOnly || canSchedule)));
 
   const toggle = async (id: string, next: boolean) => {
     setBusyCat(id); setErr(null);
@@ -84,7 +90,7 @@ export function GeneralPushCard() {
       )}
 
       <ul className="mt-3 divide-y divide-border/60" aria-label="Notification types">
-        {PUSH_CATEGORIES.filter((c) => (!c.developersOnly || isDeveloper === true) && (!c.exportsOnly || canSchedule)).map((c) => (
+        {visible.map((c) => (
           <li key={c.id} className="flex items-start justify-between gap-3 py-2.5">
             <div className="min-w-0">
               <Label htmlFor={`gp-${c.id}`} className="text-sm">{c.label}</Label>
