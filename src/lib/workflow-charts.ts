@@ -140,6 +140,16 @@ export function jsaApprovalRoute(jsas: JsaLite[]): CountRow[] {
   ];
 }
 
+/** One account type's reach (migration 0117). Not reachable = accounts - signedIn - signedOutOnly. */
+export interface PushTypeCounts { accounts: number; signedIn: number; signedOutOnly: number }
+export type PushAccountType = "ministry" | "company" | "public";
+export type PushByType = Record<PushAccountType, PushTypeCounts>;
+export const PUSH_ACCOUNT_TYPES: { key: PushAccountType; label: string }[] = [
+  { key: "ministry", label: "Ministry staff" },
+  { key: "company", label: "Company users" },
+  { key: "public", label: "Public accounts" },
+];
+
 export interface PushAdoptionSummary {
   users: number;
   reachableUsers: number;
@@ -147,8 +157,27 @@ export interface PushAdoptionSummary {
   signedOutOnlyUsers: number;
   personalDevices: number;
   sharedDevices: number;
+  /** Present once migration 0117 is applied; the screen falls back to the single all-accounts chart without it. */
+  byType?: PushByType;
 }
 const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+
+/** Parses the migration-0117 response; anything unexpected becomes undefined so the single chart is shown instead. */
+export function parsePushByType(raw: unknown): PushByType | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  const out = {} as PushByType;
+  for (const { key } of PUSH_ACCOUNT_TYPES) {
+    const t = r[key];
+    if (!t || typeof t !== "object") return undefined;
+    const c = t as Record<string, unknown>;
+    if (typeof c.accounts !== "number") return undefined;
+    const accounts = n(c.accounts);
+    const signedIn = Math.min(n(c.signed_in), accounts);
+    out[key] = { accounts, signedIn, signedOutOnly: Math.min(n(c.signed_out_only), accounts - signedIn) };
+  }
+  return out;
+}
 
 /** Parses the migration-0099 response; anything unexpected becomes null so no chart is drawn from guesswork. */
 export function parsePushAdoption(raw: unknown): PushAdoptionSummary | null {
@@ -160,6 +189,24 @@ export function parsePushAdoption(raw: unknown): PushAdoptionSummary | null {
     signedOutOnlyUsers: n(r.signed_out_only_users), personalDevices: n(r.personal_devices), sharedDevices: n(r.shared_devices),
   };
 }
+
+/** All three types added together: the totals the donut shows once the split is available. */
+export function pushTotalsFromTypes(t: PushByType): { users: number; signedIn: number; signedOutOnly: number } {
+  let users = 0, signedIn = 0, signedOutOnly = 0;
+  for (const { key } of PUSH_ACCOUNT_TYPES) { users += t[key].accounts; signedIn += t[key].signedIn; signedOutOnly += t[key].signedOutOnly; }
+  return { users, signedIn, signedOutOnly };
+}
+
+/** One row per account type with the three reach counts; they add up to `accounts`. Types with no accounts are dropped. */
+export function pushTypeRows(t: PushByType): { key: PushAccountType; label: string; accounts: number; signedIn: number; signedOutOnly: number; notReachable: number }[] {
+  return PUSH_ACCOUNT_TYPES.filter(({ key }) => t[key].accounts > 0).map(({ key, label }) => {
+    const c = t[key];
+    return { key, label, accounts: c.accounts, signedIn: c.signedIn, signedOutOnly: c.signedOutOnly, notReachable: c.accounts - c.signedIn - c.signedOutOnly };
+  });
+}
+
+/** The trust chart only helps when at least one device is shared; with none, it would be a single bar. */
+export const showDeviceTrustChart = (s: Pick<PushAdoptionSummary, "sharedDevices">): boolean => s.sharedDevices > 0;
 
 /** Everyone with an account, split by whether a notification can reach them. Parts add up to `users`. */
 export function pushReachSlices(s: PushAdoptionSummary): CountRow[] {
