@@ -183,8 +183,14 @@ describe("the inbox stays private and trustworthy", () => {
 
   test("a notification can never carry an external link", async () => {
     await world(async (run) => {
+      const insertExternal = `insert into public.notifications (user_id, source_key, kind, severity, title, link_to, event_at) values ('${XA}', 'y', 'org_request', 'info', 'x', 'https://evil.test', now())`;
+      // since 0118 a signed-in client cannot insert into notifications at all (the grant is revoked and the "insert own" policy dropped;
+      // only the SECURITY DEFINER sync and database functions write). Which layer answers first depends on whether an earlier test
+      // file in the same process re-granted the table privilege, so either denial is correct; what must never happen is success.
       await as(run, XA);
-      await expect(run(`insert into public.notifications (user_id, source_key, kind, severity, title, link_to, event_at) values ('${XA}', 'y', 'org_request', 'info', 'x', 'https://evil.test', now())`)).rejects.toThrow(/check|violat/i);
+      await expect(run(insertExternal)).rejects.toThrow(/permission denied|row-level security/i);
+      // and the link allow-list still holds for every remaining writer (the owner path used by database functions)
+      await expect(owner(run, insertExternal)).rejects.toThrow(/check|violat/i);
     });
   });
 
