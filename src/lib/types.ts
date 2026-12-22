@@ -475,6 +475,7 @@ export interface Finding {
 export interface CorrectiveAction {
   _id: string;
   findingId: string;
+  incidentId?: string;
   siteId: string;
   description: string;
   status:

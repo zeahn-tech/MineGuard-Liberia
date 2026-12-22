@@ -34,7 +34,50 @@ begin
   return jsonb_build_object('id', v_row.id, 'status', v_row.status, 'ai_assisted', v_row.ai_assisted, 'auto_approved', v_row.auto_approved);
 end;
 $mg$;
--- (re-run the mg_record_jsas definition from migration 0119 to remove the not_applicable_reason field)
+create or replace function public.mg_record_jsas(p_kind text, p_id uuid)
+returns jsonb
+language plpgsql
+stable
+security invoker set search_path = public
+as $mg$
+declare
+  v_site uuid; v_jsa uuid; v_date date; v_explicit jsonb; v_ctx jsonb := '[]'::jsonb; v_unavail integer := 0;
+begin
+  if auth.uid() is null then raise exception 'UNAUTHENTICATED: sign in required'; end if;
+  if p_kind = 'incident' then
+    select i.site_id, i.jsa_id into v_site, v_jsa from public.incidents i where i.id = p_id;
+    if not found then raise exception 'NOT_FOUND'; end if;
+    v_explicit := case when v_jsa is not null and public.mg_jsa_brief(v_jsa) is not null
+                    then jsonb_build_array(jsonb_build_object('jsa', public.mg_jsa_brief(v_jsa), 'via', jsonb_build_array(jsonb_build_object('type', 'incident', 'id', p_id)))) else '[]'::jsonb end;
+    v_unavail := case when v_jsa is not null and public.mg_jsa_brief(v_jsa) is null then 1 else 0 end;
+  elsif p_kind = 'finding' then
+    select f.site_id, f.jsa_id into v_site, v_jsa from public.findings f where f.id = p_id;
+    if not found then raise exception 'NOT_FOUND'; end if;
+    v_explicit := case when v_jsa is not null and public.mg_jsa_brief(v_jsa) is not null
+                    then jsonb_build_array(jsonb_build_object('jsa', public.mg_jsa_brief(v_jsa), 'via', jsonb_build_array(jsonb_build_object('type', 'finding', 'id', p_id)))) else '[]'::jsonb end;
+    v_unavail := case when v_jsa is not null and public.mg_jsa_brief(v_jsa) is null then 1 else 0 end;
+  elsif p_kind = 'inspection' then
+    select n.site_id, (coalesce(n.submitted_at, n.created_at) at time zone 'UTC')::date into v_site, v_date from public.inspections n where n.id = p_id;
+    if not found then raise exception 'NOT_FOUND'; end if;
+    select coalesce(jsonb_agg(jsonb_build_object('jsa', public.mg_jsa_brief(x.jsa_id), 'via', x.via)), '[]'::jsonb),
+           coalesce(sum(case when public.mg_jsa_brief(x.jsa_id) is null then 1 else 0 end), 0)::integer
+      into v_explicit, v_unavail
+      from (select f.jsa_id, jsonb_agg(jsonb_build_object('type', 'finding', 'id', f.id, 'title', f.title) order by f.created_at) as via
+              from public.findings f where f.inspection_id = p_id and f.jsa_id is not null group by f.jsa_id) x;
+    -- the JSAs the caller cannot read are not listed (and not named); they are only counted
+    v_explicit := (select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(v_explicit) e where e -> 'jsa' is not null and e -> 'jsa' <> 'null'::jsonb);
+    select coalesce(jsonb_agg(public.mg_jsa_brief(j.id) order by j.job_date desc), '[]'::jsonb) into v_ctx
+      from (select j2.id, j2.job_date from public.job_safety_analyses j2
+             where j2.site_id = v_site and j2.job_date = v_date and j2.status <> 'draft'
+               and j2.id not in (select f.jsa_id from public.findings f where f.inspection_id = p_id and f.jsa_id is not null)
+             limit 20) j;
+  else
+    raise exception 'INVALID: kind must be incident, finding or inspection';
+  end if;
+  return jsonb_build_object('explicit', v_explicit, 'contextual', v_ctx, 'unavailable', v_unavail,
+           'contextual_rule', 'Same site and the JSA job date is the inspection date. This does not show the JSA was in use during the inspection.');
+end;
+$mg$;
 drop policy if exists "jsa photos upload own folder" on storage.objects;
 drop policy if exists "jsa photos read scoped" on storage.objects;
 drop policy if exists "jsa photos delete own" on storage.objects;

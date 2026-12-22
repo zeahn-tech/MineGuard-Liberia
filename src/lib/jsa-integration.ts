@@ -17,7 +17,7 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
 // ---- relationships -----------------------------------------------------------------------------------------------------
 export interface JsaBrief { id: string; task: string; jobDate: string | null; status: string; autoApproved: boolean; topRisk: string | null; siteId: string }
 export interface RecordJsaLink { jsa: JsaBrief; via: { type: string; id: string; title: string | null }[] }
-export interface RecordJsas { explicit: RecordJsaLink[]; contextual: JsaBrief[]; unavailable: number; contextualRule: string }
+export interface RecordJsas { notApplicableReason?: string | null; explicit: RecordJsaLink[]; contextual: JsaBrief[]; unavailable: number; contextualRule: string }
 
 const brief = (r: Raw): JsaBrief => ({ id: str(r.id) ?? "", task: str(r.task) ?? "", jobDate: str(r.job_date), status: str(r.status) ?? "", autoApproved: r.auto_approved === true, topRisk: str(r.top_risk), siteId: str(r.site_id) ?? "" });
 
@@ -27,6 +27,7 @@ export function parseRecordJsas(raw: unknown): RecordJsas {
     explicit: arr(o.explicit).map((e) => ({ jsa: brief(obj(e.jsa)), via: arr(e.via).map((v) => ({ type: str(v.type) ?? "", id: str(v.id) ?? "", title: str(v.title) })) })).filter((e) => e.jsa.id),
     contextual: arr(o.contextual).map(brief).filter((j) => j.id),
     unavailable: num(o.unavailable),
+    notApplicableReason: str(o.not_applicable_reason) ?? null,
     contextualRule: str(o.contextual_rule) ?? "Same site and the JSA job date is the inspection date. This does not show the JSA was in use during the inspection.",
   };
 }
@@ -70,6 +71,11 @@ export async function listReferenceableJsas(siteId: string): Promise<{ id: strin
 }
 export async function setJsaReference(kind: "incident" | "finding", id: string, jsaId: string | null): Promise<void> {
   const { data, error } = await supabase.from(kind === "incident" ? "incidents" : "findings").update({ jsa_id: jsaId }).eq("id", id).select("id");
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) throw new Error("FORBIDDEN: you are not permitted to change this record");
+}
+export async function setNoJsaReason(incidentId: string, reason: string): Promise<void> {
+  const { data, error } = await supabase.from("incidents").update({ jsa_id: null, jsa_not_applicable_reason: reason }).eq("id", incidentId).select("id");
   if (error) throw new Error(error.message);
   if (!data || data.length === 0) throw new Error("FORBIDDEN: you are not permitted to change this record");
 }

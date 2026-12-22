@@ -401,7 +401,7 @@ describe("performance baseline at pilot scale", () => {
     const siteId = siteIds[0];
     let created = 0;
     const median = await timed("records.reportIncident (write path)", 5, async () => {
-      await api.records.reportIncident({
+      await api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
         siteId,
         type: "near_miss",
         severity: "low",
@@ -417,11 +417,11 @@ describe("performance baseline at pilot scale", () => {
     setIdentity(f.opA);
     const siteId = siteIds[1];
     const ref = `perf-dedupe-${Date.now()}`;
-    const id1 = await api.records.reportIncident({
+    const id1 = await api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
       siteId, type: "injury", severity: "medium", description: "dedupe probe", occurredAt: Date.now(), clientRef: ref,
     });
     const t0 = performance.now();
-    const id2 = await api.records.reportIncident({
+    const id2 = await api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
       siteId, type: "injury", severity: "medium", description: "dedupe probe", occurredAt: Date.now(), clientRef: ref,
     });
     const ms = performance.now() - t0;

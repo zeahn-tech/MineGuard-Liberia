@@ -7,7 +7,8 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { levelChipClass } from "@/lib/severity";
-import { explainReferenceError, fetchRecordJsas, listReferenceableJsas, setJsaReference, type JsaBrief, type RecordJsas } from "@/lib/jsa-integration";
+import { NO_JSA_REASONS } from "@/lib/jsa-declaration";
+import { explainReferenceError, setNoJsaReason, fetchRecordJsas, listReferenceableJsas, setJsaReference, type JsaBrief, type RecordJsas } from "@/lib/jsa-integration";
 
 const day = (v: string | null) => (v ? new Date(`${v}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 const registerHref = (j: JsaBrief) => `/portal/jsa?site=${j.siteId}&q=${encodeURIComponent(j.task.slice(0, 80))}`;
@@ -53,6 +54,12 @@ export default function RecordJsaLinks({ kind, id, siteId, canEdit = false, titl
     finally { setBusy(false); }
   };
 
+  const declare = async (reason: string) => {
+    setBusy(true); setMessage(null);
+    try { await setNoJsaReason(id, reason); setMessage({ ok: true, text: "Reason saved." }); setTick((t) => t + 1); }
+    catch (e) { setMessage({ ok: false, text: explainReferenceError(e) }); }
+    finally { setBusy(false); }
+  };
   const hasExplicit = data !== null && data !== "error" && data.explicit.length > 0;
   return (
     <section aria-label={title} className="min-w-0 space-y-2 border border-border p-3">
@@ -87,6 +94,14 @@ export default function RecordJsaLinks({ kind, id, siteId, canEdit = false, titl
           </div>
           <p className="text-xs text-muted-foreground">This only records that the JSA is relevant. It does not assign cause or responsibility.</p>
         </div>
+      )}
+      {canEdit && kind === "incident" && data !== null && data !== "error" && (
+        <select aria-label="Reason no JSA applied" className="h-9 w-full border border-input bg-background px-2 text-sm" disabled={busy}
+          value={data.notApplicableReason ?? ""} onChange={(e) => e.target.value && declare(e.target.value)}>
+          <option value="">No JSA applied? Choose why…</option>
+          {NO_JSA_REASONS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          {data.notApplicableReason === "legacy_offline_report" && <option value="legacy_offline_report">Offline report made before this question</option>}
+        </select>
       )}
       {message && <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "" : "text-destructive"}`}>{message.text}</p>}
     </section>

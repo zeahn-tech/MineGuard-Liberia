@@ -536,4 +536,4 @@ export function getFixture(): Promise<typeof IDS> {
  */
 export const ADD_JSA_PHOTOS_SQL = `insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes)
   select $1, auth.uid()::text || '/' || gen_random_uuid()::text || '__p' || i || '.jpg', 'p' || i || '.jpg', 'image/jpeg', 2048
-    from generate_series(1, 3) i`;
+    from generate_series(1, 1) i`;

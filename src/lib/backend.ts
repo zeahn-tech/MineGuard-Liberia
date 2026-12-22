@@ -15,6 +15,7 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
+import { isBellKind } from "./bell-kinds";
 import { deathsOf } from "./incident-rules";
 import { auditActivityFrom, parseAuditActivity, type AuditActivity } from "./workflow-charts";
 import { parsePushAdoption, parsePushByType, type PushAdoptionSummary } from "./workflow-charts";
@@ -326,6 +327,7 @@ function mapCA(r: AnyRow): CorrectiveAction {
   return {
     _id: r.id as string,
     findingId: r.finding_id,
+    incidentId: r.incident_id ?? undefined,
     siteId: r.site_id,
     description: r.description,
     status: r.status,
@@ -2330,7 +2332,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready" || r.kind === "inspection_assignment" || r.kind === "inspection_decision" || r.kind === "jsa_review") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => isBellKind(String(r.kind ?? "")) && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,

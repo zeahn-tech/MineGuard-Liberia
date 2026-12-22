@@ -2,7 +2,8 @@
 // and — clearly separated — inspections that merely took place at the same site on the JSA's job date. Every list is limited to
 // what this person may already read; corrective actions stay in the corrective-action workflow (this only links to it).
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link as RouterLink } from "react-router";
+import type { ComponentProps } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { levelChipClass } from "@/lib/severity";
 import { correctiveActionsPath, fetchRelated, incidentPath, inspectionPath, type RelatedRecords } from "@/lib/jsa-integration";
@@ -10,7 +11,9 @@ import { correctiveActionsPath, fetchRelated, incidentPath, inspectionPath, type
 const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "");
 const Chip = ({ level }: { level: string }) => (level ? <span className={`mr-1 rounded border px-1.5 py-0.5 text-xs uppercase tracking-wide ${levelChipClass(level)}`}>{level}</span> : null);
 
-export default function JsaRelatedRecords({ jsaId }: { jsaId: string }) {
+export default function JsaRelatedRecords({ jsaId, company = false }: { jsaId: string; company?: boolean }) {
+  // Company accounts have no Ministry routes: show plain text there.
+  const Link = (p: ComponentProps<typeof RouterLink>) => (company ? <span>{p.children}</span> : <RouterLink {...p} />);
   const [state, setState] = useState<{ id: string; data: RelatedRecords | "error" } | null>(null);
   useEffect(() => {
     let live = true;
@@ -41,7 +44,7 @@ export default function JsaRelatedRecords({ jsaId }: { jsaId: string }) {
                         <span className="text-muted-foreground"> · {f.status}{f.createdAt ? ` · ${day(f.createdAt)}` : ""}</span>
                         {cas.length > 0 && (
                           <ul className="ml-4 list-disc text-muted-foreground">
-                            {cas.map((c) => <li key={c.id}>Corrective action: {c.description || "no description"} · {c.status}{c.dueAt ? ` · due ${day(c.dueAt)}` : ""} — <Link className="underline underline-offset-2" to={correctiveActionsPath}>managed in Corrective actions</Link></li>)}
+                            {cas.map((c) => <li key={c.id}>Corrective action: {c.description || "no description"} · {c.status}{c.dueAt ? ` · due ${day(c.dueAt)}` : ""} {!company && <> — <Link className="underline underline-offset-2" to={correctiveActionsPath}>managed in Corrective actions</Link></>}</li>)}
                           </ul>
                         )}
                       </li>
@@ -65,7 +68,7 @@ export default function JsaRelatedRecords({ jsaId }: { jsaId: string }) {
                 <ul className="space-y-1">{d.inspections.map((n) => <li key={n.id}><Link className="underline underline-offset-2" to={inspectionPath(n.id)}>Inspection of {day(n.when)}</Link><span className="text-muted-foreground"> · {n.status}</span></li>)}</ul>
               </div>
             )}
-            {d.contextualInspections.length > 0 && (
+            {!company && d.contextualInspections.length > 0 && (
               <div>
                 <h4 className="font-medium">Inspections at this site on the job date <span className="font-normal text-muted-foreground">(context only)</span></h4>
                 <ul className="space-y-1">{d.contextualInspections.map((n) => <li key={n.id}><Link className="underline underline-offset-2" to={inspectionPath(n.id)}>Inspection of {day(n.when)}</Link><span className="text-muted-foreground"> · {n.status}</span></li>)}</ul>

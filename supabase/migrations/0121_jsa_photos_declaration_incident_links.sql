@@ -1,8 +1,8 @@
 -- ============================================================================
 -- MINEGUARD LIBERIA — migration 0121: authorised policy decisions D4, D5 and D8 (Phase 3 follow-up)
 --
---  D4  MANDATORY JSA PHOTOS. A JSA cannot be submitted until it carries at least mg_jsa_min_photos() (3) photos of the work
---      area (up to mg_jsa_max_photos() (10) may be kept). Photos live in their own private bucket and table (jsa_photos),
+--  D4  MANDATORY JSA PHOTOS. A JSA cannot be submitted until it carries at least mg_jsa_min_photos() (1) photo of the work
+--      area (up to mg_jsa_max_photos() (3) may be kept). Photos live in their own private bucket and table (jsa_photos),
 --      NOT in the inspection evidence system, whose chain-of-custody rules are left untouched. The preparer adds or removes
 --      photos only while the JSA is a draft or has been returned for changes; once it is submitted they are fixed. Anyone who may
 --      read the JSA may see its photos (the policy asks the JSA's own row-level security). The requirement sits in mg_jsa_submit
@@ -20,8 +20,8 @@
 begin;
 
 -- D4 ---------------------------------------------------------------------------------------------------------------------------
-create or replace function public.mg_jsa_min_photos() returns integer language sql immutable as $mg$ select 3 $mg$;
-create or replace function public.mg_jsa_max_photos() returns integer language sql immutable as $mg$ select 10 $mg$;
+create or replace function public.mg_jsa_min_photos() returns integer language sql immutable as $mg$ select 1 $mg$;
+create or replace function public.mg_jsa_max_photos() returns integer language sql immutable as $mg$ select 3 $mg$;
 grant execute on function public.mg_jsa_min_photos() to authenticated;
 grant execute on function public.mg_jsa_max_photos() to authenticated;
 revoke execute on function public.mg_jsa_min_photos() from public, anon;

@@ -13,6 +13,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { ChartCard } from "@/components/BarList";
+import { JsaPhotos } from "@/components/jsa/JsaPhotos";
 import JsaReviewTrail from "@/components/jsa/JsaReviewTrail";
 import JsaRelatedRecords from "@/components/jsa/JsaRelatedRecords";
 import JsaRiskMonitor from "@/components/jsa/JsaRiskMonitor";
@@ -131,6 +132,7 @@ function JsaCard({ row, open, onToggle }: { row: RegisterRow; open: boolean; onT
             </section>
           )}
           {row.reviewNote && <p className="text-sm"><span className="font-medium">Reviewer comment:</span> {row.reviewNote}</p>}
+          <JsaPhotos jsaId={row.id} readOnly />
           <JsaReviewTrail jsaId={row.id} />
           <JsaRelatedRecords jsaId={row.id} />
         </div>

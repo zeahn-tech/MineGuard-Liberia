@@ -504,3 +504,50 @@ describe("0120 — who may have the jsa_review push category", () => {
     }
   }));
 });
+
+describe("0121 — photos, declaration and corrective-action links", () => {
+  const photo = (id: string, by: string) => `insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes) values ('${id}', '${by}/' || gen_random_uuid() || '.jpg', 'a.jpg', 'image/jpeg', 10)`;
+  it("needs 1 photo to submit, holds 3 at most, and only the preparer adds them", () => world(async (run) => {
+    const id = await draft(run, 90);
+    expect(await fails(run, P.worker, `select public.mg_jsa_submit('${id}')`)).toMatch(/PHOTOS_REQUIRED/);
+    expect(await fails(run, P.worker2, photo(id, P.worker2))).toMatch(/row-level security/i);
+    expect(await fails(run, P.worker, photo(id, P.worker2))).toMatch(/row-level security/i);
+    await rows(run, P.worker, photo(id, P.worker));
+    await as(run, P.worker); await run(`select public.mg_jsa_submit('${id}')`); await owner(run);
+    expect(await fails(run, P.worker, photo(id, P.worker))).toMatch(/row-level security/i);
+    const other = await draft(run, 91);
+    for (let i = 0; i < 3; i++) await rows(run, P.worker, photo(other, P.worker));
+    expect(await fails(run, P.worker, photo(other, P.worker))).toMatch(/LIMIT_REACHED/);
+  }));
+  it("refuses an incident with no declaration, and linking a JSA clears the reason", () => world(async (run) => {
+    const ins = (extra: string, v: string) => `insert into public.incidents (site_id, type, severity, description, occurred_at, status, reported_by_id, report_source${extra}) values ('${IDS.siteA}', 'injury', 'low', 'Hand cut on rock', now(), 'reported', '${P.worker2}', 'operator'${v})`;
+    expect(await fails(run, P.worker2, ins("", ""))).toMatch(/JSA_REQUIRED/);
+    expect(await fails(run, P.worker2, ins(", jsa_not_applicable_reason", ", 'legacy_offline_report'"))).toMatch(/not available/);
+    const id = await jsa(run, 92);
+    await as(run, IDS.national); await run(`update public.incidents set jsa_id = '${id}' where id = '${IDS.incidentA}'`); await owner(run);
+    expect(((await run(`select jsa_not_applicable_reason r from public.incidents where id = '${IDS.incidentA}'`))[0] as any).r).toBeNull();
+  }));
+  it("lets only Ministry staff link a corrective action to an incident", () => world(async (run) => {
+    const ca = ((await run(`select id from public.corrective_actions where site_id = '${IDS.siteA}' limit 1`))[0] as any)?.id;
+    expect(ca).toBeTruthy();
+    const call = `select public.mg_ca_set_incident('${ca}', '${IDS.incidentA}')`;
+    expect(await fails(run, P.companyAdmin, call)).toMatch(/FORBIDDEN/);
+    expect(await fails(run, IDS.national, `update public.corrective_actions set incident_id = '${IDS.incidentA}' where id = '${ca}'`)).not.toBe("");
+    expect(await fails(run, IDS.national, call)).toBe("");
+  }));
+});
+
+describe("0120 — JSA push delivery", () => {
+  it("queues only for an opted-in reviewer and drops it once the JSA is decided", () => world(async (run) => {
+    await run(`insert into public.push_preferences (user_id, category, enabled) values ('${P.supervisor}', 'jsa_review', true)`);
+    const id = await draft(run, 93);
+    await run(`insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes, uploaded_by_id) values ('${id}', 'x/93.jpg', 'a.jpg', 'image/jpeg', 10, '${P.worker}')`);
+    await as(run, P.worker); await run(`select public.mg_jsa_submit('${id}')`); await owner(run);
+    const q1 = (await run(`select user_id, notification_id from public.general_push_outbox where category = 'jsa_review'`)) as any[];
+    expect(q1.map((r) => r.user_id)).toEqual([P.supervisor]);
+    const ok = async () => ((await run(`select public.mg_push_audience_ok('${P.supervisor}', '${q1[0].notification_id}') v`))[0] as any).v;
+    expect(await ok()).toBe(true);
+    await as(run, P.supervisor); await run(`select public.mg_jsa_review('${id}', 'approve', 'APPROVE')`); await owner(run);
+    expect(await ok()).toBe(false);
+  }));
+});
