@@ -4,7 +4,7 @@
 // risk monitoring and review history. Real Postgres (PGlite replaying every migration); each test runs in a transaction
 // that is rolled back. The 0116 second-factor rule is exercised too: a verified authenticator + an aal1 session.
 // =============================================================================
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getDb, getFixture, replayMigrations, ADD_JSA_PHOTOS_SQL, withRole, IDS, type Runner } from "./helpers/pglite-db";
@@ -32,17 +32,9 @@ const notes = (run: Runner, id: string) => rows(run, id, `select kind, severity,
 async function world<T>(fn: (run: Runner) => Promise<T>): Promise<T> {
   await getFixture();
   // Other test files replay older migrations into the shared test database (e.g. 0029 restores an org_role check without
-  // "supervisor"), so re-apply what this suite depends on, as a real deployment has it.
-  await replayMigrations(["0054_company_supervisor_role.sql", "0055_company_member_discipline.sql", "0118_notification_role_targeting.sql", "0119_jsa_regulatory_integration.sql", "0120_jsa_push_notifications.sql", "0121_jsa_photos_declaration_incident_links.sql"]);
+  // "supervisor", and 0043 drops supervisors as JSA reviewers until 0109), so re-apply what this suite depends on.
+  await replayMigrations(["0054_company_supervisor_role.sql", "0055_company_member_discipline.sql", "0109_jsa_supervisor_review_and_admin_auto_approve.sql", "0118_notification_role_targeting.sql", "0119_jsa_regulatory_integration.sql", "0120_jsa_push_notifications.sql", "0121_jsa_photos_declaration_incident_links.sql"]);
   return withRole("postgres", null, async (run) => {
-    // Production grants authenticated EXECUTE on these (checked read-only against production). Other test files replay older
-    // migrations that revoke and re-grant functions, which can leave this shared test database without them; restore production's
-    // state for this rolled-back transaction. (mg_jsa_auto_approves and mg_notify are NOT granted there, and are not here.)
-    await run(`do $$ declare r record; begin
-                 for r in select p.oid::regprocedure as sig from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                           where n.nspname = 'public' and p.proname in ('mg_can_review_jsa','mg_jsa_register_args','mg_jsa_register_counts','mg_jsa_review','mg_jsa_risk_rank','mg_jsa_save','mg_jsa_submit')
-                 loop execute format('grant execute on function %s to authenticated', r.sig); end loop;
-               end $$`);
     for (const [k, id] of Object.entries(P)) {
       await run(`insert into auth.users (id, email, raw_user_meta_data) values ('${id}', '${k}@t0119.test', '{"name":"${k[0].toUpperCase() + k.slice(1)} T"}')`);
     }
