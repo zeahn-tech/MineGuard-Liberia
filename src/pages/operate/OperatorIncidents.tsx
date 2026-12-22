@@ -35,6 +35,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation, useQuery } from "@/lib/backend-react";
 import { api } from "@/lib/backend";
+import { IncidentJsaDeclaration } from "@/components/jsa/IncidentJsaDeclaration";
+import { declarationArgs } from "@/lib/jsa-declaration";
 import { newClientRef, enqueueIncidentReport } from "@/lib/offline-queue";
 import { enqueuePendingEvidence } from "@/lib/offline-evidence";
 import type { Incident } from "@/lib/types";
@@ -73,6 +75,7 @@ function blankOperatorIncident() {
     type: "near_miss" as Incident["type"],
     severity: "low" as Incident["severity"],
     description: "",
+    jsa: "",
     occurredAt: new Date(Date.now() - DAY).toISOString().slice(0, 10),
     fatalities: "",
     injured: "",
@@ -80,6 +83,7 @@ function blankOperatorIncident() {
 }
 
 const OP_FIELD_IDS: Record<IncidentField, string> = {
+  jsa: "op-jsa",
   siteId: "op-site",
   description: "op-desc",
   occurredAt: "op-date",
@@ -105,7 +109,7 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
   const change = (patch: Partial<typeof form>) => {
     const next = { ...form, ...patch };
     setForm(next);
-    if (attempted) setErrors(validateIncident(next));
+    if (attempted) setErrors(validateIncident({ ...next, jsa: next.jsa ?? "" }));
   };
   const [docs, setDocs] = useState<PendingDoc[]>([]);
   const [busy, setBusy] = useState(false);
@@ -157,7 +161,7 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const found = validateIncident(form);
+    const found = validateIncident({ ...form, jsa: form.jsa ?? "" });
     setErrors(found);
     setAttempted(true);
     if (hasErrors(found)) {
@@ -175,6 +179,7 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
       occurredAt: new Date(`${occurredAt}T12:00:00Z`).getTime(),
       fatalities: fatalities ? Number(fatalities) : undefined,
       injured: injured ? Number(injured) : undefined,
+      ...declarationArgs(form.jsa),
       clientRef,
     };
     try {
@@ -207,6 +212,7 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
             occurredAt: args.occurredAt,
             fatalities: args.fatalities,
             injured: args.injured,
+            ...declarationArgs(form.jsa),
           });
           // OFF-6: the documents are queued against the LOCAL incident
           // (parentRef) — they upload once the parent syncs and receives its
@@ -365,6 +371,9 @@ function OperatorIncidentForm({ onDone }: { onDone: () => void }) {
                 />
               )}
             </FormField>
+          </div>
+          <div className="">
+            <IncidentJsaDeclaration id={OP_FIELD_IDS.jsa} siteId={siteId} value={form.jsa ?? ""} error={errors.jsa} onChange={(v) => change({ jsa: v })} />
           </div>
           <FormField label="What happened" required id={OP_FIELD_IDS.description} error={errors.description}>
             {(a11y) => (

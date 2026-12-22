@@ -22,6 +22,7 @@ import { PageLoading } from "@/components/PageLoading";
 import { PPE } from "@/data/safety-reference";
 import { PpeIcon } from "@/components/PpeIcon";
 import { JsaCharts } from "@/components/WorkflowCharts";
+import { JsaPhotos } from "@/components/jsa/JsaPhotos";
 import JsaRegister from "@/components/JsaRegister";
 
 interface Suggestion { id: string; hazard: string; consequences: string[]; controls: string[]; ppe: { id: string; name: string }[]; questions: string[] }
@@ -44,6 +45,8 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState<string | null>(null);
 
+  const [photoCount, setPhotoCount] = useState<number | null>(0);
+  const needPhotos = photoCount !== null && (!existing || photoCount < 3);
   const patch = (i: number, p: Partial<JsaHazard>) => setHazards((hs) => hs.map((h, j) => (j === i ? { ...h, ...p } : h)));
   const suggest = async () => {
     setAiBusy(true); setAiErr(null); setAi(null);
@@ -130,11 +133,13 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
         </div>
       </section>
 
+      {existing ? <JsaPhotos jsaId={existing.id} onCount={setPhotoCount} /> : <p className="text-sm">Save the draft, then press Edit to add at least 3 photos before submitting.</p>}
+
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       <p className="text-xs text-muted-foreground">Submitting sends this JSA to a different qualified person for review. It is not approved, and the task is not authorised, until they approve it. JSAs prepared by a company administrator, or by a site manager or safety officer of this site, are approved automatically when submitted.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy || task.trim().length < 10 || !siteId} onClick={() => save(false)}>Save draft</Button>
-        <Button disabled={busy || task.trim().length < 10 || !siteId} onClick={() => save(true)}>Submit for review</Button>
+        <Button disabled={busy || task.trim().length < 10 || !siteId || needPhotos} onClick={() => save(true)}>Submit for review</Button>
         <Button variant="ghost" disabled={busy} onClick={onDone}>Cancel</Button>
       </div>
     </div>

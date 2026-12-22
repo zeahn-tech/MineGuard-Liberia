@@ -54,6 +54,7 @@ export function explainJsaError(e: unknown): string {
   if (/NOTE_REQUIRED/i.test(m)) return "Say what must change so the preparer can fix it.";
   if (/at least one hazard/i.test(m)) return "Add at least one hazard with a control measure before submitting.";
   if (/INVALID/i.test(m)) return "Each hazard needs a description, a risk level and a control measure.";
+  if (/PHOTOS_REQUIRED/i.test(m)) return "Add at least 3 photos of the work area before submitting.";
   if (/CONFLICT/i.test(m)) return "This JSA has changed or is no longer editable. Reload and check its status.";
   if (/UNAUTHENTICATED/i.test(m)) return "Please sign in again.";
   return "That could not be completed. Nothing was changed; try again.";

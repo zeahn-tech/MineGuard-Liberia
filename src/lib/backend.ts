@@ -5926,7 +5926,7 @@ export const api = {
       const site = await getSite(args.siteId);
       if (!site) throw new Error("NOT_FOUND");
       if (!canAccessSite(user, site)) throw new Error("FORBIDDEN");
-      const id = await insertReturningId("incidents", {
+      const row = {
         site_id: args.siteId,
         type: args.type,
         severity: args.severity,
@@ -5938,15 +5938,23 @@ export const api = {
         client_ref: args.clientRef ?? null,
         reported_by_id: user.uid,
         report_source: user.role === ROLES.OPERATOR ? "operator" : "inspector",
-        // The declaration: a JSA, or the reason there was none. The database refuses a report with neither.
-        ...(args.jsaId
+      };
+      // The declaration: a JSA, or the reason there was none. The database refuses a report with neither.
+      const declaration = (args.jsaId
           ? { jsa_id: args.jsaId }
           : args.jsaNotApplicableReason
             ? { jsa_not_applicable_reason: args.jsaNotApplicableReason }
             : args.legacyOffline && args.clientRef
               ? { jsa_not_applicable_reason: "legacy_offline_report" }
-              : {}),
-      });
+              : {});
+      let id;
+      try {
+        id = await insertReturningId("incidents", { ...row, ...declaration });
+      } catch (e) {
+        // code can be deployed before migration 0121: a database without these columns still accepts the report
+        if (!/jsa_(id|not_applicable_reason).*(column|schema cache)/i.test((e as Error).message)) throw e;
+        id = await insertReturningId("incidents", row);
+      }
       await logAudit({
         actorId: user.uid,
         actorLabel: await actorLabel(user),
