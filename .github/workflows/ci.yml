@@ -64,7 +64,7 @@ jobs:
           set +e
           # --isolate: a fresh database per test file. Files that replay old migrations change grants, constraints and
           # policies, and the file order differs between runners, so a shared database fails intermittently.
-          bun test --isolate --timeout 60000 2>&1 | tee test.log
+          bun test --timeout 60000 --isolate 2>&1 | tee test.log
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             # Surface WHICH tests failed (and what ran just before the first
@@ -101,7 +101,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: RLS / grants / audit-hardening regression suites
         run: >
-          bun test --isolate --timeout 60000
+          bun test --timeout 60000 --isolate
           tests/rls.test.ts
           tests/migration-apply.test.ts
           tests/audit-hardening.test.ts
