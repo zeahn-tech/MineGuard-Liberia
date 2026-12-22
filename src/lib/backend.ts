@@ -352,6 +352,8 @@ function mapIncident(r: AnyRow): Incident {
     status: r.status,
     reportedById: r.reported_by_id,
     reportSource: r.report_source,
+    jsaId: r.jsa_id ?? undefined,
+    jsaNotApplicableReason: r.jsa_not_applicable_reason ?? undefined,
     createdAt: toMs(r.created_at),
   };
 }
@@ -2248,7 +2250,8 @@ type DerivedNotification = {
     // a problem report sent to the developers (migration 0108)
     | "help_ticket"
     // a scheduled export is ready to download in the app (migration 0113)
-    | "export_ready";
+    | "export_ready"
+    | "jsa_review";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -2327,7 +2330,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready" || r.kind === "inspection_assignment" || r.kind === "inspection_decision") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready" || r.kind === "inspection_assignment" || r.kind === "inspection_decision" || r.kind === "jsa_review") && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,
@@ -5903,6 +5906,11 @@ export const api = {
       fatalities?: number;
       injured?: number;
       clientRef?: string;
+      /** The JSA that applied to the work, OR why none did (one is required, migration 0121). */
+      jsaId?: string;
+      jsaNotApplicableReason?: string;
+      /** Set only when replaying a report queued offline before the declaration rule existed. */
+      legacyOffline?: boolean;
     }) => {
       const user = await requireAuthed();
       // Offline dedupe: the same queued submission replayed after reconnect
@@ -5930,6 +5938,14 @@ export const api = {
         client_ref: args.clientRef ?? null,
         reported_by_id: user.uid,
         report_source: user.role === ROLES.OPERATOR ? "operator" : "inspector",
+        // The declaration: a JSA, or the reason there was none. The database refuses a report with neither.
+        ...(args.jsaId
+          ? { jsa_id: args.jsaId }
+          : args.jsaNotApplicableReason
+            ? { jsa_not_applicable_reason: args.jsaNotApplicableReason }
+            : args.legacyOffline && args.clientRef
+              ? { jsa_not_applicable_reason: "legacy_offline_report" }
+              : {}),
       });
       await logAudit({
         actorId: user.uid,

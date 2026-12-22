@@ -441,12 +441,13 @@ set local request.jwt.claims = '';
 -- 5. Operator files an incident at his own site (RLS insert path).
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"${IDS.opA}","role":"authenticated"}';
+-- (migration 0121: a person reporting an incident must say which JSA applied, or why none did)
 insert into public.incidents
   (id, site_id, type, severity, description, occurred_at, reported_by_id,
-   report_source) values
+   report_source, jsa_not_applicable_reason) values
   ('${IDS.incidentA}', '${IDS.siteA}', 'near_miss', 'medium',
    'Haul truck near miss at the ramp junction', now() - interval '1 day',
-   '${IDS.opA}', 'operator');
+   '${IDS.opA}', 'operator', 'no_jsa_existed');
 
 -- The operator also attaches the evidence for that incident: the evidence
 -- INSERT policy requires uploaded_by_id = auth.uid(), so it must be written
@@ -527,3 +528,12 @@ export function getFixture(): Promise<typeof IDS> {
   }
   return fixturePromise;
 }
+
+
+/**
+ * Migration 0121: a JSA needs at least three photos to be submitted. This adds three through the same row-level security a real
+ * preparer uses, so run it in the PREPARER's session (draft JSA, prepared_by = auth.uid()) just before mg_jsa_submit. $1 = the JSA id.
+ */
+export const ADD_JSA_PHOTOS_SQL = `insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes)
+  select $1, auth.uid()::text || '/' || gen_random_uuid()::text || '__p' || i || '.jpg', 'p' || i || '.jpg', 'image/jpeg', 2048
+    from generate_series(1, 3) i`;

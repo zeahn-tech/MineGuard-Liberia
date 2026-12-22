@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { ADD_JSA_PHOTOS_SQL, getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const XA = "aaaaaaaa-0000-4000-8000-0000000000a1"; // AgriLib company administrator
@@ -161,7 +161,7 @@ describe("role assignment is a company-administrator act", () => {
 describe("JSA: who submits and who approves", () => {
   const draft = async (run: Runner, site: string) =>
     (await run("select public.mg_jsa_save($1,'Inspect the bench edge before drilling','2026-11-07','[{\"hazard\":\"Fall\",\"risk_level\":\"high\",\"control\":\"Barricade\"}]'::jsonb,'[]'::jsonb,$2,null,null) as id", [site, `k-${Math.random()}`]))[0].id as string;
-  const submitted = async (run: Runner, site: string, by: string) => { await as(run, by); const id = await draft(run, site); await run("select public.mg_jsa_submit($1)", [id]); return id; };
+  const submitted = async (run: Runner, site: string, by: string) => { await as(run, by); const id = await draft(run, site); await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]); return id; };
   const approve = (run: Runner, id: string) => run("select public.mg_jsa_review($1,'approve','APPROVE') as r", [id]);
 
   test("a worker prepares and submits but can never approve; a safety officer approves", async () => {

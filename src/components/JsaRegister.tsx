@@ -9,11 +9,13 @@ import { useSearchParams } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { SearchInput } from "@/components/ui/search-input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { CollapsibleNote } from "@/components/CollapsibleNote";
 import { ChartCard } from "@/components/BarList";
+import JsaReviewTrail from "@/components/jsa/JsaReviewTrail";
+import JsaRelatedRecords from "@/components/jsa/JsaRelatedRecords";
+import JsaRiskMonitor from "@/components/jsa/JsaRiskMonitor";
 import { KeyedColumns } from "@/components/OperatorCharts";
 import { Donut } from "@/components/Donut";
 import { EmptyState } from "@/components/EmptyState";
@@ -22,9 +24,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { PpeIcon } from "@/components/PpeIcon";
 import { PPE } from "@/data/safety-reference";
 import {
-  EMPTY_FILTERS, REG_PAGE_SIZE, REG_RISKS, REG_STATUSES, activeFilterCount, explainRegisterError, fetchCounts, fetchFacets, fetchHistory, fetchRegister,
+  EMPTY_FILTERS, REG_PAGE_SIZE, REG_RISKS, REG_STATUSES, activeFilterCount, explainRegisterError, fetchCounts, fetchFacets, fetchRegister,
   filtersFromParams, filtersToParams,
-  type HistoryEvent, type RegisterCounts, type RegisterCursor, type RegisterFacets, type RegisterFilters, type RegisterPage, type RegisterRow, type RegRisk, type RegStatus,
+  type RegisterCounts, type RegisterCursor, type RegisterFacets, type RegisterFilters, type RegisterPage, type RegisterRow, type RegRisk, type RegStatus,
 } from "@/lib/jsa-register";
 
 const STATUS_LABEL: Record<RegStatus, string> = { submitted: "Awaiting review", approved: "Approved", rejected: "Returned for changes" };
@@ -34,10 +36,6 @@ const RISK_TONE: Record<RegRisk, string> = {
   high: "border-orange-700 text-orange-800 dark:border-orange-400 dark:text-orange-300",
   medium: "border-amber-700 text-amber-800 dark:border-amber-400 dark:text-amber-300",
   low: "border-teal-700 text-teal-800 dark:border-teal-400 dark:text-teal-300",
-};
-const EVENT_LABEL: Record<HistoryEvent["event"], string> = {
-  prepared: "Prepared as a draft", submitted: "Submitted for review", returned: "Returned for changes", revised: "Reopened for changes",
-  approved: "Approved by another person", approved_automatically: "Approved automatically", edited: "Edited",
 };
 const SELECT = "h-9 w-full border border-input bg-background px-2 text-sm disabled:opacity-60";
 const chip = (on: boolean) =>
@@ -68,15 +66,6 @@ function Section({ summary, hint, label, className, children }: { summary: strin
 }
 
 function JsaCard({ row, open, onToggle }: { row: RegisterRow; open: boolean; onToggle: () => void }) {
-  const [history, setHistory] = useState<HistoryEvent[] | null>(null);
-  const [historyErr, setHistoryErr] = useState(false);
-  useEffect(() => {
-    if (!open || history || historyErr) return;
-    let live = true;
-    fetchHistory(row.id).then((h) => live && setHistory(h), () => live && setHistoryErr(true));
-    return () => { live = false; };
-  }, [open, history, historyErr, row.id]);
-
   const place = [row.site?.county, row.site?.district].filter(Boolean).join(" · ");
   const route = row.status !== "approved" ? null : row.autoApproved ? "Approved automatically (prepared by a company administrator or site lead)" : "Reviewed by another person";
   return (
@@ -142,19 +131,8 @@ function JsaCard({ row, open, onToggle }: { row: RegisterRow; open: boolean; onT
             </section>
           )}
           {row.reviewNote && <p className="text-sm"><span className="font-medium">Reviewer comment:</span> {row.reviewNote}</p>}
-          <section aria-label="History" className="space-y-1">
-            <h3 className="text-sm font-bold">History</h3>
-            {historyErr ? <p role="alert" className="text-sm text-destructive">The history could not be loaded.</p>
-              : !history ? <div role="status" aria-label="Loading history" className="space-y-2"><Skeleton className="h-4 w-64 max-w-full" /><Skeleton className="h-4 w-48 max-w-full" /></div>
-              : history.length === 0 ? <p className="text-sm text-muted-foreground">No history is recorded.</p>
-              : (
-                <ol className="space-y-1 text-sm">
-                  {history.map((e, i) => (
-                    <li key={i} className="flex flex-wrap gap-x-3"><span className="text-muted-foreground tabular-nums">{fmtTime(e.at)}</span><span>{EVENT_LABEL[e.event]}{e.note ? ` — “${e.note}”` : ""}</span></li>
-                  ))}
-                </ol>
-              )}
-          </section>
+          <JsaReviewTrail jsaId={row.id} />
+          <JsaRelatedRecords jsaId={row.id} />
         </div>
       )}
     </li>
@@ -283,6 +261,10 @@ export default function JsaRegister() {
           </ChartCard>
         )}
         </div>
+      </Section>
+
+      <Section label="Risk monitoring" summary="Risk monitoring" hint="counts of JSAs, not incident rates" className="min-w-0 border border-border p-4">
+        <JsaRiskMonitor filters={filters} onPick={(patch) => setFilters({ ...filters, ...patch })} />
       </Section>
 
       <Section label="Filters" summary="Filters" hint={filtered ? `${activeFilterCount(filters)} applied` : "none applied"} className="min-w-0 border border-border p-4">

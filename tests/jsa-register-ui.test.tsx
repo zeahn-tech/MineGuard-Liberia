@@ -88,16 +88,29 @@ describe("what the register shows", () => {
     expect(t).toContain("Former or unnamed staff member");
   });
 
-  test("details show hazards, consequence, control, PPE and the history", async () => {
-    handler = (c) => c.name === "mg_jsa_register_facets" ? { data: facets } : c.name === "mg_jsa_history"
-      ? { data: [{ at: "2026-12-01T07:00:00+00:00", event: "prepared", note: null }, { at: "2026-12-02T08:00:00+00:00", event: "returned", note: "Add a barricade" }] }
+  test("details show hazards, consequence, control, PPE and the review history (who, when, comment, previous and revised values)", async () => {
+    handler = (c) => c.name === "mg_jsa_register_facets" ? { data: facets } : c.name === "mg_jsa_review_history"
+      ? { data: [
+          { at: "2026-12-01T07:00:00+00:00", event: "prepared", by: "Wendy Worker", note: null, changes: [] },
+          { at: "2026-12-02T08:00:00+00:00", event: "returned", by: "Sam Supervisor", note: "Add a barricade", changes: [] },
+          { at: "2026-12-03T08:00:00+00:00", event: "edited", by: "Wendy Worker", note: null, changes: [
+            { field: "task_description", before: "Charge holes", after: "Charge holes on bench 4" },
+            { field: "hazards", before: 1, after: 2, added: ["Flyrock"], removed: [] }] },
+        ] }
       : { data: c.name === "mg_jsa_register_counts" ? counts(1) : page([row(3, { status: "approved", auto_approved: true, review_note: "Looks fine" })]) };
     await show();
     await click(btn("Show details"));
     const t = host.textContent!;
-    for (const s of ["Fall from bench edge", "Serious injury", "Barricade the edge", "Hard Hat", "Looks fine", "Approved automatically", "Prepared as a draft", "Add a barricade"]) expect(t).toContain(s);
-    expect(calls.some((c) => c.name === "mg_jsa_history")).toBe(true);
+    for (const s of ["Fall from bench edge", "Serious injury", "Barricade the edge", "Hard Hat", "Looks fine", "Approved automatically", "Prepared as a draft", "Add a barricade",
+      "Sam Supervisor", "Wendy Worker", "Task:", "Charge holes on bench 4", "1 → 2 listed", "added: Flyrock"]) expect(t).toContain(s);
+    expect(calls.some((c) => c.name === "mg_jsa_review_history")).toBe(true);
+    expect(calls.some((c) => c.name === "mg_jsa_related")).toBe(true);     // related records are loaded with the details, not before
     expect(btn("Hide details")?.getAttribute("aria-expanded")).toBe("true");
+  });
+  test("related records are not fetched until a JSA is opened", async () => {
+    handler = (c) => c.name === "mg_jsa_register_facets" ? { data: facets } : { data: c.name === "mg_jsa_register_counts" ? counts(1) : page([row(3)]) };
+    await show();
+    expect(calls.some((c) => c.name === "mg_jsa_related" || c.name === "mg_jsa_review_history")).toBe(false);
   });
 });
 
