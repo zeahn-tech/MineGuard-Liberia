@@ -6,3 +6,6 @@ set role authenticated;
 select (public.mg_jsa_risk_report('{}')->>'total');
 select (public.mg_jsa_risk_report('{}')->>'total');
 select (public.mg_jsa_register_counts('{}')->>'total');
+
+-- audit screens (load audit rows first: see README)
+select count(*) from (select * from public.audit_log order by created_at desc limit 200) x;
