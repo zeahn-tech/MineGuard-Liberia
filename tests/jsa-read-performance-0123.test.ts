@@ -18,7 +18,6 @@ async function as(run: Runner, id: string, extra: Record<string, unknown> = {}) 
   await run("reset role"); await run("set local role authenticated");
   await run(`set local request.jwt.claims = '${JSON.stringify({ sub: id, role: "authenticated", ...extra })}'`);
 }
-const fails = async (run: Runner, id: string, sql: string) => { await as(run, id); try { await run("savepoint s"); await run(sql); return ""; } catch (e) { await run("rollback to savepoint s"); return String(e); } finally { await owner(run); } };
 const rows = async (run: Runner, id: string, sql: string) => { await as(run, id); try { return (await run(sql)) as any[]; } finally { await owner(run); } };
 
 /** Fixture + a small company team and extra people, in one rolled-back transaction. */
@@ -66,7 +65,6 @@ const draft = async (run: Runner, n: number, by = P.worker, site = IDS.siteA) =>
   return J(n);
 };
 
-const M = "0123_jsa_read_performance.sql";
 const snapshot = async (run: Runner) => {
   const users = (await run("select id from auth.users order by id")).map((u: any) => u.id as string);
   const seen: Record<string, string[]> = {};
