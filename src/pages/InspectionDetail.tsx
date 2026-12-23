@@ -1,4 +1,5 @@
 import { levelTextClass } from "@/lib/severity";
+import RecordJsaLinks from "@/components/jsa/RecordJsaLinks";
 import { DatePicker } from "@/components/ui/date-picker";
 import { useParams, Link } from "react-router";
 import { useQuery, useMutation } from "@/lib/backend-react";
@@ -371,6 +372,9 @@ export default function InspectionDetail() {
         }}
       />
 
+      {/* Job safety analyses: explicit references from this inspection's findings, plus same-site same-day context */}
+      <RecordJsaLinks kind="inspection" id={inspection._id} siteId={inspection.siteId} />
+
       {/* Findings */}
       <section className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-2">
@@ -407,6 +411,10 @@ export default function InspectionDetail() {
                 {f.description && (
                   <p className="mt-1 text-sm break-words text-muted-foreground">{f.description}</p>
                 )}
+
+                <div className="mt-2">
+                  <RecordJsaLinks kind="finding" id={f._id} siteId={inspection.siteId} canEdit={canRecordFinding} title="Referenced JSA" />
+                </div>
 
                 {/* Finding status transitions */}
                 <div className="mt-2 flex flex-wrap gap-2">

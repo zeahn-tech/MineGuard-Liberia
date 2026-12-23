@@ -611,7 +611,7 @@ describe("inspections lifecycle", () => {
 describe("records", () => {
   test("incidents: operator files at own site (authorized); cross-tenant site is NOT_FOUND-masked", async () => {
     asOpA();
-    const id = await api.records.reportIncident({
+    const id = await api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
       siteId: f.siteA,
       type: "injury",
       severity: "medium",
@@ -626,7 +626,7 @@ describe("records", () => {
     // client maps that to NOT_FOUND (existence masking), not FORBIDDEN.
     await expectError(
       () =>
-        api.records.reportIncident({
+        api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
           siteId: f.siteB,
           type: "injury",
           severity: "low",
@@ -654,7 +654,7 @@ describe("records", () => {
 
   test("clientRef dedupe: replaying the same queued incident submission creates ONE row", async () => {
     asCounty();
-    const args = {
+    const args = { jsaNotApplicableReason: "no_jsa_existed",
       siteId: f.siteA,
       type: "near_miss" as const,
       severity: "low" as const,

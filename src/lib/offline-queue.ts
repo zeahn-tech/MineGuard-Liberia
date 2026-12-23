@@ -86,6 +86,10 @@ export type QueueItem = {
     observedAt?: number;
     fatalities?: number;
     injured?: number;
+    // incident JSA declaration (migration 0121); absent on reports queued before the rule
+    jsaId?: string;
+    jsaNotApplicableReason?: string;
+    jsaDeclared?: boolean;
   };
   // Corrective-action response payload (caResponse kind). expectedRowVersion
   // is the row_version the operator was looking at; the server compares it
@@ -312,6 +316,9 @@ export function enqueueIncidentReport(item: {
   occurredAt: number;
   fatalities?: number;
   injured?: number;
+  /** The JSA that applied, or why none did (required for a new report, migration 0121). */
+  jsaId?: string;
+  jsaNotApplicableReason?: string;
 }): Promise<QueueItem> {
   const { clientRef, siteId, siteCode, ...payload } = item;
   return enqueue({
@@ -319,7 +326,8 @@ export function enqueueIncidentReport(item: {
     clientRef,
     siteId,
     siteCode,
-    payload,
+    // jsaDeclared marks a report written under the new rule; entries queued before it have no marker (see the replay below)
+    payload: { ...payload, jsaDeclared: Boolean(item.jsaId || item.jsaNotApplicableReason) },
   });
 }
 
@@ -598,6 +606,9 @@ async function runItem(item: QueueItem, api: Api): Promise<string | null> {
       occurredAt: item.payload?.occurredAt,
       fatalities: item.payload?.fatalities,
       injured: item.payload?.injured,
+      jsaId: item.payload?.jsaId,
+      jsaNotApplicableReason: item.payload?.jsaNotApplicableReason,
+      legacyOffline: item.payload?.jsaDeclared !== true,
       clientRef: item.clientRef,
     });
     return typeof id === "string" ? id : null;

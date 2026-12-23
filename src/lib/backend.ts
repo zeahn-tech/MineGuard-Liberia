@@ -15,6 +15,7 @@
 // domain types in ./types.ts (with `_id` for the primary key) at this edge.
 // ---------------------------------------------------------------------------
 
+import { isBellKind } from "./bell-kinds";
 import { deathsOf } from "./incident-rules";
 import { auditActivityFrom, parseAuditActivity, type AuditActivity } from "./workflow-charts";
 import { parsePushAdoption, parsePushByType, type PushAdoptionSummary } from "./workflow-charts";
@@ -326,6 +327,7 @@ function mapCA(r: AnyRow): CorrectiveAction {
   return {
     _id: r.id as string,
     findingId: r.finding_id,
+    incidentId: r.incident_id ?? undefined,
     siteId: r.site_id,
     description: r.description,
     status: r.status,
@@ -352,6 +354,8 @@ function mapIncident(r: AnyRow): Incident {
     status: r.status,
     reportedById: r.reported_by_id,
     reportSource: r.report_source,
+    jsaId: r.jsa_id ?? undefined,
+    jsaNotApplicableReason: r.jsa_not_applicable_reason ?? undefined,
     createdAt: toMs(r.created_at),
   };
 }
@@ -2248,7 +2252,8 @@ type DerivedNotification = {
     // a problem report sent to the developers (migration 0108)
     | "help_ticket"
     // a scheduled export is ready to download in the app (migration 0113)
-    | "export_ready";
+    | "export_ready"
+    | "jsa_review";
   /** Deadline notifications are state; the state is part of the stored key so
    *  due-soon → overdue is a NEW (unread, urgent) notification. */
   state?: "overdue" | "soon";
@@ -2327,7 +2332,7 @@ async function loadOrgNotifications(): Promise<NotificationItem[]> {
   try {
     const rows = await allRows<AnyRow>("notifications");
     return rows
-      .filter((r) => (String(r.kind ?? "").startsWith("org_") || r.kind === "ministry_notice" || r.kind === "help_ticket" || r.kind === "export_ready" || r.kind === "inspection_assignment" || r.kind === "inspection_decision") && !r.dismissed_at && !r.resolved_at)
+      .filter((r) => isBellKind(String(r.kind ?? "")) && !r.dismissed_at && !r.resolved_at)
       .map((r) => ({
         id: String(r.source_key),
         notificationId: r.id as string,
@@ -5903,6 +5908,11 @@ export const api = {
       fatalities?: number;
       injured?: number;
       clientRef?: string;
+      /** The JSA that applied to the work, OR why none did (one is required, migration 0121). */
+      jsaId?: string;
+      jsaNotApplicableReason?: string;
+      /** Set only when replaying a report queued offline before the declaration rule existed. */
+      legacyOffline?: boolean;
     }) => {
       const user = await requireAuthed();
       // Offline dedupe: the same queued submission replayed after reconnect
@@ -5918,7 +5928,7 @@ export const api = {
       const site = await getSite(args.siteId);
       if (!site) throw new Error("NOT_FOUND");
       if (!canAccessSite(user, site)) throw new Error("FORBIDDEN");
-      const id = await insertReturningId("incidents", {
+      const row = {
         site_id: args.siteId,
         type: args.type,
         severity: args.severity,
@@ -5930,7 +5940,23 @@ export const api = {
         client_ref: args.clientRef ?? null,
         reported_by_id: user.uid,
         report_source: user.role === ROLES.OPERATOR ? "operator" : "inspector",
-      });
+      };
+      // The declaration: a JSA, or the reason there was none. The database refuses a report with neither.
+      const declaration = (args.jsaId
+          ? { jsa_id: args.jsaId }
+          : args.jsaNotApplicableReason
+            ? { jsa_not_applicable_reason: args.jsaNotApplicableReason }
+            : args.legacyOffline && args.clientRef
+              ? { jsa_not_applicable_reason: "legacy_offline_report" }
+              : {});
+      let id;
+      try {
+        id = await insertReturningId("incidents", { ...row, ...declaration });
+      } catch (e) {
+        // code can be deployed before migration 0121: a database without these columns still accepts the report
+        if (!/jsa_(id|not_applicable_reason).*(column|schema cache)/i.test((e as Error).message)) throw e;
+        id = await insertReturningId("incidents", row);
+      }
       await logAudit({
         actorId: user.uid,
         actorLabel: await actorLabel(user),

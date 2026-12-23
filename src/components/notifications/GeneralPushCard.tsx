@@ -50,7 +50,7 @@ export function GeneralPushCard() {
   if (!prefs || !device || available === undefined) return null;
   const visible = PUSH_CATEGORIES.filter((c) => (available
     ? available.includes(c.id)
-    : (!c.developersOnly || isDeveloper === true) && (!c.exportsOnly || canSchedule)));
+    : !c.companyOnly && (!c.developersOnly || isDeveloper === true) && (!c.exportsOnly || canSchedule)));
 
   const toggle = async (id: string, next: boolean) => {
     setBusyCat(id); setErr(null);

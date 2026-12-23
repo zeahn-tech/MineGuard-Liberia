@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // General push notification settings (client side). The server owns the rules (migrations 0063/0064/0072); this file only
-// lists the fourteen approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
+// lists the fifteen approved categories with plain-language copy, reads/writes the signed-in person's choices, and turns
 // server refusals into messages a person can act on. Browser permission is NEVER requested here: that only happens
 // from an explicit button press (enablePush in ./emergency.ts, which shares the device's one subscription).
 // ---------------------------------------------------------------------------
@@ -8,7 +8,8 @@ import { backendError, supabase } from "./supabase";
 
 /** developersOnly categories are listed in settings only for developer accounts (the database decides who receives them). */
 /** exportsOnly categories are listed only for accounts that may schedule an export (the database decides who receives them). */
-export interface PushCategoryInfo { id: string; label: string; help: string; developersOnly?: boolean; exportsOnly?: boolean }
+/** companyOnly categories are listed only for company accounts (the database decides who receives them). */
+export interface PushCategoryInfo { id: string; label: string; help: string; developersOnly?: boolean; exportsOnly?: boolean; companyOnly?: boolean }
 
 /** Must equal public.mg_push_categories() — a test compares the two. Sensitive information is deliberately not here. */
 export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
@@ -26,6 +27,7 @@ export const PUSH_CATEGORIES: readonly PushCategoryInfo[] = [
   { id: "ministry_notice", label: "Ministry notices", help: "The Ministry sent a notice to company administrators." },
   { id: "help_ticket", label: "New problem reports", help: "Someone sent a problem report. For the app's developers; on by default for them.", developersOnly: true },
   { id: "export_ready", label: "Scheduled exports ready", help: "A scheduled export you chose to receive in the app is ready to download. For Ministry staff who schedule exports; on by default when you choose in-app delivery.", exportsOnly: true },
+  { id: "jsa_review", label: "Job safety analysis reviews", help: "A job safety analysis is waiting for your review, or one you prepared was approved or returned for changes. For company accounts. The notification never shows the JSA itself.", companyOnly: true },
 ];
 
 export type PushPrefs = Record<string, boolean>;

@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { ADD_JSA_PHOTOS_SQL, getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const XA = "aaaaaaaa-0000-4000-8000-0000000000a1"; // AgriLib company admin
@@ -111,7 +111,7 @@ const asRegistrar = (run: Runner, id: string) => owner(run, `update public.profi
 describe("who can use the register", () => {
   test("inspector and supervisor can; registrar, company users and signed-out callers cannot", async () => {
     await world(async (run, c) => {
-      await as(run, WK); const id = await save(run, c.siteA); await run("select public.mg_jsa_submit($1)", [id]);
+      await as(run, WK); const id = await save(run, c.siteA); await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]);
       expect((await register(run, f.county)).total).toBe(1);
       expect((await register(run, SUP)).total).toBe(1);
       expect((await register(run, f.admin)).total).toBe(1);
@@ -284,10 +284,10 @@ describe("history of one JSA", () => {
       let step = 0;
       const stamp = (jsa: string) => owner(run, `update public.audit_log set created_at = now() + ($1::int * interval '1 second') where entity_id = '${jsa}' and created_at = now()`, [++step]);
       await as(run, WK); const id = await save(run, c.siteA); await stamp(id);
-      await run("select public.mg_jsa_submit($1)", [id]); await stamp(id);
+      await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]); await stamp(id);
       await as(run, SM); await run("select public.mg_jsa_review($1,'reject','REJECT','Add a barricade')", [id]); await stamp(id);
       await as(run, WK); await save(run, c.siteA, H(), id); await stamp(id);
-      await run("select public.mg_jsa_submit($1)", [id]); await stamp(id);
+      await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]); await stamp(id);
       await as(run, SM); await run("select public.mg_jsa_review($1,'approve','APPROVE')", [id]); await stamp(id);
       await as(run, f.county);
       const h = (await run("select public.mg_jsa_history($1) as h", [id]))[0].h as { event: string; note: string | null }[];
@@ -300,7 +300,7 @@ describe("history of one JSA", () => {
       expect(JSON.stringify(h)).not.toMatch(/@/);
       // out of scope or not permitted: nothing
       const other = await (async () => { await as(run, OTH); return save(run, c.siteB); })();
-      await run("select public.mg_jsa_submit($1)", [other]);
+      await run(ADD_JSA_PHOTOS_SQL, [other]); await run("select public.mg_jsa_submit($1)", [other]);
       await as(run, f.county);
       expect((await run("select public.mg_jsa_history($1) as h", [other]))[0].h).toEqual([]);
       await as(run, WK);

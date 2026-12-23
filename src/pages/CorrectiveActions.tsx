@@ -184,6 +184,7 @@ export default function CorrectiveActions() {
                       <span className="text-xs text-muted-foreground">{STATUS_LABEL[a.status]}</span>
                     </div>
                     <p className="text-sm break-words">{a.description}</p>
+                    {a.incidentId && <a className="text-xs underline" href={`#/portal/incidents/${a.incidentId}`}>Linked incident</a>}
                     <p className="text-xs text-muted-foreground">
                       <Link to={`/portal/sites/${a.siteId}`} className="text-primary underline-offset-4 hover:underline">
                         {a.siteCode} · {a.siteName}

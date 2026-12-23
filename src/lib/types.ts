@@ -475,6 +475,7 @@ export interface Finding {
 export interface CorrectiveAction {
   _id: string;
   findingId: string;
+  incidentId?: string;
   siteId: string;
   description: string;
   status:
@@ -519,6 +520,8 @@ export interface Incident {
   injured?: number;
   status: "reported" | "investigating" | "closed";
   reportedById: string;
+  jsaId?: string;
+  jsaNotApplicableReason?: string;
   reportSource: "inspector" | "operator";
   createdAt: number;
   // Joined client-side:

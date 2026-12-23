@@ -39,11 +39,11 @@ function compact<K extends string>(e: FieldErrors<K>): FieldErrors<K> {
 
 // ---- incident report (staff and operator) ---------------------------------
 
-export type IncidentField = "siteId" | "description" | "occurredAt" | "fatalities" | "injured";
-export const INCIDENT_FIELD_ORDER: readonly IncidentField[] = ["siteId", "description", "occurredAt", "fatalities", "injured"];
+export type IncidentField = "siteId" | "description" | "occurredAt" | "fatalities" | "injured" | "jsa";
+export const INCIDENT_FIELD_ORDER: readonly IncidentField[] = ["siteId", "description", "occurredAt", "fatalities", "injured", "jsa"];
 
 export function validateIncident(
-  f: { siteId: string; description: string; occurredAt: string; fatalities: string; injured: string },
+  f: { siteId: string; description: string; occurredAt: string; fatalities: string; injured: string; jsa?: string },
   today?: string,
 ): FieldErrors<IncidentField> {
   return compact<IncidentField>({
@@ -52,6 +52,7 @@ export function validateIncident(
     occurredAt: pastDateProblem(f.occurredAt, "it happened", today),
     fatalities: countProblem(f.fatalities, "Fatalities"),
     injured: countProblem(f.injured, "Injured"),
+    jsa: f.jsa === "" ? "Choose the JSA that applied, or why none did." : undefined,
   });
 }
 

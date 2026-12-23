@@ -60,6 +60,7 @@ const KIND_ICON = {
   help_ticket: LifeBuoy,
   // a scheduled export is ready to download (migration 0113)
   export_ready: FileDown,
+  jsa_review: ClipboardCheck,
 } as const;
 
 export interface BellNotification {

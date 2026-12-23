@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { IDS, MIGRATIONS, PLATFORM_STUB, SEED_SQL, type Row } from "./helpers/pglite-db";
+import { ADD_JSA_PHOTOS_SQL, IDS, MIGRATIONS, PLATFORM_STUB, SEED_SQL, type Row } from "./helpers/pglite-db";
 
 type Runner = (sql: string, params?: unknown[]) => Promise<Row[]>;
 const f = IDS;
@@ -84,6 +84,7 @@ const save = (run: Runner, site: string) =>
 const submit = async (run: Runner, uid: string, site: string) => {
   await as(run, uid);
   const id = await save(run, site);
+  await run(ADD_JSA_PHOTOS_SQL, [id]);
   const out = (await run("select public.mg_jsa_submit($1) as r", [id]))[0].r as { status: string; auto_approved: boolean };
   return { id, ...out };
 };

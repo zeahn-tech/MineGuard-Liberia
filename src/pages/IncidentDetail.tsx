@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, MapPin, UserCheck } from "lucide-react";
 import EvidenceSection from "@/components/EvidenceSection";
+import IncidentActions from "@/components/jsa/IncidentActions";
+import RecordJsaLinks from "@/components/jsa/RecordJsaLinks";
 import { PageLoading } from "@/components/PageLoading";
 
 const SEV_STYLES: Record<string, string> = {
@@ -114,6 +116,10 @@ export default function IncidentDetail() {
           classification, and figures are as reported.
         </p>
       </section>
+
+      {/* The JSA someone has referenced for this incident (optional; not every incident has one, and a reference is not a finding of cause) */}
+      <RecordJsaLinks kind="incident" id={incident._id} siteId={incident.siteId} canEdit />
+      <IncidentActions incidentId={incident._id} siteId={incident.siteId} />
 
       {/* Evidence — online-only uploads, tenant-scoped by rules + data layer */}
       <EvidenceSection

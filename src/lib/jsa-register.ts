@@ -118,7 +118,7 @@ export function filtersToParams(f: RegisterFilters): URLSearchParams {
 export const activeFilterCount = (f: RegisterFilters): number =>
   [f.company, f.site, f.county, f.district, f.route, f.from, f.to, f.q].filter(Boolean).length + (f.status.length ? 1 : 0) + (f.risk.length ? 1 : 0);
 
-function toRpcFilters(f: RegisterFilters): Record<string, unknown> {
+export function toRpcFilters(f: RegisterFilters): Record<string, unknown> {
   const o: Record<string, unknown> = {};
   if (f.company) o.organization_id = f.company;
   if (f.site) o.site_id = f.site;

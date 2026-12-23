@@ -178,7 +178,7 @@ describe("push: the fourteenth category", () => {
     await world(async (run) => {
       await owner(run);
       const cats = (await run("select public.mg_push_categories() as c"))[0].c as string[];
-      expect(cats.length).toBe(14);
+      expect(cats.length).toBeGreaterThanOrEqual(14);   // 0120 adds a fifteenth (jsa_review); its own test pins the full list
       expect(cats).toContain("export_ready");
       expect((await run("select public.mg_push_category_for('export_ready', 'export:abc') as c"))[0].c).toBe("export_ready");
       expect((await run("select public.mg_push_category_for('export_ready', 'other:abc') as c"))[0].c).toBeNull();

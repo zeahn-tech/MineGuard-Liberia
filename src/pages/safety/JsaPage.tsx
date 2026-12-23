@@ -22,6 +22,8 @@ import { PageLoading } from "@/components/PageLoading";
 import { PPE } from "@/data/safety-reference";
 import { PpeIcon } from "@/components/PpeIcon";
 import { JsaCharts } from "@/components/WorkflowCharts";
+import JsaRelatedRecords from "@/components/jsa/JsaRelatedRecords";
+import { JsaPhotos } from "@/components/jsa/JsaPhotos";
 import JsaRegister from "@/components/JsaRegister";
 
 interface Suggestion { id: string; hazard: string; consequences: string[]; controls: string[]; ppe: { id: string; name: string }[]; questions: string[] }
@@ -44,6 +46,8 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState<string | null>(null);
 
+  const [photoCount, setPhotoCount] = useState<number | null>(0);
+  const needPhotos = photoCount !== null && (!existing || photoCount < 1);
   const patch = (i: number, p: Partial<JsaHazard>) => setHazards((hs) => hs.map((h, j) => (j === i ? { ...h, ...p } : h)));
   const suggest = async () => {
     setAiBusy(true); setAiErr(null); setAi(null);
@@ -130,11 +134,13 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
         </div>
       </section>
 
+      {existing ? <JsaPhotos jsaId={existing.id} onCount={setPhotoCount} /> : <p className="text-sm">Save the draft, then press Edit to add at least 1 photo (up to 3) before submitting.</p>}
+
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       <p className="text-xs text-muted-foreground">Submitting sends this JSA to a different qualified person for review. It is not approved, and the task is not authorised, until they approve it. JSAs prepared by a company administrator, or by a site manager or safety officer of this site, are approved automatically when submitted.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy || task.trim().length < 10 || !siteId} onClick={() => save(false)}>Save draft</Button>
-        <Button disabled={busy || task.trim().length < 10 || !siteId} onClick={() => save(true)}>Submit for review</Button>
+        <Button disabled={busy || task.trim().length < 10 || !siteId || needPhotos} onClick={() => save(true)}>Submit for review</Button>
         <Button variant="ghost" disabled={busy} onClick={onDone}>Cancel</Button>
       </div>
     </div>
@@ -169,6 +175,7 @@ function ReviewBox({ jsa, onDone }: { jsa: Jsa; onDone: () => void }) {
 }
 
 function CompanyJsaPage() {
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [items, setItems] = useState<Jsa[] | null>(null);
   const [sites, setSites] = useState<JsaSite[] | null>(null);
   const [sitesFailed, setSitesFailed] = useState(false);
@@ -277,6 +284,12 @@ function CompanyJsaPage() {
               {j.review_note && <p className="text-base"><span className="font-medium">Reviewer note:</span> {j.review_note}</p>}
               {j.status === "approved" && <p className="text-sm text-muted-foreground">{j.auto_approved ? "Approved automatically" : "Reviewed"} {j.reviewed_at ? new Date(j.reviewed_at).toLocaleString() : ""}{j.auto_approved ? " (prepared by a site manager or safety officer)." : " by a different authorised person."}</p>}
               {(j.status === "draft" || j.status === "rejected") && j.prepared_by === me && <Button size="sm" variant="outline" onClick={() => setMode({ edit: j })}>Edit</Button>}
+              {j.status !== "draft" && (
+                <details onToggle={(e) => { const open = e.currentTarget.open; setOpened((o) => ({ ...o, [j.id]: open })); }}>
+                  <summary className="cursor-pointer text-sm underline">Photos and linked records</summary>
+                  {opened[j.id] && <div className="space-y-3 pt-2"><JsaPhotos jsaId={j.id} readOnly /><JsaRelatedRecords jsaId={j.id} company /></div>}
+                </details>
+              )}
               {j.status === "submitted" && j.prepared_by !== me && reviewable.has(j.site_id) && <ReviewBox jsa={j} onDone={done} />}
               {j.status === "submitted" && j.prepared_by === me && <p className="text-sm text-muted-foreground">Waiting for a different authorised person to review.</p>}
             </li>

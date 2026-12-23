@@ -20,6 +20,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { CloudOff, HeartPulse, Plus } from "lucide-react";
+import { IncidentJsaDeclaration } from "@/components/jsa/IncidentJsaDeclaration";
+import { declarationArgs } from "@/lib/jsa-declaration";
 import { enqueueIncidentReport, newClientRef, syncQueue } from "@/lib/offline-queue";
 import { PageLoading } from "@/components/PageLoading";
 import { takeOrLoad } from "@/lib/warm-cache";
@@ -197,6 +199,7 @@ function blankIncident() {
     type: "injury",
     severity: "medium",
     description: "",
+    jsa: "",
     occurredAt: localDateString(),
     fatalities: "",
     injured: "",
@@ -204,6 +207,7 @@ function blankIncident() {
 }
 
 const FIELD_IDS: Record<IncidentField, string> = {
+  jsa: "incident-jsa",
   siteId: "incident-site",
   description: "incident-description",
   occurredAt: "incident-date",
@@ -238,12 +242,12 @@ function ReportDialog({
   const change = (patch: Partial<typeof form>) => {
     const next = { ...form, ...patch };
     setForm(next);
-    if (attempted) setErrors(validateIncident(next));
+    if (attempted) setErrors(validateIncident({ ...next, jsa: next.jsa ?? "" }));
   };
 
   const submit = async () => {
     if (saving) return;
-    const found = validateIncident(form);
+    const found = validateIncident({ ...form, jsa: form.jsa ?? "" });
     setErrors(found);
     setAttempted(true);
     if (hasErrors(found)) {
@@ -270,6 +274,7 @@ function ReportDialog({
         occurredAt: new Date(form.occurredAt).getTime(),
         fatalities: form.fatalities ? Number(form.fatalities) : undefined,
         injured: form.injured ? Number(form.injured) : undefined,
+        ...declarationArgs(form.jsa),
       });
       queued = true;
       const siteId = form.siteId;
@@ -378,6 +383,9 @@ function ReportDialog({
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>
+          </div>
+          <div className="sm:col-span-2">
+            <IncidentJsaDeclaration id={FIELD_IDS.jsa} siteId={form.siteId} value={form.jsa ?? ""} error={errors.jsa} onChange={(v) => change({ jsa: v })} />
           </div>
           <FormField label="What happened?" required id={FIELD_IDS.description} error={errors.description} className="sm:col-span-2">
             {(a11y) => (

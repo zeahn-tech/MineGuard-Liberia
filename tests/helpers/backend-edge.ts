@@ -170,10 +170,10 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"${EDGE_IDS.opA}","role":"authenticated"}';
 insert into public.incidents
   (id, site_id, type, severity, description, occurred_at, reported_by_id,
-   report_source) values
+   report_source, jsa_not_applicable_reason) values
   ('${EDGE_IDS.incidentA}', '${EDGE_IDS.siteA}', 'near_miss', 'medium',
    'Haul truck near miss at the ramp junction', now() - interval '1 day',
-   '${EDGE_IDS.opA}', 'operator');
+   '${EDGE_IDS.opA}', 'operator', 'no_jsa_existed');
 insert into public.evidence
   (id, storage_path, parent_type, parent_id, site_id, kind, file_name,
    mime_type, size_bytes, uploaded_by_id) values

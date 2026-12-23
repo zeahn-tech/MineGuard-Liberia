@@ -148,6 +148,19 @@ const PUBLIC_FUNCTIONS_SQL = `
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`;
 let baselineFunctions: Set<string> | null = null;
 
+/** Who may EXECUTE each of those functions. A function with no ACL still has Postgres' default grant to PUBLIC. */
+const FUNCTION_GRANTS_SQL = `
+  select p.oid::regprocedure::text as sig,
+         coalesce((select string_agg(case when a.grantee = 0 then 'public' else quote_ident(r.rolname) end, ', ' order by a.grantee)
+                     from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                     left join pg_roles r on r.oid = a.grantee
+                    where a.privilege_type = 'EXECUTE' and (a.grantee = 0 or r.rolname in ('anon', 'authenticated', 'service_role'))), '') as grantees
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind in ('f', 'p')
+     and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`;
+let baselineGrants: Map<string, string> | null = null;
+type GrantRow = { sig: string; grantees: string };
+
 /** Boots the database once per test process: stub → migrations in order. */
 export function getDb(): Promise<PGlite> {
   if (!dbPromise) {
@@ -170,6 +183,7 @@ export function getDb(): Promise<PGlite> {
         }
       }
       baselineFunctions = new Set(((await db.query(PUBLIC_FUNCTIONS_SQL)).rows as { sig: string }[]).map((r) => r.sig));
+      baselineGrants = new Map(((await db.query(FUNCTION_GRANTS_SQL)).rows as GrantRow[]).map((r) => [r.sig, r.grantees]));
       return db;
     })();
   }
@@ -201,11 +215,28 @@ export async function restoreBaselineFunctions(db?: PGlite): Promise<string[]> {
   return dropped;
 }
 
-/** Replays migration files on the shared database, then removes any function signature the replay resurrected. */
+/**
+ * Puts EXECUTE grants back to what the clean chain produces. Re-running an old migration (0002, 0011, ...) re-opens or strips
+ * grants on functions created after it, and every later test file sees that. It matters most for functions reached through a
+ * policy: since 0121 a read of storage.objects evaluates mg_can_review_jsa(), so losing that one grant breaks every bucket.
+ */
+export async function restoreBaselineGrants(db?: PGlite): Promise<void> {
+  const d = db ?? (await getDb());
+  if (!baselineGrants) return;
+  for (const { sig, grantees } of (await d.query(FUNCTION_GRANTS_SQL)).rows as GrantRow[]) {
+    const want = baselineGrants.get(sig);
+    if (want === undefined || want === grantees) continue;
+    await d.exec(`revoke all on function ${sig} from public, anon, authenticated, service_role`);
+    if (want) await d.exec(`grant execute on function ${sig} to ${want}`);
+  }
+}
+
+/** Replays migration files on the shared database, then removes resurrected function signatures and restores grants. */
 export async function replayMigrations(files: string[], db?: PGlite): Promise<void> {
   const d = db ?? (await getDb());
   for (const file of files) await d.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
   await restoreBaselineFunctions(d);
+  await restoreBaselineGrants(d);
 }
 
 export type Row = Record<string, unknown>;
@@ -441,12 +472,13 @@ set local request.jwt.claims = '';
 -- 5. Operator files an incident at his own site (RLS insert path).
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"${IDS.opA}","role":"authenticated"}';
+-- (migration 0121: a person reporting an incident must say which JSA applied, or why none did)
 insert into public.incidents
   (id, site_id, type, severity, description, occurred_at, reported_by_id,
-   report_source) values
+   report_source, jsa_not_applicable_reason) values
   ('${IDS.incidentA}', '${IDS.siteA}', 'near_miss', 'medium',
    'Haul truck near miss at the ramp junction', now() - interval '1 day',
-   '${IDS.opA}', 'operator');
+   '${IDS.opA}', 'operator', 'no_jsa_existed');
 
 -- The operator also attaches the evidence for that incident: the evidence
 -- INSERT policy requires uploaded_by_id = auth.uid(), so it must be written
@@ -527,3 +559,12 @@ export function getFixture(): Promise<typeof IDS> {
   }
   return fixturePromise;
 }
+
+
+/**
+ * Migration 0121: a JSA needs at least three photos to be submitted. This adds three through the same row-level security a real
+ * preparer uses, so run it in the PREPARER's session (draft JSA, prepared_by = auth.uid()) just before mg_jsa_submit. $1 = the JSA id.
+ */
+export const ADD_JSA_PHOTOS_SQL = `insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes)
+  select $1, auth.uid()::text || '/' || gen_random_uuid()::text || '__p' || i || '.jpg', 'p' || i || '.jpg', 'image/jpeg', 2048
+    from generate_series(1, 1) i`;

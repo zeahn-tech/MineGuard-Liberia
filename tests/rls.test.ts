@@ -243,9 +243,9 @@ describe("operator (tenant-locked)", () => {
         const inserted = await count(
           run,
           `insert into public.incidents (site_id, type, severity, description,
-              occurred_at, reported_by_id, report_source)
+              occurred_at, reported_by_id, report_source, jsa_not_applicable_reason)
              values ('${f.siteA}', 'injury', 'medium', 'sprained ankle',
-              now(), '${f.opA}', 'operator')
+              now(), '${f.opA}', 'operator', 'no_jsa_existed')
              returning 1`,
         );
         expect(inserted).toBe(1);

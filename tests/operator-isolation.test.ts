@@ -299,7 +299,7 @@ describe("operator surfaces: strictly own-tenant through the operator section's 
 
   test("operator incident submission + document upload: authorized on OWN site, FORBIDDEN cross-tenant", async () => {
     setIdentity(f.opA);
-    const id = await api.records.reportIncident({
+    const id = await api.records.reportIncident({ jsaNotApplicableReason: "no_jsa_existed",
       siteId: f.siteA,
       type: "equipment_accident",
       severity: "low",

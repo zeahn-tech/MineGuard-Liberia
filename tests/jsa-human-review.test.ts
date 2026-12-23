@@ -6,7 +6,7 @@
 import { beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
+import { ADD_JSA_PHOTOS_SQL, getDb, getFixture, withRole, type Runner } from "./helpers/pglite-db";
 
 let f: Awaited<ReturnType<typeof getFixture>>;
 const XA = "aaaaaaaa-0000-4000-8000-0000000000a1"; // AgriLib company admin
@@ -127,7 +127,7 @@ describe("human review is mandatory", () => {
   const submitted = async (run: Runner, site: string, preparer = WK, hazards: unknown = H({ source: "ai_suggested" })) => {
     await as(run, preparer);
     const id = await save(run, site, hazards);
-    await run("select public.mg_jsa_submit($1)", [id]);
+    await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]);
     return id;
   };
 
@@ -138,7 +138,7 @@ describe("human review is mandatory", () => {
       await as(run, SM);
       expect(await fails(run("select public.mg_jsa_review($1,'approve','APPROVE')", [id]))).toContain("CONFLICT");
       await as(run, WK);
-      await run("select public.mg_jsa_submit($1)", [id]);
+      await run(ADD_JSA_PHOTOS_SQL, [id]); await run("select public.mg_jsa_submit($1)", [id]);
       await as(run, SM);
       expect(await fails(run("select public.mg_jsa_review($1,'approve',null)", [id]))).toContain("CONFIRMATION_REQUIRED");
       expect(await fails(run("select public.mg_jsa_review($1,'approve','yes')", [id]))).toContain("CONFIRMATION_REQUIRED");
