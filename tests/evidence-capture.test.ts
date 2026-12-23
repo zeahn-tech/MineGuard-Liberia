@@ -24,7 +24,7 @@
 //    test process.
 // ---------------------------------------------------------------------------
 
-import { beforeAll, describe, expect, test, spyOn } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { api } from "../src/lib/backend";
@@ -182,7 +182,7 @@ describe("never silently drop: the offline guarantee across §10 features", () =
   test("a network-class failure mid-batch is queued (never dropped); policy denials are NOT queued", async () => {
     setIdentity(f.opA);
     // Queue path: offline flag set → the UI enqueues instead of uploading.
-    const spyOnline = spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
     const meta = {
       parentType: "incident" as const,
       parentId: f.incidentA,
@@ -191,7 +191,7 @@ describe("never silently drop: the offline guarantee across §10 features", () =
       mimeType: "image/jpeg",
     };
     const queued = await enqueuePendingEvidence({ ...meta, blob: jpegBlob(24) });
-    spyOnline.mockRestore();
+    delete (navigator as { onLine?: boolean }).onLine;
     const pendingAfterQueue = await readPendingEvidenceForParent("incident", f.incidentA);
     expect(pendingAfterQueue.some((p) => p.id === queued.id)).toBe(true);
 

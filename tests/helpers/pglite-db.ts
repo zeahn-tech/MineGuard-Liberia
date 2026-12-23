@@ -30,6 +30,16 @@ export const MIGRATIONS = readdirSync(MIGRATIONS_DIR)
   .sort();
 
 export const PLATFORM_STUB = `
+-- test-only: upload a file, then record it, as the calling user (0122 refuses a photo record without its file)
+create schema if not exists testkit;
+create or replace function testkit.add_jsa_photo(p_jsa uuid) returns void language plpgsql as $tk$
+declare v_path text := auth.uid()::text || '/' || gen_random_uuid()::text || '__p1.jpg';
+begin
+  insert into storage.objects (bucket_id, name, owner) values ('jsa-photos', v_path, auth.uid());
+  insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes) values (p_jsa, v_path, 'p1.jpg', 'image/jpeg', 2048);
+end $tk$;
+grant usage on schema testkit to public;
+
 -- ---- roles Supabase provisions by default ---------------------------------
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then
@@ -565,6 +575,4 @@ export function getFixture(): Promise<typeof IDS> {
  * Migration 0121: a JSA needs at least three photos to be submitted. This adds three through the same row-level security a real
  * preparer uses, so run it in the PREPARER's session (draft JSA, prepared_by = auth.uid()) just before mg_jsa_submit. $1 = the JSA id.
  */
-export const ADD_JSA_PHOTOS_SQL = `insert into public.jsa_photos (jsa_id, storage_path, file_name, mime_type, size_bytes)
-  select $1, auth.uid()::text || '/' || gen_random_uuid()::text || '__p' || i || '.jpg', 'p' || i || '.jpg', 'image/jpeg', 2048
-    from generate_series(1, 1) i`;
+export const ADD_JSA_PHOTOS_SQL = `select testkit.add_jsa_photo($1)`;

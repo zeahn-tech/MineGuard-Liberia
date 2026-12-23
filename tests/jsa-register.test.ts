@@ -292,9 +292,10 @@ describe("history of one JSA", () => {
       await as(run, f.county);
       const h = (await run("select public.mg_jsa_history($1) as h", [id]))[0].h as { event: string; note: string | null }[];
       const events = h.map((e) => e.event);
-      expect(events[0]).toBe("prepared");
-      expect(events).toEqual(expect.arrayContaining(["submitted", "returned", "revised", "approved"]));
-      expect(events.indexOf("returned")).toBeLessThan(events.indexOf("revised"));
+      expect(events[0]).toBe("submitted");
+      expect(events).toEqual(expect.arrayContaining(["submitted", "returned", "approved"]));
+      expect(events).not.toContain("prepared"); // draft states are not shown to Ministry (0122)
+      expect(events).not.toContain("revised");
       expect(events.at(-1)).toBe("approved");
       expect(h.find((e) => e.event === "returned")?.note).toBe("Add a barricade");
       expect(JSON.stringify(h)).not.toMatch(/@/);

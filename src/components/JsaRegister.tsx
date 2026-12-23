@@ -68,7 +68,7 @@ function Section({ summary, hint, label, className, children }: { summary: strin
 
 function JsaCard({ row, open, onToggle }: { row: RegisterRow; open: boolean; onToggle: () => void }) {
   const place = [row.site?.county, row.site?.district].filter(Boolean).join(" · ");
-  const route = row.status !== "approved" ? null : row.autoApproved ? "Approved automatically (prepared by a company administrator or site lead)" : "Reviewed by another person";
+  const route = row.status !== "approved" ? null : row.autoApproved ? "Approved automatically (prepared by a company administrator or site lead)" : `Reviewed by ${row.reviewedByName ?? "a former or unnamed staff member"}`;
   return (
     <li className="space-y-3 border border-border p-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -166,6 +166,7 @@ export default function JsaRegister() {
   const [typed, setTyped] = useState<string | null>(null);
   const draftQ = typed ?? filters.q;
   const topRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLParagraphElement>(null); // a figure or name picked above is answered down here
 
   useEffect(() => {
     let live = true;
@@ -255,7 +256,7 @@ export default function JsaRegister() {
           <KeyedColumns rows={riskRows} colors={{ critical: "red", high: "orange", medium: "amber", low: "teal" }} title="JSAs by highest hazard risk" height={180} />
         </ChartCard>
         {reviewed + auto > 0 && (
-          <ChartCard title="How approved JSAs were approved" note="Automatic approval applies to JSAs prepared by a company administrator, site manager or safety officer.">
+          <ChartCard title="How approved JSAs were approved" note="Automatic approval applies to JSAs prepared by a company administrator, site manager or safety officer, except AI-assisted ones.">
             <Donut ariaLabel="Approved JSAs by approval route" centerSub="approved" slices={[
               { key: "reviewed", label: "Reviewed by another person", value: reviewed, color: "navy" },
               { key: "auto", label: "Approved automatically", value: auto, color: "teal" },
@@ -266,7 +267,7 @@ export default function JsaRegister() {
       </Section>
 
       <Section label="Risk monitoring" summary="Risk monitoring" hint="counts of JSAs, not incident rates" className="min-w-0 border border-border p-4">
-        <JsaRiskMonitor filters={filters} onPick={(patch) => setFilters({ ...filters, ...patch })} />
+        <JsaRiskMonitor filters={filters} onPick={(patch) => { setTyped(null); setFilters({ ...filters, ...patch }); resultsRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }); }} />
       </Section>
 
       <Section label="Filters" summary="Filters" hint={filtered ? `${activeFilterCount(filters)} applied` : "none applied"} className="min-w-0 border border-border p-4">
@@ -342,7 +343,7 @@ export default function JsaRegister() {
         {filtered && <Button size="sm" variant="outline" onClick={() => { setTyped(null); setFilters(EMPTY_FILTERS); }}>Clear all filters</Button>}
       </Section>
 
-      <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground">
+      <p ref={resultsRef} role="status" aria-live="polite" className="scroll-mt-24 flex items-center gap-2 text-sm text-muted-foreground">
         {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
         {loading ? "Updating…" : (page?.rows.length ?? 0) === 0 ? "No JSAs" : `Showing ${first.toLocaleString()}–${last.toLocaleString()}${total === null ? "" : ` of ${total.toLocaleString()} JSA${total === 1 ? "" : "s"}`}`}
       </p>

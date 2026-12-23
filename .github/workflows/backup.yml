@@ -95,6 +95,17 @@ jobs:
           NAME="$(bash scripts/backup-supabase.sh ./backups)"
           echo "artifact=$NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Copy storage files (photos and attachments)
+        env:
+          SUPABASE_URL: https://${{ vars.SUPABASE_PROJECT_REF }}.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::warning::SUPABASE_SERVICE_ROLE_KEY is not set - photos and attachments are NOT in this backup"
+          else
+            node scripts/backup-storage.mjs "$(dirname "$(find backups -name db.dump | head -1)")/storage"
+          fi
+
       - name: Encrypt backup (never upload plaintext — this repo may be public)
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -102,7 +113,9 @@ jobs:
           set -euo pipefail
           test -n "$BACKUP_PASSPHRASE" || { echo "::error::BACKUP_PASSPHRASE secret is required"; exit 1; }
           mkdir -p backups-enc
-          for f in backups/*; do
+          for d in backups/*; do
+            f="$RUNNER_TEMP/$(basename "$d").tar"
+            tar -cf "$f" -C backups "$(basename "$d")"
             printf %s "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback \
               --passphrase-fd 0 --symmetric --cipher-algo AES256 \
               -o "backups-enc/$(basename "$f").gpg" "$f"
