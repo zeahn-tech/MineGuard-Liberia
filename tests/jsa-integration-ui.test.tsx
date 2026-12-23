@@ -227,7 +227,7 @@ describe("risk monitor", () => {
     rpcHandler = async () => ({ data: report, error: null });
     await mount();
     const t = text();
-    for (const s of ["High or critical", "…approved", "…awaiting review", "1 returned for changes", "By county", "Bomi", "By mining company", "AgriLib Mining", "By mining site", "MGL-BOMI-0001",
+    for (const s of ["High or critical", "Approved", "Awaiting review", "1 returned for changes", "By county", "Bomi", "By mining company", "AgriLib Mining", "By mining site", "MGL-BOMI-0001",
       "Oct 2026", "Nov 2026", "fall of ground", "4 JSAs · 2 sites · 2 companies", "1 critical · 2 high · 1 medium · 0 low"]) expect(t).toContain(s);
   });
   test("it says what the numbers are not: no incident rates, no safety scores", async () => {
@@ -250,8 +250,8 @@ describe("risk monitor", () => {
     await click(btn("Bomi"));
     await click(btn("AgriLib Mining"));
     await click(btn("Bomi River Wash Plant"));
-    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("…awaiting review")));
-    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("…approved")));
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Awaiting review")));
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Approved")));
     await click(btn("fall of ground"));
     expect(picks).toEqual([{ county: "Bomi" }, { company: "org-a" }, { site: "site-a" }, { risk: ["high", "critical"], status: ["submitted"] }, { risk: ["high", "critical"], status: ["approved"] }, { q: "fall of ground" }]);
   });

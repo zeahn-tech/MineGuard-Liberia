@@ -174,7 +174,7 @@ describe("0119 — explicit JSA references on findings and incidents", () => {
       const mine = await jsa(run, 13);
       expect(await fails(run, IDS.county, `update public.incidents set jsa_id = '${other}' where id = '${IDS.incidentA}'`)).toMatch(/not available/i); // not readable (other county)
       expect(await fails(run, IDS.national, `update public.findings set jsa_id = '${other}' where id = '${IDS.findingA}'`)).toMatch(/same site/i);    // readable, wrong site
-      expect(await fails(run, IDS.national, `update public.findings set jsa_id = '${dr}' where id = '${IDS.findingA}'`)).toMatch(/submitted/i);          // draft
+      expect(await fails(run, IDS.national, `update public.findings set jsa_id = '${dr}' where id = '${IDS.findingA}'`)).toMatch(/not available/i);     // draft: Ministry cannot read it (0122)
       expect(await fails(run, IDS.national, `update public.findings set jsa_id = '${J(99)}' where id = '${IDS.findingA}'`)).toMatch(/not available/i);   // does not exist
       expect(await fails(run, IDS.national, `update public.findings set jsa_id = '${mine}' where id = '${IDS.findingA}'`)).toBe("");                     // sanity: the valid one works
     });
@@ -381,7 +381,7 @@ describe("0119 — review history (audit evidence read under audit_log's own sco
       const id = await lifecycle(run);
       const h = ((await rows(run, IDS.national, `select public.mg_jsa_review_history('${id}') h`))[0] as any).h;
       const events = h.map((e: any) => e.event);
-      expect([...events].sort()).toEqual(["prepared", "returned", "submitted"]);   // (one transaction = one timestamp here; order is tested below)
+      expect([...events].sort()).toEqual(["returned", "submitted"]); // draft states are not shown to Ministry (0122)   // (one transaction = one timestamp here; order is tested below)
       const ret = h.find((e: any) => e.event === "returned");
       expect(ret.note).toBe("Add a rock-fall control");
       expect(ret.by).toMatch(/Supervisor/);
@@ -504,12 +504,12 @@ describe("0121 — photos, declaration and corrective-action links", () => {
     expect(await fails(run, P.worker, `select public.mg_jsa_submit('${id}')`)).toMatch(/PHOTOS_REQUIRED/);
     expect(await fails(run, P.worker2, photo(id, P.worker2))).toMatch(/row-level security/i);
     expect(await fails(run, P.worker, photo(id, P.worker2))).toMatch(/row-level security/i);
-    await rows(run, P.worker, photo(id, P.worker));
+    await rows(run, P.worker, `select testkit.add_jsa_photo('${id}')`);
     await as(run, P.worker); await run(`select public.mg_jsa_submit('${id}')`); await owner(run);
     expect(await fails(run, P.worker, photo(id, P.worker))).toMatch(/row-level security/i);
     const other = await draft(run, 91);
-    for (let i = 0; i < 3; i++) await rows(run, P.worker, photo(other, P.worker));
-    expect(await fails(run, P.worker, photo(other, P.worker))).toMatch(/LIMIT_REACHED/);
+    for (let i = 0; i < 3; i++) await rows(run, P.worker, `select testkit.add_jsa_photo('${other}')`);
+    expect(await fails(run, P.worker, `select testkit.add_jsa_photo('${other}')`)).toMatch(/LIMIT_REACHED/);
   }));
   it("refuses an incident with no declaration, and linking a JSA clears the reason", () => world(async (run) => {
     const ins = (extra: string, v: string) => `insert into public.incidents (site_id, type, severity, description, occurred_at, status, reported_by_id, report_source${extra}) values ('${IDS.siteA}', 'injury', 'low', 'Hand cut on rock', now(), 'reported', '${P.worker2}', 'operator'${v})`;

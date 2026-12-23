@@ -82,8 +82,8 @@ async function world<T>(fn: (run: Runner) => Promise<T>): Promise<T> {
 
     // The audit's own example: a JSA at each site (written as the database owner; the audit trigger records them).
     for (const [id, site] of [[JSA_B, IDS.siteB], [JSA_A, IDS.siteA]] as const) {
-      await run(`insert into public.job_safety_analyses (id, site_id, prepared_by, task_description, job_date, idempotency_key)
-                 values ('${id}', '${site}', '${IDS.admin}', 'Confidential blasting task ${id}', '2026-12-01', 'k-${id}')`);
+      await run(`insert into public.job_safety_analyses (id, site_id, prepared_by, task_description, job_date, idempotency_key, status, submitted_at)
+                 values ('${id}', '${site}', '${IDS.admin}', 'Confidential blasting task ${id}', '2026-12-01', 'k-${id}', 'submitted', now())`);
     }
     return fn(run);
   });

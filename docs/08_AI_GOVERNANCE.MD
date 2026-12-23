@@ -249,3 +249,11 @@ reachable, and the UI tells people to confirm they are current.
   needs the data-processing decision recorded there first.
 - **Retention of `ai_request_log`.** Still an owner decision. The log is append-only and holds
   hashes, counts and validated arguments only.
+
+## JSA approval (migrations 0076, 0109, 0121, 0122)
+
+- A JSA needs at least one hazard with a control, and at least one uploaded photo, before submission.
+- A JSA prepared by a company administrator, or by a site manager or safety officer assigned to the site, is approved
+  automatically on submit and `auto_approved` is true.
+- **AI-assisted JSAs are never approved automatically** (owner decision, 23 December 2026).
+- Every other JSA needs a different eligible reviewer who types APPROVE. AI cannot approve.

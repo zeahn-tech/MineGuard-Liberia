@@ -77,8 +77,8 @@ export default function JsaRiskMonitor({ filters, onPick }: { filters: RegisterF
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="JSAs" value={shown.total} hint="submitted, in this view" />
             <Stat label="High or critical" value={shown.highCritical.total} onClick={() => onPick({ risk: ["high", "critical"] })} hint="highest hazard rating" />
-            <Stat label="…approved" value={shown.highCritical.approved} onClick={() => onPick({ risk: ["high", "critical"], status: ["approved"] })} />
-            <Stat label="…awaiting review" value={shown.highCritical.pending} onClick={() => onPick({ risk: ["high", "critical"], status: ["submitted"] })} hint={shown.highCritical.returned > 0 ? `${shown.highCritical.returned} returned for changes` : undefined} />
+            <Stat label="Approved" value={shown.highCritical.approved} hint="of high or critical" onClick={() => onPick({ risk: ["high", "critical"], status: ["approved"] })} />
+            <Stat label="Awaiting review" value={shown.highCritical.pending} onClick={() => onPick({ risk: ["high", "critical"], status: ["submitted"] })} hint={shown.highCritical.returned > 0 ? `of high or critical · ${shown.highCritical.returned} returned for changes` : "of high or critical"} />
           </div>
 
           <div className="grid gap-5 md:grid-cols-3">

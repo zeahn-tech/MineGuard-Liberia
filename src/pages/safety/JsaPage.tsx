@@ -137,7 +137,7 @@ function Editor({ sites, existing, onDone }: { sites: JsaSite[]; existing?: Jsa;
       {existing ? <JsaPhotos jsaId={existing.id} onCount={setPhotoCount} /> : <p className="text-sm">Save the draft, then press Edit to add at least 1 photo (up to 3) before submitting.</p>}
 
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-      <p className="text-xs text-muted-foreground">Submitting sends this JSA to a different qualified person for review. It is not approved, and the task is not authorised, until they approve it. JSAs prepared by a company administrator, or by a site manager or safety officer of this site, are approved automatically when submitted.</p>
+      <p className="text-xs text-muted-foreground">Submitting sends this JSA to a different qualified person for review. It is not approved, and the task is not authorised, until they approve it. JSAs prepared by a company administrator, or by a site manager or safety officer of this site, are approved automatically when submitted, unless AI helped draft them.</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy || task.trim().length < 10 || !siteId} onClick={() => save(false)}>Save draft</Button>
         <Button disabled={busy || task.trim().length < 10 || !siteId || needPhotos} onClick={() => save(true)}>Submit for review</Button>
@@ -231,7 +231,7 @@ function CompanyJsaPage() {
       <header className="space-y-1">
         <h1 className="text-xl font-semibold">Job Safety Analysis</h1>
         <p className="text-sm text-muted-foreground">Complete a JSA before starting any high-risk task.</p>
-        <CollapsibleNote summary="Who reviews a JSA"><p>A different qualified person (a company administrator, site manager, safety officer or supervisor assigned to the site) must review it, except JSAs prepared by a company administrator, site manager or safety officer, which are approved automatically. AI can suggest prompts but can never approve anything.</p></CollapsibleNote>
+        <CollapsibleNote summary="Who reviews a JSA"><p>A different qualified person (a company administrator, site manager, safety officer or supervisor assigned to the site) must review it, except JSAs prepared by a company administrator, site manager or safety officer, which are approved automatically unless AI helped draft them. AI can suggest prompts but can never approve anything.</p></CollapsibleNote>
       </header>
       {mode === "list" && sites.length > 0 && <Button onClick={() => setMode("new")}><Plus className="size-4" /> New JSA</Button>}
       {/* Never hide the way to start a JSA without saying why: company members always see the button, and when
@@ -282,7 +282,7 @@ function CompanyJsaPage() {
                 </div>
               )}
               {j.review_note && <p className="text-base"><span className="font-medium">Reviewer note:</span> {j.review_note}</p>}
-              {j.status === "approved" && <p className="text-sm text-muted-foreground">{j.auto_approved ? "Approved automatically" : "Reviewed"} {j.reviewed_at ? new Date(j.reviewed_at).toLocaleString() : ""}{j.auto_approved ? " (prepared by a site manager or safety officer)." : " by a different authorised person."}</p>}
+              {j.status === "approved" && <p className="text-sm text-muted-foreground">{j.auto_approved ? "Approved automatically" : "Reviewed"} {j.reviewed_at ? new Date(j.reviewed_at).toLocaleString() : ""}{j.auto_approved ? " (prepared by a company administrator, site manager or safety officer)." : " by a different authorised person."}</p>}
               {(j.status === "draft" || j.status === "rejected") && j.prepared_by === me && <Button size="sm" variant="outline" onClick={() => setMode({ edit: j })}>Edit</Button>}
               {j.status !== "draft" && (
                 <details onToggle={(e) => { const open = e.currentTarget.open; setOpened((o) => ({ ...o, [j.id]: open })); }}>

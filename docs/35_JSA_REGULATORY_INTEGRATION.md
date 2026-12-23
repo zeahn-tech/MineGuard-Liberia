@@ -25,3 +25,7 @@ Offline reporters may be unable to load the JSA list, so can only give a reason.
 
 ## Rollback
 Run `supabase/maintenance/rollback_0121…`, then `0120…`, then `0119…`. 0121 drops photo records, declarations and links: export first. Image files and the bucket remain.
+
+## Migration 0122
+
+Ministry staff do not read company drafts (including returned JSAs being revised). A recorded photo file cannot be deleted or replaced. The register search also matches hazard wording. Audit entries describing a draft state are never shown to Ministry staff. A photo record requires an uploaded file. AI-assisted JSAs need a reviewer.
