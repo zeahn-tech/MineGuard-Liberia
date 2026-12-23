@@ -117,8 +117,9 @@ describe("0122 — JSA photo integrity, draft privacy, hazard search", () => {
   });
   test("an AI-assisted JSA waits for a reviewer, even from a company administrator", async () => {
     await world(async (run) => {
-      const id = await draft(run, 94);
-      await run(`update public.job_safety_analyses set ai_assisted = true, prepared_by = '${P.companyAdmin}' where id = '${id}'`);
+      const id = "aaaaaaaa-0122-4000-8000-000000000094";
+      await run(`insert into public.job_safety_analyses (id, site_id, prepared_by, task_description, job_date, hazards, ai_assisted, idempotency_key)
+                 values ('${id}', '${IDS.siteA}', '${P.companyAdmin}', 'Blast face inspection', '2026-12-20', '[{"hazard":"Rockfall","control":"Scale the face","risk_level":"high","source":"ai_suggested"}]'::jsonb, true, 'k-0122-94')`);
       await as(run, P.companyAdmin);
       await run(ADD_JSA_PHOTOS_SQL, [id]);
       const r = (await run(`select public.mg_jsa_submit('${id}') r`))[0] as any;
