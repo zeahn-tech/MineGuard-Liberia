@@ -16,6 +16,7 @@ import {
   getDb,
   getFixture,
   MIGRATIONS,
+  restoreBaselineGrants,
   withRole,
   type Runner,
 } from "./helpers/pglite-db";
@@ -25,14 +26,16 @@ import { join } from "node:path";
 beforeAll(() => getFixture());
 
 // This file re-applies 0011 (the deny-by-default function surface), which strips EXECUTE from every function created
-// AFTER it. 0104's storage policies call mg_help_is_developer(), so every later `select` on storage.objects as
-// `authenticated` would fail on the shared database. Re-apply 0104 (idempotent) to restore its grants; production never
-// replays 0011, so this is test plumbing only.
+// AFTER it. 0104's storage policies call mg_help_is_developer(), so a later `select` on storage.objects as
+// `authenticated` would fail on the shared database (0104's and 0121's storage policies call functions). Re-apply the
+// migrations below, then restore every grant to the clean-chain state; production never replays 0011, so this is test
+// plumbing only.
 afterAll(async () => {
   const db = await getDb();
   for (const m of ["0104_developer_help_requests.sql", "0105_help_request_ticket_fields.sql", "0116_enforce_aal2_for_mfa_accounts.sql"]) {
     await db.exec(readFileSync(join(ROOT, "supabase", "migrations", m), "utf8"));
   }
+  await restoreBaselineGrants(db);
 });
 
 // This file re-applies older migrations on the ONE database shared with every
