@@ -63,6 +63,8 @@ async function owner<T = Record<string, unknown>[]>(run: Runner, sql: string) {
 type World = { org: string; m1: string; m2: string; sm: string; siteA: string; siteB: string };
 async function world<T>(fn: (run: Runner, w: World) => Promise<T>) {
   return withRole("postgres", null, async (run) => {
+    // 0125 protects developer accounts; this file revokes one on purpose, as the authorized owner
+    await run("select set_config('mg.developer_change_authorized', '1', true)");
     await run(`insert into auth.users (id, email, raw_user_meta_data) values
       ('${XA}','xa@agrilib.test','{"name":"Xavier Admin"}'), ('${WK}','wk@agrilib.test','{"name":"Wale Worker"}'),
       ('${WK2}','wk2@agrilib.test','{"name":"Wanda Worker"}'), ('${SM}','sm@agrilib.test','{"name":"Sam Manager"}'),

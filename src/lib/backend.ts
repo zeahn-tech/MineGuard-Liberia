@@ -2749,6 +2749,28 @@ export type HelpRequest = {
 export const HELP_SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
 export const HELP_SCREENSHOT_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
+export interface TestDataSummary {
+  counts: { kind: string; item_table: string; class: string; n: number }[];
+  blockers: { reason: string; table: string; parent?: string; count?: number }[];
+  protected_tables: string[];
+  log_rows_removed_by_cascade: number;
+}
+export interface TestDataManifest { id: string; cutoff: string; item_count: number; summary: TestDataSummary }
+export interface TestDataStatus {
+  state: { sealed_at: string | null; enrolment_closed_at: string | null };
+  enrolled: number;
+  latest_manifest: TestDataManifest | null;
+  developers: { email: string; active: boolean; confirmed: boolean; mfa: boolean }[];
+}
+export interface TestDataItem { seq: number; kind: string; item_table: string; record_key: Record<string, string>; class: string }
+
+async function testDataRpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  await requireAuthed(true);
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw backendError(error);
+  return data as T;
+}
+
 export const api = {
   // ----------------------------------------------------------------- users
   /** Ministry cross-company oversight (migration 0039): numbers are scoped by the database to the caller. */
@@ -3482,6 +3504,17 @@ export const api = {
       const { data, error } = await supabase.storage.from("help-screenshots").createSignedUrl(path, 600);
       return error ? null : (data?.signedUrl ?? null);
     },
+  },
+
+  /** Test-data classification (migration 0126). Developers with a second factor only; the database enforces it.
+   *  These calls record which data is test data. None of them removes anything. */
+  testData: {
+    status: () => testDataRpc<TestDataStatus>("mg_test_data_status"),
+    createManifest: (cutoffIso: string) => testDataRpc<TestDataManifest>("mg_test_data_create_manifest", { p_cutoff: cutoffIso }),
+    items: (manifestId: string, offset: number) =>
+      testDataRpc<TestDataItem[]>("mg_test_data_manifest_items", { p_manifest: manifestId, p_offset: offset, p_limit: 100 }),
+    enrol: (manifestId: string, phrase: string) => testDataRpc<{ enrolled: number }>("mg_test_data_enrol", { p_manifest: manifestId, p_phrase: phrase }),
+    close: (phrase: string) => testDataRpc<null>("mg_test_data_close_enrolment", { p_phrase: phrase }),
   },
 
   account: {
