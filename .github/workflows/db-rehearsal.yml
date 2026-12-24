@@ -30,14 +30,12 @@ jobs:
       PRODUCTION_DB_URL: ${{ secrets.SUPABASE_DB_URL }}        # read only: pg_dump
       STAGING_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
       STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-      STAGING_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - name: Safety checks — this workflow may only write to a project that is not production
         run: |
           [ "${{ inputs.confirm }}" = "STAGING" ] || { echo "::error::Type STAGING to confirm"; exit 1; }
-          for n in PRODUCTION_DB_URL STAGING_PROJECT_REF STAGING_DB_URL STAGING_DB_PASSWORD SUPABASE_ACCESS_TOKEN; do
+          for n in PRODUCTION_DB_URL STAGING_PROJECT_REF STAGING_DB_URL; do
             [ -n "${!n}" ] || { echo "::error::Missing required secret for $n"; exit 1; }
           done
           [ "$STAGING_PROJECT_REF" != "$PRODUCTION_PROJECT_REF" ] || { echo "::error::STAGING_PROJECT_REF is the production project"; exit 1; }
@@ -73,34 +71,29 @@ jobs:
           psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f public.sql
           psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f history.sql
           psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f storage.sql
+      - name: Restore what a public-schema dump leaves out (read from production, written to staging only)
+        run: |
+          # sign-up triggers on auth.users and the realtime table list are dropped with the public schema above
+          psql "$PRODUCTION_DB_URL" -At -v ON_ERROR_STOP=1 -c "select pg_get_triggerdef(oid) || ';' from pg_trigger where tgrelid = 'auth.users'::regclass and not tgisinternal" -c "select format('alter publication supabase_realtime add table %I.%I;', schemaname, tablename) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public'" > platform.sql
+          # 0116: the second-factor pre-request hook is a role setting, so it is not in any schema dump
+          echo "alter role authenticator set pgrst.db_pre_request = 'public.mg_pre_request'; notify pgrst, 'reload config';" >> platform.sql
+          psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f platform.sql
       - uses: supabase/setup-cli@v1
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
-      - name: Link STAGING
-        env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
-        run: supabase link --project-ref "$STAGING_PROJECT_REF"
       - name: History comparison (must show exactly 0047 onward pending)
         id: compare
-        env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
         run: |
-          supabase migration list --linked | tee migration-list.txt
+          supabase migration list --db-url "$STAGING_DB_URL" | tee migration-list.txt
           node scripts/db/cli.mjs compare migration-list.txt
       - name: Dry run
-        env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
-        run: supabase db push --linked --dry-run
+        run: supabase db push --db-url "$STAGING_DB_URL" --dry-run
       - name: Apply to STAGING
         id: apply
-        env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
-        run: supabase db push --linked --yes
+        run: supabase db push --db-url "$STAGING_DB_URL" --yes
       - name: Nothing may remain pending
-        env:
-          SUPABASE_DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
         run: |
-          supabase migration list --linked | tee after.txt
+          supabase migration list --db-url "$STAGING_DB_URL" | tee after.txt
           node scripts/db/cli.mjs compare after.txt --expect-none
       - name: Security posture on staging
         run: psql "$STAGING_DB_URL" -v ON_ERROR_STOP=1 -f supabase/checks/security_posture.sql
