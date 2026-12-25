@@ -2750,7 +2750,8 @@ export const HELP_SCREENSHOT_MAX_BYTES = 5 * 1024 * 1024;
 export const HELP_SCREENSHOT_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
 export interface TestDataSummary {
-  counts: { kind: string; item_table: string; class: string; n: number }[];
+  counts: { kind: string; item_table: string; class: string; reason: string | null; n: number }[];
+  item_total: number;
   blockers: { reason: string; table: string; parent?: string; count?: number }[];
   protected_tables: string[];
   log_rows_removed_by_cascade: number;
@@ -2763,7 +2764,7 @@ export interface TestDataStatus {
   refusals: { email: string | null; function_name: string; reason: string; attempts: number; last_at: string }[];
   developers: { email: string; active: boolean; confirmed: boolean; mfa: boolean }[];
 }
-export interface TestDataItem { seq: number; kind: string; item_table: string; record_key: Record<string, string>; class: string }
+export interface TestDataItem { seq: number; kind: string; item_table: string; record_key: Record<string, string>; class: string; reason: string | null }
 
 async function testDataRpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   await requireAuthed(true);

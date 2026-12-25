@@ -94,6 +94,85 @@ describe("authorization", () => {
   });
 });
 
+describe("file classification", () => {
+  test("every public column that looks like a Storage path is registered", async () => {
+    await withRole("postgres", null, async (run) => {
+      const cols = await run(`select table_name || '.' || column_name c from information_schema.columns
+        where table_schema = 'public' and column_name ~* '(storage|screenshot|avatar|attachment|photo|file|object).*(path|url|key)|^(storage_path|file_url)$'
+          and table_name not like 'test\\_data%'
+        except select table_name || '.' || path_column from public.mg_test_data_file_refs() order by 1`);
+      expect(cols).toEqual([]);
+    });
+  });
+
+  test("only files that enrolled records point at are eligible; the rest can never be enrolled", async () => {
+    await withRole("postgres", null, async (run) => {
+      const dev = await makeDeveloper(run);
+      const user = String(f.opA);
+      const file = (bucket: string, name: string) => run(`insert into storage.objects (bucket_id, name) values ('${bucket}', '${name}')`);
+      const help = (path: string, at = "now() - interval '2 days'", who = user) =>
+        run(`insert into public.help_requests (reporter_id, description, screenshot_path, created_at) values ('${who}', 'synthetic problem report', '${path}', ${at})`);
+      await run("update public.profiles set created_at = now() - interval '2 days'");
+      const names = { linked: `${user}/linked.png`, orphan: `${user}/orphan.png`, mixed: `${user}/mixed.png`, wrong: `${dev}/wrong.png`,
+        newer: `${user}/newer-record.png`, devRow: `${dev}/dev-avatar-unlinked.jpg` };
+      for (const n of [names.linked, names.orphan, names.mixed, names.wrong, names.newer]) await file("help-screenshots", n);
+      await file("avatars", names.devRow);
+      await run("update storage.objects set created_at = now() - interval '2 days'");
+      await help(names.linked);
+      await help(names.mixed);
+      await help(names.mixed, "now()", user);
+      await help(names.wrong);               // uploaded in another account's folder
+      await help(names.newer, "now()");      // only a record newer than the cutoff points at it
+      await as(run, dev);
+      const m = await manifest(run, "now() - interval '1 hour'");
+      await owner(run);
+      const got = async (name: string) => (await run(`select class || ':' || reason v from public.test_data_manifest_items where manifest_id = '${m.id}' and kind = 'file' and record_key->>'name' = '${name}'`))[0]?.v;
+      expect(await got(names.linked)).toBe("include:referenced_by_enrolled");
+      expect(await got(names.orphan)).toBe("needs_review:orphaned");
+      expect(await got(names.mixed)).toBe("needs_review:mixed_references");
+      expect(await got(names.wrong)).toBe("needs_review:owner_mismatch");
+      expect(await got(names.newer)).toBe("after_cutoff:referencing_record_not_enrolled");
+      expect(await got(names.devRow)).toBe("developer_protected:referenced_by_developer");
+      // even the owner cannot put an ineligible item into the registry
+      expect(await fails(run, `insert into public.test_data_enrolments (kind, item_table, record_key, manifest_id, enrolled_by)
+        values ('file', 'help-screenshots', jsonb_build_object('name', '${names.orphan}'), '${m.id}', '${dev}')`)).toContain("NOT_ELIGIBLE");
+    });
+  });
+
+  test("files needing review do not block enrolment and are left out of it", async () => {
+    await withRole("postgres", null, async (run) => {
+      const dev = await makeDeveloper(run);
+      await run(`insert into storage.objects (bucket_id, name) values ('evidence', 'nobody/orphan.jpg')`);
+      await as(run, dev);
+      const m = await manifest(run);
+      await run(`select public.mg_test_data_enrol('${m.id}', 'ENROL ${m.item_count} TEST RECORDS')`);
+      await owner(run);
+      expect(await run(`select 1 from public.test_data_enrolments where record_key->>'name' = 'nobody/orphan.jpg'`)).toEqual([]);
+      expect(Number((await run("select count(*) n from public.test_data_enrolments"))[0].n)).toBe(m.item_count);
+    });
+  });
+});
+
+describe("refusal logging is bounded", () => {
+  test("past 50 rows in an hour new callers are pooled, and a counter stops at 1000", async () => {
+    await withRole("postgres", null, async (run) => {
+      await run(`insert into public.test_data_refusals (actor_id, function_name, reason, hour)
+        select gen_random_uuid(), 'status', 'FORBIDDEN', date_trunc('hour', now()) from generate_series(1, 50)`);
+      await as(run, f.opA);
+      await run("select public.mg_test_data_status()");
+      await owner(run);
+      const pooled = "actor_id = '00000000-0000-0000-0000-000000000000' and function_name = 'status'";
+      expect(await run(`select 1 from public.test_data_refusals where actor_id = '${f.opA}'`)).toEqual([]);
+      expect(Number((await run(`select attempts from public.test_data_refusals where ${pooled}`))[0].attempts)).toBe(1);
+      await run(`update public.test_data_refusals set attempts = 1000 where ${pooled}`);
+      await as(run, f.opA);
+      expect(JSON.stringify(await run("select public.mg_test_data_status()"))).toContain("FORBIDDEN");
+      await owner(run);
+      expect(Number((await run(`select attempts from public.test_data_refusals where ${pooled}`))[0].attempts)).toBe(1000);
+    });
+  });
+});
+
 describe("enrolment safeguards", () => {
   test("changes no application data, needs the exact phrase, seals, and leaves newer records out", async () => {
     await withRole("postgres", null, async (run) => {

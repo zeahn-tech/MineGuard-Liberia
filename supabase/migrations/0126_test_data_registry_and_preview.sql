@@ -6,6 +6,7 @@
 --   * a developer creates a MANIFEST up to a cutoff time, reviews it, then ENROLS it once. Enrolment then seals.
 --   * anything newer than the cutoff, and every developer account, is never enrolled.
 --   * all entry points require a developer AND a second-factor (aal2) session, checked in the database.
+-- Files: enrolled only when enrolled records point at them; orphaned or ambiguous files are needs_review.
 -- Idempotent. Rollback: supabase/maintenance/rollback_0126_test_data_registry_and_preview.sql
 -- ============================================================================
 begin;
@@ -26,8 +27,10 @@ create table if not exists public.test_data_manifest_items (
   item_table  text not null,
   record_key  jsonb not null,
   class       text not null check (class in ('include','after_cutoff','needs_review','developer_protected')),
+  reason      text,
   primary key (manifest_id, seq)
 );
+create index if not exists test_data_manifest_items_key on public.test_data_manifest_items (manifest_id, kind, item_table, record_key);
 create table if not exists public.test_data_enrolments (
   kind        text not null check (kind in ('row','account','file')),
   item_table  text not null,
@@ -54,6 +57,7 @@ create table if not exists public.test_data_refusals (
   last_at       timestamptz not null default now(),
   primary key (actor_id, function_name, reason, hour)
 );
+create index if not exists test_data_refusals_hour on public.test_data_refusals (hour);
 
 do $mg$
 declare t text;
@@ -80,6 +84,23 @@ begin
   end loop;
 end
 $mg$;
+
+create or replace function public.mg_guard_test_data_eligible()
+returns trigger language plpgsql security definer set search_path = public, pg_temp
+as $mg$
+begin
+  if not exists (select 1 from public.test_data_manifest_items i
+                  where i.manifest_id = new.manifest_id and i.kind = new.kind and i.item_table = new.item_table
+                    and i.record_key = new.record_key and i.class = 'include') then
+    raise exception 'NOT_ELIGIBLE: only items the preview classed include can be enrolled';
+  end if;
+  return new;
+end
+$mg$;
+revoke all on function public.mg_guard_test_data_eligible() from public, anon, authenticated;
+drop trigger if exists test_data_enrolments_eligible on public.test_data_enrolments;
+create trigger test_data_enrolments_eligible before insert on public.test_data_enrolments
+  for each row execute function public.mg_guard_test_data_eligible();
 
 -- ---- classification of EVERY public table --------------------------------------------------------------------
 -- time_expr is evaluated on alias t. dev_expr marks rows that belong to a developer account and stay.
@@ -132,11 +153,25 @@ as $mg$
     'test_data_manifests','test_data_manifest_items','test_data_enrolments','test_data_state','test_data_refusals']) p
 $mg$;
 
--- ---- the inventory, as one read-only SELECT (kind, item_table, record_key, class) ------------------------------
+-- every public column that holds a Storage path (a test fails if a new path column is not listed here)
+create or replace function public.mg_test_data_file_refs()
+returns table (table_name text, path_column text, bucket text, owner_expr text, segment int)
+language sql immutable set search_path = public, pg_temp
+as $mg$
+  values ('evidence', 'storage_path', 'evidence', 't.uploaded_by_id', 1),
+         ('jsa_photos', 'storage_path', 'jsa-photos', 't.uploaded_by_id', 1),
+         ('report_attachments', 'storage_path', 'report-uploads', 't.report_id', 2),
+         ('help_requests', 'screenshot_path', 'help-screenshots', 't.reporter_id', 1),
+         ('profiles', 'avatar_path', 'avatars', 't.id', 1)
+$mg$;
+
+-- ---- the inventory, as one read-only SELECT (kind, item_table, record_key, class, reason) ----------------------
+-- A file is enrolled ONLY when records that are themselves enrolled point at it and its owner agrees with them.
+-- Orphaned and ambiguous files are needs_review: never enrolled, so never in a later cleanup scope.
 create or replace function public.mg_test_data_inventory_sql(p_cutoff timestamptz)
 returns text language plpgsql stable set search_path = public, pg_temp
 as $mg$
-declare r record; v_key text; v_parts text[] := '{}';
+declare r record; f record; v_key text; v_class text; v_parts text[] := '{}'; v_refs text[] := '{}';
   v_dev constant text := 'in (select d.user_id from public.platform_developers d)';
 begin
   for r in select x.* from public.mg_test_data_rules() x
@@ -145,13 +180,39 @@ begin
       into v_key from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
      where i.indrelid = ('public.' || r.table_name)::regclass and i.indisprimary;
     if v_key is null then raise exception 'BLOCKED: table % has no primary key', r.table_name; end if;
+    v_class := format('case when %s then ''developer_protected'' when (%s) is null then ''needs_review'' when (%s) <= %L::timestamptz then ''include'' else ''after_cutoff'' end',
+                      coalesce(r.dev_expr || ' ' || v_dev, 'false'), r.time_expr, r.time_expr, p_cutoff);
     v_parts := v_parts || format(
-      'select %L::text kind, %L::text item_table, %s record_key, case when %s then ''developer_protected'' when (%s) is null then ''needs_review'' when (%s) <= %L::timestamptz then ''include'' else ''after_cutoff'' end class from public.%I t',
-      case when r.table_name = 'profiles' then 'account' else 'row' end, r.table_name, v_key,
-      coalesce(r.dev_expr || ' ' || v_dev, 'false'), r.time_expr, r.time_expr, p_cutoff, r.table_name);
+      'select %L::text kind, %L::text item_table, %s record_key, c.class, case c.class when ''developer_protected'' then ''developer_account'' when ''needs_review'' then ''no_timestamp'' end reason from public.%I t cross join lateral (select %s class) c',
+      case when r.table_name = 'profiles' then 'account' else 'row' end, r.table_name, v_key, r.table_name, v_class);
+    -- every column that records a Storage path: bucket, path column, who it belongs to, which path segment names them
+    for f in select * from public.mg_test_data_file_refs() x where x.table_name = r.table_name loop
+      v_refs := v_refs || format('select %L::text bucket, t.%I::text path, (%s)::text owner, %s segment, %s class from public.%I t where t.%I is not null',
+                                 f.bucket, f.path_column, f.owner_expr, f.segment, v_class, r.table_name, f.path_column);
+    end loop;
   end loop;
-  v_parts := v_parts || format(
-    'select ''file''::text, o.bucket_id::text, jsonb_build_object(''name'', o.name), case when o.bucket_id = ''avatars'' and split_part(o.name, ''/'', 1) in (select d.user_id::text from public.platform_developers d) then ''developer_protected'' when o.bucket_id not in (''evidence'',''avatars'',''report-uploads'',''help-screenshots'',''jsa-photos'') then ''needs_review'' when o.created_at <= %L::timestamptz then ''include'' else ''after_cutoff'' end from storage.objects o', p_cutoff);
+  v_parts := v_parts || format($q$
+    select 'file'::text kind, o.bucket_id::text item_table, jsonb_build_object('name', o.name) record_key, v.c[1] class, v.c[2] reason
+      from storage.objects o
+      cross join lateral (
+        select count(*) n,
+               count(*) filter (where x.class = 'include') included,
+               count(*) filter (where x.class = 'developer_protected') developer,
+               count(*) filter (where x.owner is distinct from split_part(o.name, '/', x.segment)
+                                   or (x.segment = 1 and coalesce(to_jsonb(o) ->> 'owner_id', x.owner) is distinct from x.owner)) wrong_owner
+          from (%s) x where x.bucket = o.bucket_id and x.path = o.name) s
+      cross join lateral (select case
+          when o.bucket_id = 'avatars' and split_part(o.name, '/', 1) in (select d.user_id::text from public.platform_developers d)
+            then array['developer_protected', 'referenced_by_developer']
+          when s.n > 0 and s.developer = s.n then array['developer_protected', 'referenced_by_developer']
+          when o.bucket_id not in (select b.bucket from public.mg_test_data_file_refs() b) then array['needs_review', 'unknown_bucket']
+          when o.created_at > %L::timestamptz then array['after_cutoff', 'uploaded_after_cutoff']
+          when s.n = 0 then array['needs_review', 'orphaned']
+          when s.included = 0 and s.developer = 0 then array['after_cutoff', 'referencing_record_not_enrolled']
+          when s.included < s.n then array['needs_review', 'mixed_references']
+          when s.wrong_owner > 0 then array['needs_review', 'owner_mismatch']
+          else array['include', 'referenced_by_enrolled'] end c) v
+  $q$, array_to_string(v_refs, ' union all '), p_cutoff);
   return array_to_string(v_parts, ' union all ');
 end
 $mg$;
@@ -209,10 +270,20 @@ begin
   if v_uid is not null then
     -- public and guest accounts are cheap to create: they share one counter so they cannot fill the tables
     v_actor := coalesce((select p.id from public.profiles p where p.id = v_uid and p.role is not null), v_public);
-    insert into public.test_data_refusals as t (actor_id, function_name, reason, hour)
-    values (v_actor, p_function, v_reason, date_trunc('hour', now()))
-    on conflict (actor_id, function_name, reason, hour) do update set attempts = t.attempts + 1, last_at = now()
-    returning t.attempts = 1 into v_new;
+    -- hard ceiling: after 50 distinct rows in an hour, further new callers join the pooled rows (at most 10 of those)
+    if v_actor <> v_public
+       and not exists (select 1 from public.test_data_refusals r where r.actor_id = v_actor and r.function_name = p_function and r.reason = v_reason and r.hour = date_trunc('hour', now()))
+       and (select count(*) from public.test_data_refusals r where r.hour = date_trunc('hour', now())) >= 50 then
+      v_actor := v_public;
+    end if;
+    -- stop writing once a counter reaches 1000, so a flood cannot keep generating row versions
+    if coalesce((select r.attempts from public.test_data_refusals r where r.actor_id = v_actor and r.function_name = p_function
+                    and r.reason = v_reason and r.hour = date_trunc('hour', now())), 0) < 1000 then
+      insert into public.test_data_refusals as t (actor_id, function_name, reason, hour)
+      values (v_actor, p_function, v_reason, date_trunc('hour', now()))
+      on conflict (actor_id, function_name, reason, hour) do update set attempts = t.attempts + 1, last_at = now()
+      returning t.attempts = 1 into v_new;
+    end if;
     if v_new then
       insert into public.audit_log (actor_id, actor_label, action, entity_type, entity_id, summary, details)
       values (nullif(v_actor, v_public), 'refused caller', 'test_data.refused', 'test_data_function', p_function,
@@ -273,7 +344,7 @@ begin
   v_sql := public.mg_test_data_inventory_sql(p_cutoff);
   -- one snapshot of the inventory feeds the counts, the hash and the items
   execute format($q$
-    select coalesce(jsonb_agg(jsonb_build_object('seq', s.seq, 'kind', s.kind, 'item_table', s.item_table, 'record_key', s.record_key, 'class', s.class) order by s.seq), '[]')
+    select coalesce(jsonb_agg(jsonb_build_object('seq', s.seq, 'kind', s.kind, 'item_table', s.item_table, 'record_key', s.record_key, 'class', s.class, 'reason', s.reason) order by s.seq), '[]')
       from (select row_number() over (order by i.kind, i.item_table, i.record_key::text) seq, i.* from (%s) i) s $q$, v_sql) into v_items;
   select count(*) filter (where i.class = 'include'),
          encode(sha256(convert_to(coalesce(string_agg(i.kind || '|' || i.item_table || '|' || i.record_key::text, E'\n' order by i.seq)
@@ -281,18 +352,19 @@ begin
     into v_n, v_hash
     from jsonb_to_recordset(v_items) i(seq int, kind text, item_table text, record_key jsonb, class text);
   select jsonb_build_object(
-      'counts', (select coalesce(jsonb_agg(to_jsonb(g) order by g.kind, g.item_table, g.class), '[]') from
-                  (select i.kind, i.item_table, i.class, count(*) n
-                     from jsonb_to_recordset(v_items) i(kind text, item_table text, class text) group by 1,2,3) g),
+      'counts', (select coalesce(jsonb_agg(to_jsonb(g) order by g.kind, g.item_table, g.class, g.reason), '[]') from
+                  (select i.kind, i.item_table, i.class, i.reason, count(*) n
+                     from jsonb_to_recordset(v_items) i(kind text, item_table text, class text, reason text) group by 1,2,3,4) g),
+      'item_total', jsonb_array_length(v_items),
       'protected_tables', (select jsonb_agg(x.table_name order by x.table_name) from public.mg_test_data_rules() x where x.disposition = 'protected'),
       'log_rows_removed_by_cascade', (select count(*) from public.evidence_url_audit) + (select count(*) from public.report_attachment_url_audit),
       'blockers', public.mg_test_data_blockers(p_cutoff))
     into v_summary;
   insert into public.test_data_manifests (id, cutoff, created_by, item_count, items_hash, summary)
   values (v_id, p_cutoff, auth.uid(), v_n, v_hash, v_summary);
-  insert into public.test_data_manifest_items (manifest_id, seq, kind, item_table, record_key, class)
-  select v_id, i.seq, i.kind, i.item_table, i.record_key, i.class
-    from jsonb_to_recordset(v_items) i(seq int, kind text, item_table text, record_key jsonb, class text);
+  insert into public.test_data_manifest_items (manifest_id, seq, kind, item_table, record_key, class, reason)
+  select v_id, i.seq, i.kind, i.item_table, i.record_key, i.class, i.reason
+    from jsonb_to_recordset(v_items) i(seq int, kind text, item_table text, record_key jsonb, class text, reason text);
   insert into public.audit_log (actor_id, actor_label, action, entity_type, entity_id, summary, details)
   values (auth.uid(), 'developer', 'test_data.manifest_created', 'test_data_manifest', v_id::text, 'Test-data preview created', jsonb_build_object('items', v_n));
   return jsonb_build_object('id', v_id, 'cutoff', p_cutoff, 'item_count', v_n, 'hash', v_hash, 'summary', v_summary);
@@ -329,7 +401,7 @@ begin
   end if;
   v_blockers := public.mg_test_data_blockers(m.cutoff);
   if jsonb_array_length(v_blockers) > 0
-     or exists (select 1 from public.test_data_manifest_items where manifest_id = m.id and class = 'needs_review') then
+     or exists (select 1 from public.test_data_manifest_items where manifest_id = m.id and class = 'needs_review' and kind <> 'file') then
     raise exception 'BLOCKED: resolve the items listed in the preview first';
   end if;
   execute format($q$select encode(sha256(convert_to(coalesce(string_agg(i.kind || '|' || i.item_table || '|' || i.record_key::text, E'\n'
@@ -364,7 +436,7 @@ $mg$;
 do $mg$
 declare f text;
 begin
-  foreach f in array array['mg_test_data_rules()','mg_test_data_inventory_sql(timestamptz)','mg_test_data_blockers(timestamptz)',
+  foreach f in array array['mg_test_data_rules()','mg_test_data_file_refs()','mg_test_data_inventory_sql(timestamptz)','mg_test_data_blockers(timestamptz)',
       'mg_test_data_gate(text)','mg_test_data_assert_open(timestamptz)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;

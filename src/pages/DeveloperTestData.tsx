@@ -10,6 +10,8 @@ import { toastError } from "@/lib/feedback";
 
 const when = (iso: string) => `${new Date(iso).toLocaleString()} (${new Date(iso).toISOString().slice(0, 16).replace("T", " ")} UTC)`;
 
+const words = (v: string) => v.replace(/_/g, " ");
+
 export default function DeveloperTestData() {
   const [status, setStatus] = useState<TestDataStatus | null>(null);
   const [refused, setRefused] = useState(false);
@@ -101,6 +103,9 @@ export default function DeveloperTestData() {
         <section className="space-y-3">
           <h2>Preview up to {when(manifest.cutoff)}</h2>
           <p className="text-sm">{manifest.item_count} items would be enrolled.</p>
+          {manifest.summary.counts.some((c) => c.kind === "file" && c.class === "needs_review") && (
+            <p className="text-sm">Files marked needs review are not enrolled and are outside any later cleanup.</p>
+          )}
           {manifest.summary.blockers.length > 0 && (
             <ul role="alert" className="text-sm text-destructive">
               {manifest.summary.blockers.map((b) => <li key={`${b.table}-${b.parent ?? ""}`}>{b.reason}: {b.table}{b.count ? ` (${b.count})` : ""}</li>)}
@@ -111,8 +116,9 @@ export default function DeveloperTestData() {
               <thead><tr className="text-left"><th>Type</th><th>Table or bucket</th><th>Status</th><th>Count</th></tr></thead>
               <tbody>
                 {manifest.summary.counts.map((c) => (
-                  <tr key={`${c.kind}-${c.item_table}-${c.class}`}>
-                    <td>{c.kind}</td><td>{c.item_table}</td><td>{c.class.replace(/_/g, " ")}</td><td>{c.n}</td>
+                  <tr key={`${c.kind}-${c.item_table}-${c.class}-${c.reason ?? ""}`}>
+                    <td>{c.kind}</td><td>{c.item_table}</td>
+                    <td>{words(c.class)}{c.reason ? <span className="block text-muted-foreground">{words(c.reason)}</span> : null}</td><td>{c.n}</td>
                   </tr>
                 ))}
               </tbody>
@@ -122,11 +128,12 @@ export default function DeveloperTestData() {
             Never enrolled: {manifest.summary.protected_tables.join(", ")}. A later cleanup would also remove {manifest.summary.log_rows_removed_by_cascade} file
             access log rows unless they are archived first.
           </p>
-          <Button variant="outline" disabled={busy} onClick={() => run("load the items", async () => { setItems([...items, ...(await api.testData.items(manifest.id, items.length))]); })}>
+          {items.length > 0 && <p className="text-sm" role="status">Showing {items.length} of {manifest.summary.item_total} items.</p>}
+          {items.length < manifest.summary.item_total && <Button variant="outline" disabled={busy} onClick={() => run("load the items", async () => { setItems([...items, ...(await api.testData.items(manifest.id, items.length))]); })}>
             {items.length ? "Show more items" : "Show every item"}
-          </Button>
+          </Button>}
           <ul className="space-y-1 text-xs">
-            {items.map((i) => <li key={i.seq} className="break-all">{i.kind} · {i.item_table} · {Object.values(i.record_key).join(" / ")} · {i.class.replace(/_/g, " ")}</li>)}
+            {items.map((i) => <li key={i.seq} className="break-all">{i.kind} · {i.item_table} · {Object.values(i.record_key).join(" / ")} · {words(i.class)}{i.reason ? ` (${words(i.reason)})` : ""}</li>)}
           </ul>
           {open && (
             <div className="space-y-2">
