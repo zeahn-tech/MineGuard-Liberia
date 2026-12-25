@@ -21,6 +21,7 @@ async function makeDeveloper(run: Runner) {
   const id = String((await run("select id from public.profiles where role = 'admin' order by created_at, id limit 1"))[0].id);
   await run(`update auth.users set email_confirmed_at = now() where id = '${id}'`);
   await run(`insert into public.platform_developers (user_id) values ('${id}') on conflict (user_id) do nothing`);
+  await run(`insert into auth.mfa_factors (user_id, status, secret) values ('${id}', 'verified', 's1')`);
   return id;
 }
 type Manifest = { id: string; item_count: number; summary: { counts: { item_table: string; kind: string; class: string; n: number }[]; blockers: unknown[] } };
@@ -65,9 +66,17 @@ describe("authorization", () => {
         "select public.mg_test_data_close_enrolment('CLOSE TEST DATA ENROLMENT')"];
       for (const [who, aal] of [[dev, "aal1"], [f.opA, "aal2"], [f.guest, "aal2"]]) {
         await as(run, who, aal);
-        for (const c of calls) expect(await fails(run, c)).toMatch(/FORBIDDEN|MFA_REQUIRED|permission denied/);
+        for (const c of calls) expect(JSON.stringify(await run(c))).toMatch(/refused.{3}(FORBIDDEN|MFA_REQUIRED)/);
         await owner(run);
       }
+      expect(Number((await run("select count(*) n from public.test_data_refusals"))[0].n)).toBe(calls.length * 3);
+      const pooled = "select attempts from public.test_data_refusals where actor_id = '00000000-0000-0000-0000-000000000000' and function_name = 'status'";
+      const before = Number((await run(pooled))[0].attempts);
+      await as(run, f.guest);
+      await run(calls[0]);
+      await owner(run);
+      expect(Number((await run(pooled))[0].attempts)).toBe(before + 1); // no new row for a public account
+      expect(Number((await run("select count(*) n from public.audit_log where action = 'test_data.refused'"))[0].n)).toBe(calls.length * 3);
       await run("set local role anon");
       for (const c of calls) expect(await fails(run, c)).toMatch(/permission denied/);
       await owner(run);
@@ -80,7 +89,7 @@ describe("authorization", () => {
       await run("set local mg.developer_change_authorized = '1'");
       await run(`update public.platform_developers set revoked_at = now() where user_id = '${dev}'`);
       await as(run, dev);
-      expect(await fails(run, "select public.mg_test_data_status()")).toContain("FORBIDDEN");
+      expect(JSON.stringify(await run("select public.mg_test_data_status()"))).toContain("FORBIDDEN");
     });
   });
 });
@@ -169,6 +178,20 @@ describe("developer accounts are protected", () => {
       const sql = readFileSync(join(import.meta.dir, "..", "supabase", "checks", "security_posture.sql"), "utf8");
       const block = sql.slice(sql.indexOf("do $$"), sql.indexOf("end $$;") + 7);
       expect(await fails(run, block)).toBe("");
+    });
+  });
+  test("a developer keeps at least one verified factor; a spare can be replaced; the owner can recover", async () => {
+    await withRole("postgres", null, async (run) => {
+      const dev = await makeDeveloper(run);
+      const mine = `user_id = '${dev}'`;
+      expect(await fails(run, `delete from auth.mfa_factors where ${mine}`)).toContain("PROTECTED");
+      expect(await fails(run, `update auth.mfa_factors set status = 'unverified' where ${mine}`)).toContain("PROTECTED");
+      await run(`insert into auth.mfa_factors (user_id, status, secret) values ('${dev}', 'verified', 's2')`);
+      expect(await fails(run, `delete from auth.mfa_factors where id = (select id from auth.mfa_factors where ${mine} limit 1)`)).toBe("");
+      expect(await fails(run, `delete from auth.mfa_factors where ${mine}`)).toContain("PROTECTED");
+      const script = readFileSync(join(import.meta.dir, "..", "supabase", "maintenance", "recover_developer_factor.sql"), "utf8");
+      const email = String((await run(`select email from public.profiles where id = '${dev}'`))[0].email);
+      expect((await run(script.replace("replace-with-email@example.org", email))).length).toBe(1);
     });
   });
   test("PR1 ships no removal or scheduling code", () => {

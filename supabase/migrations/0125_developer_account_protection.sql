@@ -5,6 +5,7 @@
 -- demoted, and its grant cannot be revoked or removed, unless an owner-run script first sets
 --   set local mg.developer_change_authorized = '1';
 -- in the same transaction. Client sessions cannot set this. No grant or account is changed by this migration.
+-- A developer also cannot remove or alter their LAST verified second factor (a second one must be verified first).
 -- Idempotent. Rollback: supabase/maintenance/rollback_0125_developer_account_protection.sql
 -- ============================================================================
 begin;
@@ -43,6 +44,37 @@ begin
 end
 $mg$;
 revoke all on function public.mg_guard_developer_account() from public, anon, authenticated;
+
+create or replace function public.mg_guard_developer_factor()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $mg$
+begin
+  if coalesce(current_setting('mg.developer_change_authorized', true), '') <> '1'
+     and to_regclass('public.platform_developers') is not null
+     and old.status::text = 'verified'
+     and (tg_op = 'DELETE' or new.status::text <> 'verified' or new.user_id <> old.user_id or new.secret is distinct from old.secret)
+     and exists (select 1 from public.platform_developers d where d.user_id = old.user_id) then
+    -- two removals at once must not both see "another factor remains"
+    perform pg_advisory_xact_lock(hashtextextended('mg.developer_factor:' || old.user_id::text, 0));
+    if not exists (select 1 from auth.mfa_factors f where f.user_id = old.user_id and f.id <> old.id and f.status::text = 'verified') then
+      raise exception 'PROTECTED: a developer account keeps at least one verified second factor';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end
+$mg$;
+revoke all on function public.mg_guard_developer_factor() from public, anon, authenticated;
+-- auth.mfa_factors belongs to Supabase: postgres may ADD a trigger but not drop one, so create it only when missing
+do $mg$
+begin
+  if not exists (select 1 from pg_trigger where tgname = 'mfa_factors_protect_developer' and tgrelid = 'auth.mfa_factors'::regclass) then
+    create trigger mfa_factors_protect_developer before update or delete on auth.mfa_factors
+      for each row execute function public.mg_guard_developer_factor();
+  end if;
+end
+$mg$;
 
 drop trigger if exists platform_developers_protect on public.platform_developers;
 create trigger platform_developers_protect before update or delete on public.platform_developers

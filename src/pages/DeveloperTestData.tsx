@@ -74,6 +74,19 @@ export default function DeveloperTestData() {
         </ul>
       </section>
 
+      {status.refusals.length > 0 && (
+        <section className="space-y-2">
+          <h2>Refused attempts</h2>
+          <ul className="space-y-1 text-sm">
+            {status.refusals.map((r) => (
+              <li key={`${r.email}-${r.function_name}-${r.last_at}`} className="break-words">
+                {r.email ?? "unknown account"}: {r.function_name}, {r.reason}, {r.attempts} time(s), last {when(r.last_at)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {open && (
         <div className="space-y-2">
           <label className="text-sm" htmlFor="cutoff">Include records created up to (UTC). Anything later is left out.</label>
@@ -94,7 +107,7 @@ export default function DeveloperTestData() {
             </ul>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm [&_td]:py-1 [&_td]:pr-3 [&_td]:align-top [&_th]:pr-3">
               <thead><tr className="text-left"><th>Type</th><th>Table or bucket</th><th>Status</th><th>Count</th></tr></thead>
               <tbody>
                 {manifest.summary.counts.map((c) => (

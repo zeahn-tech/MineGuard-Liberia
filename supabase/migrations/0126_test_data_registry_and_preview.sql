@@ -44,11 +44,21 @@ create table if not exists public.test_data_state (
   enrolment_closed_at timestamptz
 );
 insert into public.test_data_state (id) values (true) on conflict (id) do nothing;
+-- refused calls by signed-in accounts, one row per account/function/reason/hour; accounts without a role are pooled
+create table if not exists public.test_data_refusals (
+  actor_id      uuid not null,
+  function_name text not null,
+  reason        text not null,
+  hour          timestamptz not null,
+  attempts      integer not null default 1,
+  last_at       timestamptz not null default now(),
+  primary key (actor_id, function_name, reason, hour)
+);
 
 do $mg$
 declare t text;
 begin
-  foreach t in array array['test_data_manifests','test_data_manifest_items','test_data_enrolments','test_data_state'] loop
+  foreach t in array array['test_data_manifests','test_data_manifest_items','test_data_enrolments','test_data_state','test_data_refusals'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on table public.%I from public, anon, authenticated', t);
     perform public.mg_require_aal2(('public.' || t)::regclass);
@@ -119,7 +129,7 @@ as $mg$
     'risk_config_versions','permissions','platform_developers','platform_settings','voice_retention_policy','meta',
     'rate_limits','site_code_counters','audit_log','account_restriction_events','voice_disposal_log',
     'evidence_url_audit','report_attachment_url_audit','ai_request_log',
-    'test_data_manifests','test_data_manifest_items','test_data_enrolments','test_data_state']) p
+    'test_data_manifests','test_data_manifest_items','test_data_enrolments','test_data_state','test_data_refusals']) p
 $mg$;
 
 -- ---- the inventory, as one read-only SELECT (kind, item_table, record_key, class) ------------------------------
@@ -159,7 +169,7 @@ begin
   end loop;
   -- a record newer than the cutoff that hangs off an older (included) record
   for r in
-    select c.conname, ch.relname child, pa.relname parent, x.time_expr child_time, y.time_expr parent_time,
+    select c.conname, ch.relname child, pa.relname parent, x.time_expr child_time, y.time_expr parent_time, y.dev_expr parent_dev,
            (select string_agg(format('c.%I = p.%I', a.attname, b.attname), ' and ')
               from unnest(c.conkey, c.confkey) k(ck, pk)
               join pg_attribute a on a.attrelid = c.conrelid and a.attnum = k.ck
@@ -170,8 +180,9 @@ begin
       join public.mg_test_data_rules() y on y.table_name = pa.relname and y.disposition = 'enrol'
      where c.contype = 'f' and c.connamespace = 'public'::regnamespace
   loop
-    execute format('select count(*) from (select t.* from public.%I t where (%s) > %L) c where exists (select 1 from (select t.* from public.%I t where (%s) <= %L) p where %s)',
-                   r.child, r.child_time, p_cutoff, r.parent, r.parent_time, p_cutoff, r.cond) into v_n;
+    execute format('select count(*) from (select t.* from public.%I t where (%s) > %L) c where exists (select 1 from (select t.* from public.%I t where (%s) <= %L and not (%s)) p where %s)',
+                   r.child, r.child_time, p_cutoff, r.parent, r.parent_time, p_cutoff,
+                   coalesce(r.parent_dev || ' in (select d.user_id from public.platform_developers d)', 'false'), r.cond) into v_n;
     if v_n > 0 then
       v_out := v_out || jsonb_build_object('reason','newer record linked to older data','table', r.child, 'parent', r.parent, 'count', v_n);
     end if;
@@ -181,15 +192,35 @@ end
 $mg$;
 
 -- ---- gate ------------------------------------------------------------------------------------------------------
-create or replace function public.mg_test_data_assert_developer()
-returns void language plpgsql stable security definer set search_path = public, pg_temp
+-- Returns null when the caller may proceed. Otherwise it RECORDS the attempt and returns {"refused": reason} with HTTP
+-- 403. It does not raise, because raising would roll the record back. Every entry point must return at once.
+create or replace function public.mg_test_data_gate(p_function text)
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp
 as $mg$
+declare v_reason text; v_uid uuid := auth.uid(); v_new boolean; v_actor uuid;
+  v_public constant uuid := '00000000-0000-0000-0000-000000000000';  -- every account without a portal role, pooled
 begin
-  if not coalesce(public.mg_is_developer(), false) then raise exception 'FORBIDDEN: developers only' using errcode = '42501'; end if;
-  -- stricter than 0116: a second factor is required even if the account never enrolled one
-  if coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2' then
-    raise exception 'MFA_REQUIRED: sign in with your second factor' using errcode = '42501';
+  if not coalesce(public.mg_is_developer(), false) then v_reason := 'FORBIDDEN';
+  -- stricter than 0116: a verified factor AND a session that used it
+  elsif coalesce(auth.jwt() ->> 'aal', 'aal1') <> 'aal2'
+        or not exists (select 1 from auth.mfa_factors f where f.user_id = v_uid and f.status::text = 'verified') then v_reason := 'MFA_REQUIRED';
+  else return null;
   end if;
+  if v_uid is not null then
+    -- public and guest accounts are cheap to create: they share one counter so they cannot fill the tables
+    v_actor := coalesce((select p.id from public.profiles p where p.id = v_uid and p.role is not null), v_public);
+    insert into public.test_data_refusals as t (actor_id, function_name, reason, hour)
+    values (v_actor, p_function, v_reason, date_trunc('hour', now()))
+    on conflict (actor_id, function_name, reason, hour) do update set attempts = t.attempts + 1, last_at = now()
+    returning t.attempts = 1 into v_new;
+    if v_new then
+      insert into public.audit_log (actor_id, actor_label, action, entity_type, entity_id, summary, details)
+      values (nullif(v_actor, v_public), 'refused caller', 'test_data.refused', 'test_data_function', p_function,
+              'Refused access to test-data controls', jsonb_build_object('reason', v_reason, 'user_id', nullif(v_actor, v_public)));
+    end if;
+  end if;
+  perform set_config('response.status', '403', true);
+  return jsonb_build_object('refused', v_reason);
 end
 $mg$;
 
@@ -210,10 +241,12 @@ $mg$;
 
 -- ---- developer entry points ------------------------------------------------------------------------------------
 create or replace function public.mg_test_data_status()
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp
 as $mg$
+declare v_no jsonb;
 begin
-  perform public.mg_test_data_assert_developer();
+  v_no := public.mg_test_data_gate('status');
+  if v_no is not null then return v_no; end if;
   return jsonb_build_object(
     'state', (select to_jsonb(s) - 'id' from public.test_data_state s),
     'enrolled', (select count(*) from public.test_data_enrolments),
@@ -222,16 +255,20 @@ begin
                       'email', u.email, 'active', d.revoked_at is null, 'confirmed', u.email_confirmed_at is not null,
                       'mfa', exists (select 1 from auth.mfa_factors f where f.user_id = d.user_id and f.status = 'verified'))
                       order by u.email), '[]')
-                     from public.platform_developers d join auth.users u on u.id = d.user_id));
+                     from public.platform_developers d join auth.users u on u.id = d.user_id),
+    'refusals', (select coalesce(jsonb_agg(to_jsonb(q) order by q.last_at desc), '[]') from
+                  (select r.function_name, r.reason, r.attempts, r.last_at, u.email
+                     from public.test_data_refusals r left join auth.users u on u.id = r.actor_id order by r.last_at desc limit 20) q));
 end
 $mg$;
 
 create or replace function public.mg_test_data_create_manifest(p_cutoff timestamptz)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $mg$
-declare v_id uuid := gen_random_uuid(); v_sql text; v_items jsonb; v_n int; v_hash text; v_summary jsonb;
+declare v_no jsonb; v_id uuid := gen_random_uuid(); v_sql text; v_items jsonb; v_n int; v_hash text; v_summary jsonb;
 begin
-  perform public.mg_test_data_assert_developer();
+  v_no := public.mg_test_data_gate('create_manifest');
+  if v_no is not null then return v_no; end if;
   perform public.mg_test_data_assert_open(p_cutoff);
   v_sql := public.mg_test_data_inventory_sql(p_cutoff);
   -- one snapshot of the inventory feeds the counts, the hash and the items
@@ -263,10 +300,12 @@ end
 $mg$;
 
 create or replace function public.mg_test_data_manifest_items(p_manifest uuid, p_offset int default 0, p_limit int default 100)
-returns jsonb language plpgsql stable security definer set search_path = public, pg_temp
+returns jsonb language plpgsql volatile security definer set search_path = public, pg_temp
 as $mg$
+declare v_no jsonb;
 begin
-  perform public.mg_test_data_assert_developer();
+  v_no := public.mg_test_data_gate('manifest_items');
+  if v_no is not null then return v_no; end if;
   return (select coalesce(jsonb_agg(to_jsonb(q) - 'manifest_id' order by q.seq), '[]') from
     (select * from public.test_data_manifest_items i where i.manifest_id = p_manifest
       order by i.seq offset greatest(p_offset, 0) limit least(greatest(p_limit, 1), 500)) q);
@@ -276,9 +315,10 @@ $mg$;
 create or replace function public.mg_test_data_enrol(p_manifest uuid, p_phrase text)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $mg$
-declare m public.test_data_manifests; v_hash text; v_blockers jsonb;
+declare v_no jsonb; m public.test_data_manifests; v_hash text; v_blockers jsonb;
 begin
-  perform public.mg_test_data_assert_developer();
+  v_no := public.mg_test_data_gate('enrol');
+  if v_no is not null then return v_no; end if;
   perform 1 from public.test_data_state for update;   -- one enrolment at a time
   select * into m from public.test_data_manifests where id = p_manifest;
   if not found then raise exception 'NOT_FOUND: no such preview'; end if;
@@ -299,7 +339,7 @@ begin
   insert into public.test_data_enrolments (kind, item_table, record_key, manifest_id, enrolled_by)
   select kind, item_table, record_key, m.id, auth.uid() from public.test_data_manifest_items
    where manifest_id = m.id and class = 'include';
-  update public.test_data_state set sealed_at = now(), sealed_manifest = m.id;
+  update public.test_data_state set sealed_at = now(), sealed_manifest = m.id where id;
   insert into public.audit_log (actor_id, actor_label, action, entity_type, entity_id, summary, details)
   values (auth.uid(), 'developer', 'test_data.enrolled', 'test_data_manifest', m.id::text, 'Existing test data enrolled', jsonb_build_object('items', m.item_count));
   return jsonb_build_object('enrolled', m.item_count);
@@ -307,14 +347,17 @@ end
 $mg$;
 
 create or replace function public.mg_test_data_close_enrolment(p_phrase text)
-returns void language plpgsql security definer set search_path = public, pg_temp
+returns jsonb language plpgsql security definer set search_path = public, pg_temp
 as $mg$
+declare v_no jsonb;
 begin
-  perform public.mg_test_data_assert_developer();
+  v_no := public.mg_test_data_gate('close_enrolment');
+  if v_no is not null then return v_no; end if;
   if p_phrase is distinct from 'CLOSE TEST DATA ENROLMENT' then raise exception 'CONFIRM: type CLOSE TEST DATA ENROLMENT'; end if;
-  update public.test_data_state set enrolment_closed_at = coalesce(enrolment_closed_at, now());
+  update public.test_data_state set enrolment_closed_at = coalesce(enrolment_closed_at, now()) where id;
   insert into public.audit_log (actor_id, actor_label, action, entity_type, summary)
   values (auth.uid(), 'developer', 'test_data.enrolment_closed', 'test_data_state', 'Test-data enrolment permanently closed');
+  return jsonb_build_object('closed', true);
 end
 $mg$;
 
@@ -322,7 +365,7 @@ do $mg$
 declare f text;
 begin
   foreach f in array array['mg_test_data_rules()','mg_test_data_inventory_sql(timestamptz)','mg_test_data_blockers(timestamptz)',
-      'mg_test_data_assert_developer()','mg_test_data_assert_open(timestamptz)'] loop
+      'mg_test_data_gate(text)','mg_test_data_assert_open(timestamptz)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
   foreach f in array array['mg_test_data_status()','mg_test_data_create_manifest(timestamptz)','mg_test_data_manifest_items(uuid,int,int)',

@@ -2760,6 +2760,7 @@ export interface TestDataStatus {
   state: { sealed_at: string | null; enrolment_closed_at: string | null };
   enrolled: number;
   latest_manifest: TestDataManifest | null;
+  refusals: { email: string | null; function_name: string; reason: string; attempts: number; last_at: string }[];
   developers: { email: string; active: boolean; confirmed: boolean; mfa: boolean }[];
 }
 export interface TestDataItem { seq: number; kind: string; item_table: string; record_key: Record<string, string>; class: string }
