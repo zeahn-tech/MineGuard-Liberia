@@ -45,7 +45,16 @@ const shot = async (user) => {
 const help = (who, path, at = "now()") => sql(`insert into public.help_requests (reporter_id, description, screenshot_path, created_at) values ('${who}','synthetic problem report','${path}', ${at})`);
 const linked = await shot(company), shared = await shot(company), foreign = await shot(ministry.inspector);
 check("orphan file uploaded; three help screenshots uploaded", (await put(`${insp}/orphan.jpg`)).ok && ![linked, shared, foreign].some((n) => n.startsWith("FAILED")), [linked, shared, foreign].find((n) => n.startsWith("FAILED")) ?? "");
-help(company.id, linked); help(company.id, shared); help(company.id, foreign);
+help(company.id, linked); help(company.id, shared); help(company.id, shared); help(company.id, foreign);
+// ambiguous: one file referenced by an enrolled record and by one that stays outside the cutoff
+const ambiguous = await shot(company);
+help(company.id, ambiguous);
+sql(`insert into public.help_requests (description, screenshot_path, created_at) values ('synthetic future report','${ambiguous}', now() + interval '1 day')`);
+// ambiguous: a bucket the classification does not know
+sql("insert into storage.buckets (id, name, public) values ('zz-unknown','zz-unknown', false) on conflict do nothing");
+const stray = await fetch(`${L.BASE}/storage/v1/object/zz-unknown/stray.jpg`, { method: "POST", headers: { apikey: L.SERVICE, Authorization: `Bearer ${L.SERVICE}`, "Content-Type": "image/jpeg" }, body: Buffer.from([0xff, 0xd8]) });
+check("file uploaded to a bucket the rules do not know", stray.ok, String(stray.status));
+
 sql(`update public.profiles set avatar_path = id::text || '/avatar.jpg' where id in ('${company.id}','${dev1.id}')`);
 await sleep(400);
 
@@ -143,10 +152,23 @@ check("a newer record under an older company blocks", r.summary.blockers.some((b
 let e = await rpc("mg_test_data_enrol", D, { p_manifest: r.id, p_phrase: `ENROL ${r.item_count} TEST RECORDS` });
 check("...and enrolment is refused", e.status === 400 && /BLOCKED/.test(e.body.message));
 
-const sharedIn = (mf) => sql(`select class||':'||reason from public.test_data_manifest_items where manifest_id='${mf}' and record_key->>'name'='${shared}'`);
-help(company.id, shared);
-const mixed = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: cut })).body;
-check("file shared by an enrolled and a newer record: needs_review", sharedIn(mixed.id) === "needs_review:mixed_references", sharedIn(mixed.id));
+const classOf = (mf, name) => sql(`select class||':'||reason from public.test_data_manifest_items where manifest_id='${mf}' and kind='file' and record_key->>'name'='${name}'`);
+const probe = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() })).body;
+for (const [label, name, want] of [["shared by two enrolled records", shared, "needs_review:shared"], ["ambiguous (one reference outside the cutoff)", ambiguous, "needs_review:mixed_references"],
+  ["ambiguous (unknown bucket)", "stray.jpg", "needs_review:unknown_bucket"], ["owner mismatch", foreign, "needs_review:owner_mismatch"], ["orphaned", `${insp}/orphan.jpg`, "needs_review:orphaned"]])
+  check(`${label}: ${want}`, classOf(probe.id, name) === want, classOf(probe.id, name));
+
+// ---- a table nobody classified stops enrolment
+sql("create table public.zz_unclassified (id int primary key)");
+const un = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() })).body;
+check("unclassified table is reported by the preview", un.summary.blockers.some((x) => x.reason === "unclassified table" && x.table === "zz_unclassified"), JSON.stringify(un.summary.blockers.filter((x) => x.reason === "unclassified table")));
+let z = await rpc("mg_test_data_enrol", D, { p_manifest: un.id, p_phrase: `ENROL ${un.item_count} TEST RECORDS` });
+check("...and enrolment fails", z.status === 400 && /BLOCKED/.test(z.body.message), `${z.status} ${z.body.message}`);
+z = await rpc("mg_test_data_enrol", D, { p_manifest: probe.id, p_phrase: `ENROL ${probe.item_count} TEST RECORDS` });
+check("...also for a preview made before the table existed", z.status === 400 && /BLOCKED/.test(z.body.message), `${z.status} ${z.body.message}`);
+check("...and nothing was enrolled", sql("select count(*) from public.test_data_enrolments") === "0");
+sql("drop table public.zz_unclassified");
+
 // ---- enrol, seal, close
 const snap = () => sql("select (select count(*) from public.profiles)||','||(select count(*) from public.organizations)||','||(select count(*) from storage.objects)||','||(select count(*) from auth.users)");
 await sleep(400);
@@ -163,10 +185,14 @@ check("close switch works with safeupdate loaded", e.status === 200, `${e.status
 e = await rpc("mg_test_data_status", D);
 check("status lists developers and refused attempts", e.body.developers.length === 2 && e.body.refusals.length >= 4);
 
-check("the orphan is in no enrolment, so in no later cleanup scope", sql(`select count(*) from public.test_data_enrolments where record_key->>'name' = '${insp}/orphan.jpg'`) === "0");
-let denied = "";
-try { sql(`insert into public.test_data_enrolments (kind,item_table,record_key,manifest_id,enrolled_by) values ('file','evidence',jsonb_build_object('name','${insp}/orphan.jpg'),'${final.id}','${dev1.id}')`); } catch (x) { denied = String(x.stderr); }
-check("database refuses to enrol an ineligible file, even for the owner", /NOT_ELIGIBLE/.test(denied));
+for (const [label, bucket, name] of [["orphaned", "evidence", `${insp}/orphan.jpg`], ["shared", "help-screenshots", shared], ["ambiguous (mixed)", "help-screenshots", ambiguous],
+  ["ambiguous (unknown bucket)", "zz-unknown", "stray.jpg"], ["owner-mismatched", "help-screenshots", foreign]]) {
+  check(`${label} file is not in the registry after enrolment`, sql(`select count(*) from public.test_data_enrolments where record_key->>'name' = '${name}'`) === "0");
+  let denied = "";
+  try { sql(`insert into public.test_data_enrolments (kind,item_table,record_key,manifest_id,enrolled_by) values ('file','${bucket}',jsonb_build_object('name','${name}'),'${final.id}','${dev1.id}')`); } catch (x) { denied = String(x.stderr); }
+  check(`${label} file is refused by the database, even for the owner`, /NOT_ELIGIBLE/.test(denied));
+}
+check("every file in the registry has exactly the eligible classification", sql(`select count(*) from public.test_data_enrolments e where e.kind='file' and not exists (select 1 from public.test_data_manifest_items i where i.manifest_id=e.manifest_id and i.item_table=e.item_table and i.record_key=e.record_key and i.class='include' and i.reason='referenced_by_enrolled')`) === "0");
 
 // ---- flood: many refused calls at once
 const flooders = [];

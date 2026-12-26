@@ -114,11 +114,13 @@ describe("file classification", () => {
         run(`insert into public.help_requests (reporter_id, description, screenshot_path, created_at) values ('${who}', 'synthetic problem report', '${path}', ${at})`);
       await run("update public.profiles set created_at = now() - interval '2 days'");
       const names = { linked: `${user}/linked.png`, orphan: `${user}/orphan.png`, mixed: `${user}/mixed.png`, wrong: `${dev}/wrong.png`,
-        newer: `${user}/newer-record.png`, devRow: `${dev}/dev-avatar-unlinked.jpg` };
-      for (const n of [names.linked, names.orphan, names.mixed, names.wrong, names.newer]) await file("help-screenshots", n);
+        twice: `${user}/twice.png`, newer: `${user}/newer-record.png`, devRow: `${dev}/dev-avatar-unlinked.jpg` };
+      for (const n of [names.linked, names.orphan, names.mixed, names.wrong, names.twice, names.newer]) await file("help-screenshots", n);
       await file("avatars", names.devRow);
       await run("update storage.objects set created_at = now() - interval '2 days'");
       await help(names.linked);
+      await help(names.twice);
+      await help(names.twice);
       await help(names.mixed);
       await help(names.mixed, "now()", user);
       await help(names.wrong);               // uploaded in another account's folder
@@ -131,11 +133,13 @@ describe("file classification", () => {
       expect(await got(names.orphan)).toBe("needs_review:orphaned");
       expect(await got(names.mixed)).toBe("needs_review:mixed_references");
       expect(await got(names.wrong)).toBe("needs_review:owner_mismatch");
+      expect(await got(names.twice)).toBe("needs_review:shared");
       expect(await got(names.newer)).toBe("after_cutoff:referencing_record_not_enrolled");
       expect(await got(names.devRow)).toBe("developer_protected:referenced_by_developer");
       // even the owner cannot put an ineligible item into the registry
-      expect(await fails(run, `insert into public.test_data_enrolments (kind, item_table, record_key, manifest_id, enrolled_by)
-        values ('file', 'help-screenshots', jsonb_build_object('name', '${names.orphan}'), '${m.id}', '${dev}')`)).toContain("NOT_ELIGIBLE");
+      for (const n of [names.orphan, names.mixed, names.wrong, names.twice, names.newer])
+        expect(await fails(run, `insert into public.test_data_enrolments (kind, item_table, record_key, manifest_id, enrolled_by)
+          values ('file', 'help-screenshots', jsonb_build_object('name', '${n}'), '${m.id}', '${dev}')`)).toContain("NOT_ELIGIBLE");
     });
   });
 

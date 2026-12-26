@@ -10,9 +10,9 @@ PR1 records which data is test data. **It deletes nothing and schedules nothing.
 ## Files
 | Result | Meaning |
 |---|---|
-| `include` | every record pointing at the file is enrolled, and the owner agrees with the folder |
+| `include` | exactly one record points at the file, that record is enrolled, and the owner agrees with the folder |
 | `developer_protected` | developer avatar, or only developer records point at it |
-| `needs_review` | orphaned, shared with a record that is not enrolled, wrong owner, or unknown bucket |
+| `needs_review` | orphaned, referenced by more than one record, wrong owner, or unknown bucket |
 | `after_cutoff` | uploaded, or only referenced, after the cutoff |
 
 Only `include` can enter the registry (enforced by a trigger). A later cleanup must act on the registry only and re-check

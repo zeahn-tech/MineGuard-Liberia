@@ -210,6 +210,7 @@ begin
           when s.n = 0 then array['needs_review', 'orphaned']
           when s.included = 0 and s.developer = 0 then array['after_cutoff', 'referencing_record_not_enrolled']
           when s.included < s.n then array['needs_review', 'mixed_references']
+          when s.n > 1 then array['needs_review', 'shared']
           when s.wrong_owner > 0 then array['needs_review', 'owner_mismatch']
           else array['include', 'referenced_by_enrolled'] end c) v
   $q$, array_to_string(v_refs, ' union all '), p_cutoff);
