@@ -56,6 +56,7 @@ export default function DeveloperTestData() {
   return (
     <main className="mx-auto max-w-3xl space-y-6 p-4">
       <header className="space-y-1">
+        <Link className="text-sm underline" to="/portal">Back to Command Center</Link>
         <h1 className="text-xl">Test data</h1>
         <p className="text-sm text-muted-foreground">Records which data is test data. Nothing here deletes anything.</p>
         <p className="text-sm">
