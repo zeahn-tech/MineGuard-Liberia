@@ -269,6 +269,8 @@ describe("developer accounts are protected", () => {
       const mine = `user_id = '${dev}'`;
       expect(await fails(run, `delete from auth.mfa_factors where ${mine}`)).toContain("PROTECTED");
       expect(await fails(run, `update auth.mfa_factors set status = 'unverified' where ${mine}`)).toContain("PROTECTED");
+      // the Auth service may rewrite the stored secret (re-encryption); that must not break sign-in
+      expect(await fails(run, `update auth.mfa_factors set secret = 'rewritten' where ${mine}`)).toBe("");
       await run(`insert into auth.mfa_factors (user_id, status, secret) values ('${dev}', 'verified', 's2')`);
       expect(await fails(run, `delete from auth.mfa_factors where id = (select id from auth.mfa_factors where ${mine} limit 1)`)).toBe("");
       expect(await fails(run, `delete from auth.mfa_factors where ${mine}`)).toContain("PROTECTED");

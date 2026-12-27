@@ -5,7 +5,8 @@
 -- demoted, and its grant cannot be revoked or removed, unless an owner-run script first sets
 --   set local mg.developer_change_authorized = '1';
 -- in the same transaction. Client sessions cannot set this. No grant or account is changed by this migration.
--- A developer also cannot remove or alter their LAST verified second factor (a second one must be verified first).
+-- A developer also cannot remove, unverify or reassign their LAST verified second factor (a second one must be
+-- verified first). The stored secret is not guarded: the Auth service may rewrite it, for example to re-encrypt it.
 -- Idempotent. Rollback: supabase/maintenance/rollback_0125_developer_account_protection.sql
 -- ============================================================================
 begin;
@@ -53,7 +54,7 @@ begin
   if coalesce(current_setting('mg.developer_change_authorized', true), '') <> '1'
      and to_regclass('public.platform_developers') is not null
      and old.status::text = 'verified'
-     and (tg_op = 'DELETE' or new.status::text <> 'verified' or new.user_id <> old.user_id or new.secret is distinct from old.secret)
+     and (tg_op = 'DELETE' or new.status::text <> 'verified' or new.user_id <> old.user_id)
      and exists (select 1 from public.platform_developers d where d.user_id = old.user_id) then
     -- two removals at once must not both see "another factor remains"
     perform pg_advisory_xact_lock(hashtextextended('mg.developer_factor:' || old.user_id::text, 0));
