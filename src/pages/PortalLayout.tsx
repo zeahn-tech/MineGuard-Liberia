@@ -2,6 +2,7 @@ import { acknowledgeEmergency } from "@/lib/emergency";
 import { SearchInput } from "@/components/ui/search-input";
 import { useSpin } from "@/hooks/use-spin";
 import { Siren,
+  FlaskConical,
   BookOpen,
   CalendarClock,
   Mail,
@@ -107,7 +108,7 @@ import {
   type NavAttentionCounts,
 } from "@/lib/nav-attention";
 
-const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean; alsoActive?: string[] }[] = [
+const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; reviewerOnly?: boolean; developerOnly?: boolean; alsoActive?: string[] }[] = [
   { to: "/portal", label: "Command Center", icon: LayoutDashboard },
   { to: "/portal/sites", label: "Mining Sites", icon: Landmark },
   // The printable Summary Report is reached from Company Oversight; it keeps this row lit.
@@ -137,6 +138,7 @@ const NAV: { to: string; label: string; icon: typeof Map; adminOnly?: boolean; r
   { to: "/portal/users", label: "Users", icon: UsersRound, adminOnly: true },
   { to: "/portal/security", label: "Account Security", icon: ShieldEllipsis },
   { to: "/portal/help", label: "Help Guides", icon: CircleHelp },
+  { to: "/developer/test-data", label: "Test Data", icon: FlaskConical, developerOnly: true },
   { to: "/help/report", label: "Report a problem", icon: Bug },
 ];
 
@@ -363,8 +365,11 @@ export default function PortalLayout() {
     }
   };
 
+  // hides the entry only; the database decides who may use the screen
+  const isDeveloper = useQuery(api.help.isDeveloper);
   const navItems = NAV.filter(
-    (i) => (!i.adminOnly || user?.role === "admin") && (!i.reviewerOnly || user?.role === "admin" || user?.role === "supervisor"),
+    (i) => (!i.adminOnly || user?.role === "admin") && (!i.reviewerOnly || user?.role === "admin" || user?.role === "supervisor")
+      && (!i.developerOnly || isDeveloper === true),
   );
 
   // "Needs attention" counts for the menu rows (migration 0092) — live, scoped by the caller's own access.
