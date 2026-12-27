@@ -23,6 +23,7 @@ export const ContentAdmin = lazy(() => import("@/pages/ContentAdmin.tsx"));
 export const Cookies = lazy(() => import("@/pages/Cookies.tsx"));
 export const CorrectiveActions = lazy(() => import("@/pages/CorrectiveActions.tsx"));
 export const DeveloperHelpInbox = lazy(() => import("@/pages/DeveloperHelpInbox.tsx"));
+export const DeveloperTestData = lazy(() => import("@/pages/DeveloperTestData.tsx"));
 export const EmergencyAlertPage = lazy(() => import("@/pages/emergency/EmergencyAlertPage.tsx"));
 export const EmergencyConsole = lazy(() => import("@/pages/emergency/EmergencyConsole.tsx"));
 export const EmergencyRedirect = lazy(() => import("@/pages/emergency/EmergencyRedirect.tsx"));

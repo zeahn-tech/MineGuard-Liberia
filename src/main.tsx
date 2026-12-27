@@ -6,7 +6,7 @@ import { RouteLoading } from "@/components/RouteLoading";
 import React, { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { HashRouter, Route, Routes } from "react-router";
-import { RequirePublicAccount, RequireRegistrar } from "@/components/RequireAuth";
+import { RequireAuth, RequirePublicAccount, RequireRegistrar } from "@/components/RequireAuth";
 import "./index.css";
 import { installChunkRecovery } from "@/lib/chunk-recovery";
 import { startInstallPrompt } from "@/lib/install-prompt";
@@ -23,6 +23,7 @@ import {
   Companies,
   Cookies,
   DeveloperHelpInbox,
+  DeveloperTestData,
   EmergencyRedirect,
   HelpCentre,
   Invitation,
@@ -124,6 +125,7 @@ createRoot(document.getElementById("root")!).render(
             {/* "Report a problem": any signed-in non-guest account; the inbox is developers only (database-enforced) */}
             <Route path="/help/report" element={<ReportProblem />} />
             <Route path="/developer/help" element={<DeveloperHelpInbox />} />
+            <Route path="/developer/test-data" element={<RequireAuth><DeveloperTestData /></RequireAuth>} />
             <Route path="/public/about" element={<PublicAbout />} />
             <Route path="/account" element={<RequirePublicAccount><AccountHome /></RequirePublicAccount>} />
             <Route

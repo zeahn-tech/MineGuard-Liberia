@@ -80,6 +80,10 @@ const MAY_MUTATE = new Set([
   "refresh_public_stats", //     anon-executable counter refresh into meta (now unread by the public; see docs/25)
   "mg_prepare_account_deletion", // a person erasing their OWN account
   "mg_set_my_avatar", //          clearing their OWN avatar pointer
+  // 0126: a REFUSED call records itself (test_data_refusals + audit_log) and returns nothing else. Accounts without a
+  // role share one row per function per hour, so they cannot fill the tables. tests/test-data-registry-0126.test.ts.
+  "mg_test_data_status", "mg_test_data_create_manifest", "mg_test_data_manifest_items", "mg_test_data_enrol",
+  "mg_test_data_close_enrolment",
 ]);
 /** Set-returning functions that may return rows to a public persona (none today). */
 const MAY_RETURN_ROWS = new Set<string>();

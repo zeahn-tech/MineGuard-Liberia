@@ -39,6 +39,8 @@ async function owner<T = Record<string, unknown>[]>(run: Runner, sql: string) {
 }
 async function world<T>(fn: (run: Runner) => Promise<T>) {
   return withRole("postgres", null, async (run) => {
+    // 0125 protects developer accounts; these scenarios revoke or delete one on purpose, as the authorized owner
+    await run("select set_config('mg.developer_change_authorized', '1', true)");
     await run(`insert into auth.users (id, email, raw_user_meta_data) values
       ('${DEV}','dev@owner.test','{"name":"Dev Owner"}'), ('${PUB}','pub@example.test','{"name":"Pat Public"}')`);
     await run(`insert into public.platform_developers (user_id) values ('${DEV}')`);
