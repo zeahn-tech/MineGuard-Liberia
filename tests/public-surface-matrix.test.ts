@@ -82,8 +82,8 @@ const MAY_MUTATE = new Set([
   "mg_set_my_avatar", //          clearing their OWN avatar pointer
   // 0126: a REFUSED call records itself (test_data_refusals + audit_log) and returns nothing else. Accounts without a
   // role share one row per function per hour, so they cannot fill the tables. tests/test-data-registry-0126.test.ts.
-  "mg_test_data_status", "mg_test_data_create_manifest", "mg_test_data_manifest_items", "mg_test_data_enrol",
-  "mg_test_data_close_enrolment",
+  "mg_test_data_status", "mg_test_data_create_manifest", "mg_test_data_manifest_items", "mg_test_data_close_enrolment",
+  "mg_test_data_prepare", "mg_test_data_list", "mg_test_data_plan", "mg_test_data_enrol_selected", "mg_test_data_unenrol",
 ]);
 /** Set-returning functions that may return rows to a public persona (none today). */
 const MAY_RETURN_ROWS = new Set<string>();

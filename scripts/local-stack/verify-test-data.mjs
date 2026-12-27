@@ -10,6 +10,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const triggers = sql("select string_agg(t.tgname || ' on ' || t.tgrelid::regclass::text, '; ' order by 1) from pg_trigger t where t.tgname in ('platform_developers_protect','profiles_protect_developer','mfa_factors_protect_developer','test_data_enrolments_eligible','test_data_enrolments_append_only','test_data_manifests_append_only','test_data_manifest_items_append_only','protect_objects_delete') and t.tgenabled <> 'D'");
 check("all eight guard triggers exist and are enabled", triggers.split("; ").length === 8, triggers);
 
+// tick every eligible item of a preview, the way the screen does, and enrol it
+async function tickAll(token, id, phrase) {
+  const seqs = [];
+  for (let o = 0; ; o += 500) {
+    const page = (await rpc("mg_test_data_manifest_items", token, { p_manifest: id, p_offset: o, p_limit: 500 })).body;
+    seqs.push(...page.filter((i) => i.class === "include").map((i) => i.seq));
+    if (page.length < 500) break;
+  }
+  const res = await rpc("mg_test_data_enrol_selected", token, { p_manifest: id, p_seqs: seqs, p_phrase: phrase ?? `ENROL ${seqs.length} TEST RECORDS` });
+  return { ...res, ticked: seqs.length };
+}
+
 // ---- accounts, created through the real Auth service
 const dev1 = await L.signUp("dev.one@example.test", "Dev One"), dev2 = await L.signUp("dev.two@example.test", "Dev Two");
 const ministry = {};
@@ -65,7 +77,7 @@ check("developer with no factor: 403 MFA_REQUIRED", r.status === 403 && r.body.r
 check("...and the refusal is committed", count() === 1);
 r = await rpc("mg_test_data_create_manifest", company.token, { p_cutoff: past() });
 check("company admin: 403 FORBIDDEN", r.status === 403 && r.body.refused === "FORBIDDEN");
-r = await rpc("mg_test_data_enrol", ministry.admin.token, { p_manifest: crypto.randomUUID(), p_phrase: "x" });
+r = await rpc("mg_test_data_enrol_selected", ministry.admin.token, { p_manifest: crypto.randomUUID(), p_seqs: [1], p_phrase: "x" });
 check("Ministry admin: 403 FORBIDDEN", r.status === 403 && r.body.refused === "FORBIDDEN");
 for (let i = 0; i < 5; i++) await rpc("mg_test_data_status", company.token);
 check("accounts without a role are pooled: repeats raise one counter", sql(`select count(*)||'/'||sum(attempts) from public.test_data_refusals where actor_id='00000000-0000-0000-0000-000000000000' and function_name='status'`) === "1/5");
@@ -149,8 +161,8 @@ check("a developer's newer activity is not a false blocker", r.summary.blockers.
 sql(`insert into public.emergency_contacts (organization_id, name, phone) values ('${org}','Later','0770 000 003')`);
 r = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: cut })).body;
 check("a newer record under an older company blocks", r.summary.blockers.some((b) => b.table === "emergency_contacts"), JSON.stringify(r.summary.blockers));
-let e = await rpc("mg_test_data_enrol", D, { p_manifest: r.id, p_phrase: `ENROL ${r.item_count} TEST RECORDS` });
-check("...and enrolment is refused", e.status === 400 && /BLOCKED/.test(e.body.message));
+let e = await tickAll(D, r.id);
+check("...and enrolment is refused because the newer attached record cannot be ticked", e.status === 400 && /INCOMPLETE/.test(e.body.message), `${e.status} ${e.body.message}`);
 
 const classOf = (mf, name) => sql(`select class||':'||reason from public.test_data_manifest_items where manifest_id='${mf}' and kind='file' and record_key->>'name'='${name}'`);
 const probe = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() })).body;
@@ -162,9 +174,9 @@ for (const [label, name, want] of [["shared by two enrolled records", shared, "n
 sql("create table public.zz_unclassified (id int primary key)");
 const un = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() })).body;
 check("unclassified table is reported by the preview", un.summary.blockers.some((x) => x.reason === "unclassified table" && x.table === "zz_unclassified"), JSON.stringify(un.summary.blockers.filter((x) => x.reason === "unclassified table")));
-let z = await rpc("mg_test_data_enrol", D, { p_manifest: un.id, p_phrase: `ENROL ${un.item_count} TEST RECORDS` });
+let z = await tickAll(D, un.id);
 check("...and enrolment fails", z.status === 400 && /BLOCKED/.test(z.body.message), `${z.status} ${z.body.message}`);
-z = await rpc("mg_test_data_enrol", D, { p_manifest: probe.id, p_phrase: `ENROL ${probe.item_count} TEST RECORDS` });
+z = await tickAll(D, probe.id);
 check("...also for a preview made before the table existed", z.status === 400 && /BLOCKED/.test(z.body.message), `${z.status} ${z.body.message}`);
 check("...and nothing was enrolled", sql("select count(*) from public.test_data_enrolments") === "0");
 sql("drop table public.zz_unclassified");
@@ -173,13 +185,32 @@ sql("drop table public.zz_unclassified");
 const snap = () => sql("select (select count(*) from public.profiles)||','||(select count(*) from public.organizations)||','||(select count(*) from storage.objects)||','||(select count(*) from auth.users)");
 await sleep(400);
 const final = (await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() })).body, before = snap();
-e = await rpc("mg_test_data_enrol", D, { p_manifest: final.id, p_phrase: "ENROL" });
+e = await tickAll(D, final.id, "ENROL");
 check("wrong phrase refused", e.status === 400 && /CONFIRM/.test(e.body.message));
-e = await rpc("mg_test_data_enrol", D, { p_manifest: final.id, p_phrase: `ENROL ${final.item_count} TEST RECORDS` });
-check("enrolment succeeds with safeupdate loaded", e.status === 200 && e.body.enrolled === final.item_count, `${e.status} ${JSON.stringify(e.body).slice(0, 120)}`);
-check("registry matches the preview; application data unchanged", Number(sql("select count(*) from public.test_data_enrolments")) === final.item_count && snap() === before);
-e = await rpc("mg_test_data_create_manifest", D, { p_cutoff: past() });
-check("sealed: no second enrolment", e.status === 400 && /SEALED/.test(e.body.message));
+e = await tickAll(D, final.id);
+check("enrolling the ticked items succeeds", e.status === 200 && e.body.enrolled === e.ticked, `${e.status} ${JSON.stringify(e.body).slice(0, 120)}`);
+check("registry matches what was ticked; application data unchanged", Number(sql("select count(*) from public.test_data_enrolments")) === e.ticked && snap() === before, `${e.ticked}`);
+// ---- choose one company: what is attached is listed; a second batch and removal work
+const next = (await rpc("mg_test_data_prepare", D)).body;
+const group = async (table, enrolled) => (await rpc("mg_test_data_list", D, { p_manifest: next.id, p_table: table, p_enrolled: enrolled })).body;
+const listedOrg = (await group("organizations", true)).items[0];
+check("listed company is shown by name", listedOrg?.label === "Synthetic Mining Ltd", listedOrg?.label);
+const out = (await rpc("mg_test_data_plan", D, { p_manifest: next.id, p_seqs: [listedOrg.seq], p_remove: true })).body;
+let u = await rpc("mg_test_data_unenrol", D, { p_manifest: next.id, p_seqs: [listedOrg.seq], p_phrase: `REMOVE ${out.count} TEST RECORDS` });
+check("company and what travels with it can be taken off the list", u.status === 200 && u.body.removed === out.count && snap() === before, `${u.status} ${JSON.stringify(u.body)}`);
+// taking an attached record off takes the company off too, because the company cannot go without it
+const contact = (await group("emergency_contacts", true)).items[0];
+let u2 = await rpc("mg_test_data_enrol_selected", D, { p_manifest: next.id, p_seqs: [(await group("organizations", false)).items[0].seq], p_phrase: "ENROL 1 TEST RECORDS" });
+check("a company can be ticked again while everything attached is still listed", u2.status === 200, `${u2.status}`);
+const pair = (await rpc("mg_test_data_plan", D, { p_manifest: next.id, p_seqs: [contact.seq], p_remove: true })).body;
+u2 = await rpc("mg_test_data_unenrol", D, { p_manifest: next.id, p_seqs: [contact.seq], p_phrase: `REMOVE ${pair.count} TEST RECORDS` });
+check("removing an attached record removes its company too", u2.status === 200 && pair.count === 2, JSON.stringify(pair.extra?.map((i) => i.label)));
+const free = (await group("organizations", false)).items.find((i) => i.label === "Synthetic Mining Ltd");
+const plan = (await rpc("mg_test_data_plan", D, { p_manifest: next.id, p_seqs: [free.seq], p_remove: false })).body;
+u = await rpc("mg_test_data_enrol_selected", D, { p_manifest: next.id, p_seqs: [free.seq], p_phrase: "ENROL 1 TEST RECORDS" });
+check("ticking a company alone is refused while a record is attached and not ticked", u.status === 400 && /INCOMPLETE/.test(u.body.message), `${plan.extra.length} attached`);
+u = await rpc("mg_test_data_enrol_selected", D, { p_manifest: next.id, p_seqs: plan.all, p_phrase: `ENROL ${plan.count} TEST RECORDS` });
+check("...and accepted with it, as a later batch", u.status === 200 && u.body.enrolled === plan.count, `${u.status} ${JSON.stringify(u.body)}`);
 e = await rpc("mg_test_data_close_enrolment", D, { p_phrase: "CLOSE TEST DATA ENROLMENT" });
 check("close switch works with safeupdate loaded", e.status === 200, `${e.status}`);
 e = await rpc("mg_test_data_status", D);
