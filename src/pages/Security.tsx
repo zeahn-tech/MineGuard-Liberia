@@ -8,7 +8,7 @@
 //
 // HONEST SCOPE (docs/04 gap 2): TOTP authenticator apps only. Recovery
 // CODES and WebAuthn/phone factors are NOT implemented — a lost authenticator
-// is recovered through the program office (documented on-screen), because
+// is covered by a spare authenticator, else recovered through the program office (documented on-screen), because
 // account recovery for government accounts is an administrative process, not
 // a self-service loop.
 // ---------------------------------------------------------------------------
@@ -65,7 +65,8 @@ export default function SecurityPage() {
   const beginEnroll = async () => {
     setBusy(true);
     try {
-      const s = await mfaEnrollStart("Authenticator app");
+      // names must be unique per account, including ones left by a cancelled attempt
+      const s = await mfaEnrollStart(factors.length ? `Spare authenticator ${new Date().toISOString().slice(0, 19)}` : "Authenticator app");
       setStart(s);
       setEnrolling(true);
     } catch (err) {
@@ -98,7 +99,7 @@ export default function SecurityPage() {
     setBusy(true);
     try {
       await mfaUnenroll(factorId);
-      toast.success("Two-factor authentication removed.");
+      toast.success(factors.length > 1 ? "Authenticator removed." : "Two-factor authentication removed.");
       await refresh();
     } catch (err) {
       console.error("MFA unenroll error:", err);
@@ -249,10 +250,10 @@ export default function SecurityPage() {
               </Button>
             </>
           ) : (
-            !mfaActive && (
-              <Button className="w-full" disabled={busy || loading} onClick={() => void beginEnroll()}>
+            factors.length < 2 && (
+              <Button variant={mfaActive ? "outline" : "default"} className="w-full" disabled={busy || loading} onClick={() => void beginEnroll()}>
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" strokeWidth={1.5} />}
-                Set up authenticator app
+                {mfaActive ? "Add a spare authenticator" : "Set up authenticator app"}
               </Button>
             )
           )}
@@ -313,9 +314,9 @@ export default function SecurityPage() {
       </Card>
 
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Lost access to your authenticator? Contact the program office to have
-        the factor removed administratively — then sign in with your password
-        and enroll again. Assurance level now: {aal?.current ?? "—"}
+        Add a spare authenticator on a second device. If you lose one, sign in with a code from the other, then
+        remove the lost one here. Lost them all? Contact the program office to have them removed
+        administratively — then sign in with your password and enroll again. Assurance level now: {aal?.current ?? "—"}
         {aal?.next === "aal2" ? " (this account requires two factors)" : ""}.
       </p>
     </div>
