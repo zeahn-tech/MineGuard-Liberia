@@ -89,6 +89,9 @@ supabase.auth.onAuthStateChange((event, session: Session | null) => {
   // Set BEFORE setUserId so listeners that fire on an identity change already see the right value.
   currentIsAnonymous = session?.user?.is_anonymous === true;
   setUserId(session?.user?.id ?? null);
+  // The same person, now with a second factor. The database refused their profile until this moment, so the
+  // queries are waiting on a retry delay: re-read now, or the loading screen's reset signs them out.
+  if (event === "MFA_CHALLENGE_VERIFIED") bumpProfileVersion();
 });
 
 // supabase-js reads the URL during initialize(); getSession() resolves after it.
@@ -257,14 +260,24 @@ export async function mfaEnrollVerify(factorId: string, code: string): Promise<v
 }
 
 /** Sign-in second step: prove aal2 for the session that just passed the
- *  password step. Picks the account's verified TOTP factor, challenges it and
- *  verifies the 6-digit code. Resolves only when the code was accepted (the
+ *  password step. Challenges each verified TOTP factor in turn
+ *  until one accepts the 6-digit code. Resolves only when the code was accepted (the
  *  session is then aal2); throws MFA_INVALID_CODE / MFA_NOT_ENROLLED otherwise. */
 export async function mfaSignInVerify(code: string): Promise<void> {
-  const factors = await mfaListFactors();
-  const factor = factors.find((f) => f.status === "verified");
-  if (!factor) throw new Error("MFA_NOT_ENROLLED");
-  await mfaEnrollVerify(factor.id, code);
+  const verified = (await mfaListFactors()).filter((f) => f.status === "verified");
+  if (!verified.length) throw new Error("MFA_NOT_ENROLLED");
+  // The code may come from any enrolled authenticator, such as the spare after a phone is lost.
+  let rejected: unknown;
+  for (const factor of verified) {
+    try {
+      await mfaEnrollVerify(factor.id, code);
+      return;
+    } catch (err) {
+      if (!(err instanceof Error && err.message.includes("MFA_INVALID_CODE"))) throw err;
+      rejected = err;
+    }
+  }
+  throw rejected;
 }
 
 /** Remove a factor entirely (requires an aal2 session in GoTrue). */
