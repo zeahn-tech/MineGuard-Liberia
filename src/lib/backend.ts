@@ -2764,7 +2764,9 @@ export interface TestDataStatus {
   refusals: { email: string | null; function_name: string; reason: string; attempts: number; last_at: string }[];
   developers: { email: string; active: boolean; confirmed: boolean; mfa: boolean }[];
 }
-export interface TestDataItem { seq: number; kind: string; item_table: string; record_key: Record<string, string>; class: string; reason: string | null }
+export interface TestDataItem { seq: number; kind: string; item_table: string; label: string; detail: string; class: string; enrolled: boolean }
+export interface TestDataPage { total: number; seqs: number[]; items: TestDataItem[] }
+export interface TestDataPlan { count: number; all: number[]; extra: TestDataItem[] }
 
 async function testDataRpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
   await requireAuthed(true);
@@ -3512,10 +3514,16 @@ export const api = {
    *  These calls record which data is test data. None of them removes anything. */
   testData: {
     status: () => testDataRpc<TestDataStatus>("mg_test_data_status"),
-    createManifest: (cutoffIso: string) => testDataRpc<TestDataManifest>("mg_test_data_create_manifest", { p_cutoff: cutoffIso }),
-    items: (manifestId: string, offset: number) =>
-      testDataRpc<TestDataItem[]>("mg_test_data_manifest_items", { p_manifest: manifestId, p_offset: offset, p_limit: 100 }),
-    enrol: (manifestId: string, phrase: string) => testDataRpc<{ enrolled: number }>("mg_test_data_enrol", { p_manifest: manifestId, p_phrase: phrase }),
+    /** A fresh snapshot of everything that could be ticked. */
+    prepare: () => testDataRpc<TestDataManifest>("mg_test_data_prepare"),
+    list: (manifestId: string, table: string, enrolled: boolean, offset: number) =>
+      testDataRpc<TestDataPage>("mg_test_data_list", { p_manifest: manifestId, p_table: table, p_enrolled: enrolled, p_offset: offset, p_limit: 50 }),
+    plan: (manifestId: string, seqs: number[], remove: boolean) =>
+      testDataRpc<TestDataPlan>("mg_test_data_plan", { p_manifest: manifestId, p_seqs: seqs, p_remove: remove }),
+    enrol: (manifestId: string, seqs: number[], phrase: string) =>
+      testDataRpc<{ enrolled: number }>("mg_test_data_enrol_selected", { p_manifest: manifestId, p_seqs: seqs, p_phrase: phrase }),
+    unenrol: (manifestId: string, seqs: number[], phrase: string) =>
+      testDataRpc<{ removed: number }>("mg_test_data_unenrol", { p_manifest: manifestId, p_seqs: seqs, p_phrase: phrase }),
     close: (phrase: string) => testDataRpc<null>("mg_test_data_close_enrolment", { p_phrase: phrase }),
   },
 

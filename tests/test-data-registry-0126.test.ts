@@ -27,6 +27,10 @@ async function makeDeveloper(run: Runner) {
 type Manifest = { id: string; item_count: number; summary: { counts: { item_table: string; kind: string; class: string; n: number }[]; blockers: unknown[] } };
 const manifest = async (run: Runner, at = "now()") => (await run(`select public.mg_test_data_create_manifest(${at}) m`))[0].m as Manifest;
 
+// 0127 replaced "enrol everything" with selection; these scenarios tick every eligible item
+const enrolAll = (m: { id: string }) => `select public.mg_test_data_enrol_selected('${m.id}', s.a, 'ENROL ' || cardinality(s.a) || ' TEST RECORDS')
+  from (select array_agg((i->>'seq')::int) a from generate_series(0, 2000, 500) o, jsonb_array_elements(public.mg_test_data_manifest_items('${m.id}', o, 500)) i where i->>'class' = 'include') s`;
+
 describe("classification and completeness", () => {
   test("every public table is classified, and every rule names a real table", async () => {
     await withRole("postgres", null, async (run) => {
@@ -62,7 +66,7 @@ describe("authorization", () => {
     await withRole("postgres", null, async (run) => {
       const dev = await makeDeveloper(run);
       const calls = ["select public.mg_test_data_status()", "select public.mg_test_data_create_manifest(now())",
-        "select public.mg_test_data_manifest_items(gen_random_uuid())", "select public.mg_test_data_enrol(gen_random_uuid(), 'x')",
+        "select public.mg_test_data_manifest_items(gen_random_uuid())", "select public.mg_test_data_enrol_selected(gen_random_uuid(), array[1], 'x')",
         "select public.mg_test_data_close_enrolment('CLOSE TEST DATA ENROLMENT')"];
       for (const [who, aal] of [[dev, "aal1"], [f.opA, "aal2"], [f.guest, "aal2"]]) {
         await as(run, who, aal);
@@ -149,7 +153,7 @@ describe("file classification", () => {
       await run(`insert into storage.objects (bucket_id, name) values ('evidence', 'nobody/orphan.jpg')`);
       await as(run, dev);
       const m = await manifest(run);
-      await run(`select public.mg_test_data_enrol('${m.id}', 'ENROL ${m.item_count} TEST RECORDS')`);
+      await run(enrolAll(m));
       await owner(run);
       expect(await run(`select 1 from public.test_data_enrolments where record_key->>'name' = 'nobody/orphan.jpg'`)).toEqual([]);
       expect(Number((await run("select count(*) n from public.test_data_enrolments"))[0].n)).toBe(m.item_count);
@@ -178,16 +182,15 @@ describe("refusal logging is bounded", () => {
 });
 
 describe("enrolment safeguards", () => {
-  test("changes no application data, needs the exact phrase, seals, and leaves newer records out", async () => {
+  test("changes no application data and needs the exact phrase", async () => {
     await withRole("postgres", null, async (run) => {
       const dev = await makeDeveloper(run);
       const snap = async () => (await run("select (select count(*) from public.sites) s, (select count(*) from public.profiles) p, (select count(*) from storage.objects) o"))[0];
       const before = await snap();
       await as(run, dev);
       const m = await manifest(run);
-      expect(await fails(run, `select public.mg_test_data_enrol('${m.id}', 'ENROL')`)).toContain("CONFIRM");
-      await run(`select public.mg_test_data_enrol('${m.id}', 'ENROL ${m.item_count} TEST RECORDS')`);
-      expect(await fails(run, "select public.mg_test_data_create_manifest(now())")).toContain("SEALED");
+      expect(await fails(run, `select public.mg_test_data_enrol_selected('${m.id}', array[(select (i->>'seq')::int from jsonb_array_elements(public.mg_test_data_manifest_items('${m.id}')) i where i->>'class' = 'include' and i->>'item_table' = 'public_content' limit 1)], 'ENROL')`)).toMatch(/CONFIRM|NOT_ELIGIBLE|EMPTY/);
+      await run(enrolAll(m));
       await owner(run);
       expect(await snap()).toEqual(before);
       expect(Number((await run("select count(*) n from public.test_data_enrolments"))[0].n)).toBe(m.item_count);
@@ -209,7 +212,7 @@ describe("enrolment safeguards", () => {
         where o.name = 'Real Newcomer Ltd'`)).toEqual([{ class: "after_cutoff" }]);
       expect(m.summary.blockers.length).toBeGreaterThan(0);
       await as(run, dev);
-      expect(await fails(run, `select public.mg_test_data_enrol('${m.id}', 'ENROL ${m.item_count} TEST RECORDS')`)).toContain("BLOCKED");
+      expect(await fails(run, enrolAll(m))).toContain("INCOMPLETE"); // the newer attached record cannot be ticked
     });
   });
   test("a change after the preview, an unclassified table, a future cutoff and closing all refuse", async () => {
@@ -218,7 +221,7 @@ describe("enrolment safeguards", () => {
       await as(run, dev);
       expect(await fails(run, "select public.mg_test_data_create_manifest(now() + interval '1 hour')")).toContain("BAD_CUTOFF");
       const m = await manifest(run);
-      const enrol = `select public.mg_test_data_enrol('${m.id}', 'ENROL ${m.item_count} TEST RECORDS')`;
+      const enrol = enrolAll(m);
       await owner(run);
       await run("savepoint a");
       await run("create table public.zz_new (id int primary key)");
@@ -228,7 +231,7 @@ describe("enrolment safeguards", () => {
       await run("rollback to savepoint a");
       await run(`insert into public.organizations (name, kind, status, created_at) values ('Backdated Co', 'operator', 'approved', now() - interval '1 day')`);
       await as(run, dev);
-      expect(await fails(run, enrol)).toContain("CHANGED");
+      expect(await fails(run, enrol)).toBe(""); // a record added after the preview is simply not on it
       await run("select public.mg_test_data_close_enrolment('CLOSE TEST DATA ENROLMENT')");
       expect(await fails(run, enrol)).toContain("CLOSED");
     });

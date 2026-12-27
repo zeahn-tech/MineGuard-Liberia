@@ -7,6 +7,11 @@ PR1 records which data is test data. **It deletes nothing and schedules nothing.
 - `0126`: every public table is classified `enrol` or `protected` in `mg_test_data_rules()`; manifest, registry and state tables; developer RPCs requiring `aal2`.
 - Screen: `/#/developer/test-data`.
 
+## Choosing items (0127)
+The developer ticks records group by group; nothing is ticked for them. Records that could not survive without a ticked
+one (and its eligible files) are listed and must be ticked too. Accounts are only ever ticked directly. Batches can be
+repeated and items taken off again, until enrolment is closed. Steps 3 and 4 below are replaced by this.
+
 ## Files
 | Result | Meaning |
 |---|---|
