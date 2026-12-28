@@ -69,6 +69,7 @@ jobs:
     # Not configured -> skip cleanly rather than fail every night.
     if: ${{ needs.config.outputs.enabled == 'true' }}
     runs-on: ubuntu-latest
+    environment: production-backup
     timeout-minutes: 30
     steps:
       - name: Checkout
