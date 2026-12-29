@@ -142,6 +142,17 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     run();
     expect(readFileSync(join(dir, "server.log"), "utf8")).not.toContain("LOG:  statement:");
   });
+  test("a stalled client call is cut off and reported", () => {
+    const r = run({ PREFLIGHT_CALL_TIMEOUT: "2" }, stub("pg_dump", "exec sleep 30"));
+    expect(r.out).toContain("FAIL import-pg_dump-connection category=timeout");
+    expect(r.code).toBe(1);
+  });
+  test("cancellation still removes temporary files", () => {
+    // The stub signals the script itself, as a cancelled job would.
+    const r = run({}, stub("pg_dump", `kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; exit 0`));
+    expect(r.code).toBe(130);
+    expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+  });
   test("leaves no temporary files behind", () => {
     run();
     expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);

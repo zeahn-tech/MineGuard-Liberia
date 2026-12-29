@@ -18,13 +18,14 @@ set -uo pipefail
 set +x
 umask 077
 
-TMP="$(mktemp -d)"
+TMP="$(mktemp -d 2>/dev/null)" || { echo "FAIL setup category=no-temp-dir"; echo "RESULT FAIL"; exit 1; }
 EXP_PID=""
 cleanup() {
   [ -n "$EXP_PID" ] && kill -9 "$EXP_PID" 2>/dev/null
   rm -rf "$TMP"
 }
 trap cleanup EXIT
+trap 'exit 130' INT TERM HUP # a cancelled job still runs the cleanup
 trap '' PIPE # a dead exporter must be reported, not kill the script silently
 exec 2>"$TMP/shell.err"
 
@@ -34,6 +35,8 @@ RELEASE_WAIT="${PREFLIGHT_RELEASE_WAIT:-30}"
 # heartbeat must be well under the exporter's 180s idle-in-transaction timeout.
 HOLD="${PREFLIGHT_HOLD_SECONDS:-300}"
 HEARTBEAT="${PREFLIGHT_HEARTBEAT_SECONDS:-30}"
+# Client-side limit on every one-shot call, in case the pooler stops answering.
+CALL_TIMEOUT="${PREFLIGHT_CALL_TIMEOUT:-60}"
 
 say() {
   echo "$1"
@@ -55,8 +58,20 @@ category() {
   else echo unexpected; fi
 }
 
+# Run a client with a time limit; a timeout is recorded in the private error stream.
+bounded() {
+  timeout -k 5 "$CALL_TIMEOUT" "$@"
+  local rc=$?
+  [ "$rc" -eq 124 ] && echo 'statement timeout' >&2
+  return "$rc"
+}
+
 # One-shot session. Prints query results; errors go to the named file.
-q() { psql -X -q -tA -v ON_ERROR_STOP=1 2>"$TMP/$1" -f -; }
+q() { bounded psql -X -q -tA -v ON_ERROR_STOP=1 -f - 2>"$TMP/$1"; }
+
+dump_with_snapshot() {
+  bounded pg_dump --snapshot="$SNAP" --lock-wait-timeout=15000 --schema-only --schema=public --no-owner -f /dev/null 2>"$TMP/$1"
+}
 
 # --- exporter: one long-lived session ------------------------------------------
 # ask <sql>: run in the exporter session, result lines in $REPLY_TEXT
@@ -98,8 +113,11 @@ commit;
 SQL
 }
 
-for t in psql pg_dump; do command -v "$t" >/dev/null || fail tools missing; done
-[[ "$HOLD" =~ ^[0-9]+$ && "$HEARTBEAT" =~ ^[1-9][0-9]*$ ]] || fail configuration invalid
+for t in psql pg_dump timeout; do command -v "$t" >/dev/null || fail tools missing; done
+for n in "$HEARTBEAT" "$CALL_TIMEOUT" "$RELEASE_WAIT"; do
+  [[ "$n" =~ ^[1-9][0-9]{0,3}$ ]] || fail configuration invalid
+done
+[[ "$HOLD" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail configuration invalid
 [ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
 
 recovery="$(echo 'select pg_is_in_recovery();' | q connect.err)" || fail connect "$(category "$TMP/connect.err")"
@@ -124,7 +142,7 @@ a="$(import_sql | q a.err)" || fail import-inventory-connection "$(category "$TM
 [ "${a##*|}" != "$EXP_BACKEND" ] || fail import-inventory-connection same-backend
 pass import-inventory-connection
 
-pg_dump --snapshot="$SNAP" --schema-only --schema=public --no-owner -f /dev/null 2>"$TMP/dump.err" \
+dump_with_snapshot dump.err \
   || fail import-pg_dump-connection "$(category "$TMP/dump.err")"
 pass import-pg_dump-connection
 
@@ -154,7 +172,7 @@ pass usable-after-hold
 ask "rollback;" || fail early-end-rollback exporter-lost
 if import_sql | q r.err >/dev/null; then fail early-end-rollback still-importable; fi
 [ "$(category "$TMP/r.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/r.err")"
-if pg_dump --snapshot="$SNAP" --schema-only --schema=public -f /dev/null 2>"$TMP/rd.err"; then fail early-end-rollback still-importable; fi
+if dump_with_snapshot rd.err; then fail early-end-rollback still-importable; fi
 [ "$(category "$TMP/rd.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/rd.err")"
 close_exporter
 pass early-end-rollback
