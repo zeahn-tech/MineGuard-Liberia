@@ -12,8 +12,12 @@
 # It is NOT strictly read-only in the broadest database sense:
 #   * pg_current_xact_id() consumes one transaction ID, so that a session which
 #     did not import the snapshot is guaranteed to see a different state;
-#   * holding a snapshot for the hold period delays vacuum cleanup meanwhile,
-#     and pg_dump takes brief ACCESS SHARE locks.
+#   * holding a snapshot for the hold period delays vacuum cleanup meanwhile.
+#
+# Meant to run as a temporary login role with no grants. pg_dump therefore excludes
+# every relation, so it locks no table and needs no table privilege. "No grants" is
+# not "no access": the role still has whatever PUBLIC has, which with pg_net includes
+# the queued HTTP requests. Drop the role once the preflight has passed.
 #
 # The hostname and port only express the intended connection. A passing run shows
 # that snapshot sharing worked over it; it does not prove which pooler mode served it.
@@ -80,7 +84,7 @@ bounded() {
 q() { bounded psql -X -q -tA -v ON_ERROR_STOP=1 -f - 2>"$TMP/$1"; }
 
 dump_with_snapshot() {
-  bounded pg_dump --snapshot="$SNAP" --lock-wait-timeout=15000 --schema-only --schema=public --no-owner -f /dev/null 2>"$TMP/$1"
+  bounded pg_dump --snapshot="$SNAP" --lock-wait-timeout=15000 --schema-only --schema=public --exclude-table='*.*' --no-owner -f /dev/null 2>"$TMP/$1"
 }
 
 # --- exporter: one long-lived session ------------------------------------------

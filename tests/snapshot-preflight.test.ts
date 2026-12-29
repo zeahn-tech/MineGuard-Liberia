@@ -34,13 +34,17 @@ describe("snapshot preflight workflow", () => {
   });
   test("host and user come only from masked secrets; TLS cannot be weakened", () => {
     expect(wf).toContain("PGHOST: ${{ secrets.SUPABASE_DB_HOST }}");
-    expect(wf).toContain("PGUSER: ${{ secrets.SUPABASE_DB_USER }}");
+    expect(wf).toContain("PGUSER: ${{ secrets.SUPABASE_PREFLIGHT_DB_USER }}");
+    expect(wf).toContain("PGPASSWORD: ${{ secrets.SUPABASE_PREFLIGHT_DB_PASSWORD }}");
+    // No administrator secret, and no expression that could fall back to one.
+    expect(wf).not.toMatch(/secrets\.SUPABASE_DB_(USER|PASSWORD)|SUPABASE_DB_URL|toJSON|secrets\[/);
+    expect(wf.match(/\$\{\{[^}]*\|\|[^}]*\}\}/)).toBeNull();
     expect(wf).not.toMatch(/vars\.SUPABASE_DB_(HOST|USER)/);
     expect(wf).not.toMatch(/PGSSLMODE|sslmode/);
     expect(readFileSync(SCRIPT, "utf8").match(/PGSSLMODE=\S+/g)).toEqual(["PGSSLMODE=verify-full"]);
   });
   test("production keeps the five-minute default hold", () => {
-    expect(wf).not.toContain("PREFLIGHT_");
+    expect(wf).not.toMatch(/PREFLIGHT_(HOLD|HEARTBEAT|CALL|RELEASE)/);
     const script = readFileSync(SCRIPT, "utf8");
     expect(script).toContain('HOLD="${PREFLIGHT_HOLD_SECONDS:-300}"');
     expect(script).toContain('HEARTBEAT="${PREFLIGHT_HEARTBEAT_SECONDS:-30}"');
@@ -63,7 +67,7 @@ describe("snapshot preflight configuration guard", () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
   const good = () => ({
     PGHOST: "aws-0-test-1.pooler.supabase.com",
-    PGUSER: "postgres.abcdefghijklmnopqrst",
+    PGUSER: "mg_preflight.abcdefghijklmnopqrst",
     PGPASSWORD: "CANARY-pw",
     DB_CA_CERT: ca,
   });
@@ -76,6 +80,32 @@ describe("snapshot preflight configuration guard", () => {
   test("a complete configuration reaches the script with the CA file", () => {
     expect(run(good()).out).toContain("REACHED with-ca");
   });
+  // Fill the step's env block the way GitHub would, from a given set of secrets.
+  const fromSecrets = (secrets: Record<string, string>) =>
+    Object.fromEntries(
+      [...wf.matchAll(/^ {10}(\w+): \$\{\{ (secrets|vars)\.(\w+) \}\}$/gm)].map(([, key, kind, name]) => [
+        key,
+        kind === "vars" ? ca : (secrets[name] ?? ""),
+      ]),
+    );
+  const admin = {
+    SUPABASE_DB_HOST: "aws-0-test-1.pooler.supabase.com",
+    SUPABASE_DB_USER: "postgres.abcdefghijklmnopqrst",
+    SUPABASE_DB_PASSWORD: "CANARY-admin",
+  };
+  const dedicated = {
+    SUPABASE_PREFLIGHT_DB_USER: "mg_preflight.abcdefghijklmnopqrst",
+    SUPABASE_PREFLIGHT_DB_PASSWORD: "CANARY-dedicated",
+  };
+  test("both dedicated credentials present: proceeds", () => {
+    expect(run(fromSecrets({ ...admin, ...dedicated })).out).toContain("REACHED");
+  });
+  test.each(Object.keys(dedicated))("without %s it fails closed even though admin secrets exist", (name) => {
+    const r = run(fromSecrets({ ...admin, ...dedicated, [name]: "" }));
+    expect(r.out).toBe("FAIL configuration category=missing\nRESULT FAIL\n");
+    expect(r.code).toBe(1);
+  });
+
   test.each([
     [{ PGHOST: "" }, "missing"],
     [{ PGUSER: "" }, "missing"],
@@ -84,6 +114,9 @@ describe("snapshot preflight configuration guard", () => {
     [{ PGHOST: "evil.example,aws-0.pooler.supabase.com" }, "not-session-pooler"],
     [{ PGHOST: "aws-0.pooler.supabase.com.evil.example" }, "not-session-pooler"],
     [{ PGUSER: "postgres" }, "unexpected-user"],
+    [{ PGUSER: "postgres.abcdefghijklmnopqrst" }, "unexpected-user"],
+    [{ PGUSER: "mg_preflight" }, "unexpected-user"],
+    [{ PGUSER: "mg_preflight_admin.abcdefghijklmnopqrst" }, "unexpected-user"],
     [{ DB_CA_CERT: "" }, "missing-ca"],
     [{ DB_CA_CERT: "not a certificate" }, "invalid-ca"],
   ])("refuses %o", (change, category) => {
@@ -116,6 +149,11 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
       expect(start.status).toBe(0);
     };
     serve(join(dir, "data"), PORT, `-c ssl=on -c ssl_cert_file=${dir}/server.crt -c ssl_key_file=${dir}/server.key`);
+    // Something to lock in public, and the login role exactly as proposed: no grants.
+    admin(`create table public.app(id int); alter table public.app enable row level security;
+           create view public.app_view as select 1 as x; create sequence public.app_seq;
+           create role mg_preflight login noinherit connection limit 5 password '${PASSWORD}';
+           alter role mg_preflight set default_transaction_read_only = on`);
     expect(spawnSync(tool("initdb"), ["-D", join(dir, "plain"), "-U", "postgres", "--auth=scram-sha-256", `--pwfile=${join(dir, "pw")}`]).status).toBe(0);
     serve(join(dir, "plain"), PLAIN_PORT, "-c ssl=off");
   });
@@ -123,6 +161,13 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     for (const data of ["data", "plain"]) spawnSync(tool("pg_ctl"), ["-D", join(dir, data), "-m", "immediate", "stop"]);
     rmSync(dir, { recursive: true, force: true });
   });
+
+  /** Run SQL as the test cluster's superuser. */
+  function admin(sql: string): string {
+    const r = spawnSync(tool("psql"), ["-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1", "-h", dir, "-p", String(PORT), "-U", "postgres", "-d", "postgres", "-c", sql], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
+    expect(r.status).toBe(0);
+    return r.stdout.trim();
+  }
 
   /** Put a wrapper for one client tool first on PATH. */
   function stub(name: "psql" | "pg_dump", body: string): string {
@@ -134,7 +179,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   function environment(env: Record<string, string> = {}, first?: string): Record<string, string> {
     return {
       PATH: [first, BIN, process.env.PATH].filter(Boolean).join(":"),
-      PGHOST: "localhost", PGPORT: String(PORT), PGUSER: "postgres", PGPASSWORD: PASSWORD, PGDATABASE: "postgres",
+      PGHOST: "localhost", PGPORT: String(PORT), PGUSER: "mg_preflight", PGPASSWORD: PASSWORD, PGDATABASE: "postgres",
       PGSSLROOTCERT: join(dir, "ca.crt"),
       GITHUB_STEP_SUMMARY: join(dir, "summary.md"), PREFLIGHT_RELEASE_WAIT: "5", PREFLIGHT_HOLD_SECONDS: "2", PREFLIGHT_HEARTBEAT_SECONDS: "1", TMPDIR: dir,
       ...env,
@@ -160,6 +205,15 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(r.out.match(/^PASS /gm)?.length).toBe(10);
     expect(r.out).toContain("RESULT PASS");
     expect(r.code).toBe(0);
+  });
+  test("the role that passed has no grants, attributes or memberships", () => {
+    expect(admin(`select rolsuper or rolcreaterole or rolcreatedb or rolbypassrls or rolreplication from pg_roles where rolname = 'mg_preflight'`)).toBe("f");
+    expect(admin(`select count(*) from pg_auth_members where member = 'mg_preflight'::regrole`)).toBe("0");
+    expect(admin(`select has_table_privilege('mg_preflight', 'public.app', 'select')`)).toBe("f");
+  });
+  test("without the table exclusion the restricted role is refused", () => {
+    const d = stub("pg_dump", `args=(); for x in "$@"; do [[ $x == --exclude-table=* ]] || args+=("$x"); done; exec "$REAL" "\${args[@]}"`);
+    expect(run({}, d).out).toContain("FAIL import-pg_dump-connection category=permission");
   });
   test("wrong password", () => {
     const r = run({ PGPASSWORD: "CANARY-wrong" });
@@ -208,8 +262,9 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(run({ PREFLIGHT_HEARTBEAT_SECONDS: "0" }).out).toContain("FAIL configuration category=invalid");
   });
   test("runs no data-changing or schema-changing statement", () => {
-    run();
-    expect(readFileSync(join(dir, "data.log"), "utf8")).not.toContain("LOG:  statement:");
+    const before = readFileSync(join(dir, "data.log"), "utf8").length; // skip the fixture setup
+    expect(run().code).toBe(0);
+    expect(readFileSync(join(dir, "data.log"), "utf8").slice(before)).not.toContain("LOG:  statement:");
   });
   test("a stalled client call is cut off and reported", () => {
     const r = run({ PREFLIGHT_CALL_TIMEOUT: "2" }, stub("pg_dump", "exec sleep 30"));

@@ -37,19 +37,21 @@ jobs:
 
       # Host and user are environment SECRETS here so that GitHub masks them in the
       # step header. The CA certificate is public, so it is an environment variable.
+      # The login is a temporary, dedicated role with its own secret names, so a
+      # missing secret can never fall back to the administrator's credentials.
       - name: Snapshot sharing through the session pooler
         env:
           PGHOST: ${{ secrets.SUPABASE_DB_HOST }}
           PGPORT: "5432"
-          PGUSER: ${{ secrets.SUPABASE_DB_USER }}
-          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGUSER: ${{ secrets.SUPABASE_PREFLIGHT_DB_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_PREFLIGHT_DB_PASSWORD }}
           PGDATABASE: postgres
           DB_CA_CERT: ${{ vars.SUPABASE_DB_CA_CERT }}
         run: |
           refuse() { echo "FAIL configuration category=$1"; echo "RESULT FAIL"; exit 1; }
           [ -n "$PGHOST" ] && [ -n "$PGUSER" ] && [ -n "$PGPASSWORD" ] || refuse missing
           [[ "$PGHOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.pooler\.supabase\.com$ ]] || refuse not-session-pooler
-          [[ "$PGUSER" =~ ^postgres\.[a-z0-9]{20}$ ]] || refuse unexpected-user
+          [[ "$PGUSER" =~ ^mg_preflight\.[a-z0-9]{20}$ ]] || refuse unexpected-user
           [ -n "$DB_CA_CERT" ] || refuse missing-ca
           export PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.crt"
           trap 'rm -f "$PGSSLROOTCERT"' EXIT
