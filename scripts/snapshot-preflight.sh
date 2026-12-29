@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Read-only check that an exported PostgreSQL snapshot can be shared across
 # separate connections (e.g. through a session-mode pooler).
-# Connection comes from libpq variables: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE.
+# Connection comes from libpq variables: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE
+# and PGSSLROOTCERT (the server's CA certificate file). TLS is always verify-full:
+# encrypted, chain checked against that CA, and the host name must match. There is
+# no fallback, and any PGSSLMODE from the caller is overridden.
 # Output is fixed PASS/FAIL lines only: never ids, hosts, users or database messages.
 #
 # No application table or record is read or modified: the only statements are
@@ -18,9 +21,15 @@ set -uo pipefail
 set +x
 umask 077
 
+# Nothing inherited may weaken or redirect the connection.
+unset PGSERVICE PGSERVICEFILE PGHOSTADDR PGOPTIONS PGSSLCRL PGSSLCRLDIR PGREQUIRESSL
+export PGSSLMODE=verify-full PGGSSENCMODE=disable
+
 TMP="$(mktemp -d 2>/dev/null)" || { echo "FAIL setup category=no-temp-dir"; echo "RESULT FAIL"; exit 1; }
 EXP_PID=""
+SLEEP_PID=""
 cleanup() {
+  [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null
   [ -n "$EXP_PID" ] && kill -9 "$EXP_PID" 2>/dev/null
   rm -rf "$TMP"
 }
@@ -48,7 +57,8 @@ fail() { say "FAIL $1 category=$2"; say "RESULT FAIL"; exit 1; }
 
 # Map a private error file to a fixed category. The file itself is never printed.
 category() {
-  if grep -qiE 'password authentication failed|no password supplied|tenant or user not found' "$1"; then echo auth
+  if grep -qiE 'certificate|does not match host name|does not support SSL|SSL error|sslrootcert' "$1"; then echo tls
+  elif grep -qiE 'password authentication failed|no password supplied|tenant or user not found' "$1"; then echo auth
   elif grep -qiE 'could not connect|connection refused|could not translate host|timeout expired|connection to server .* failed' "$1"; then echo connect
   elif grep -qi 'server version mismatch' "$1"; then echo version
   elif grep -qi 'invalid snapshot identifier' "$1"; then echo snapshot-invalid
@@ -60,7 +70,7 @@ category() {
 
 # Run a client with a time limit; a timeout is recorded in the private error stream.
 bounded() {
-  timeout -k 5 "$CALL_TIMEOUT" "$@"
+  timeout --foreground -k 5 "$CALL_TIMEOUT" "$@"
   local rc=$?
   [ "$rc" -eq 124 ] && echo 'statement timeout' >&2
   return "$rc"
@@ -114,6 +124,10 @@ SQL
 }
 
 for t in psql pg_dump timeout; do command -v "$t" >/dev/null || fail tools missing; done
+# A Unix socket or a host list would sidestep certificate and host name checks.
+case "$PGHOST" in /* | @* | *,*) fail configuration invalid-host ;; esac
+[ -n "${PGSSLROOTCERT:-}" ] || fail configuration missing-ca
+[ -f "$PGSSLROOTCERT" ] && [ -s "$PGSSLROOTCERT" ] || fail configuration invalid-ca
 for n in "$HEARTBEAT" "$CALL_TIMEOUT" "$RELEASE_WAIT"; do
   [[ "$n" =~ ^[1-9][0-9]{0,3}$ ]] || fail configuration invalid
 done
@@ -155,7 +169,11 @@ pass exporter-held
 deadline=$((SECONDS + HOLD))
 while [ "$SECONDS" -lt "$deadline" ]; do
   left=$((deadline - SECONDS))
-  sleep $((left < HEARTBEAT ? left : HEARTBEAT))
+  # Waited for in the background so that a cancellation is handled immediately.
+  sleep $((left < HEARTBEAT ? left : HEARTBEAT)) &
+  SLEEP_PID=$!
+  wait "$SLEEP_PID"
+  SLEEP_PID=""
   ask "select 1;" && [ "$REPLY_TEXT" = 1 ] || fail hold exporter-lost
 done
 ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();" || fail hold exporter-lost

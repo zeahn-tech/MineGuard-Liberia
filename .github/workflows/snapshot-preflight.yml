@@ -35,17 +35,24 @@ jobs:
           sudo apt-get install -y -qq postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
+      # Host and user are environment SECRETS here so that GitHub masks them in the
+      # step header. The CA certificate is public, so it is an environment variable.
       - name: Snapshot sharing through the session pooler
         env:
-          PGHOST: ${{ vars.SUPABASE_DB_HOST }}
+          PGHOST: ${{ secrets.SUPABASE_DB_HOST }}
           PGPORT: "5432"
-          PGUSER: ${{ vars.SUPABASE_DB_USER }}
+          PGUSER: ${{ secrets.SUPABASE_DB_USER }}
           PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           PGDATABASE: postgres
-          PGSSLMODE: require
+          DB_CA_CERT: ${{ vars.SUPABASE_DB_CA_CERT }}
         run: |
-          case "$PGHOST" in
-            *.pooler.supabase.com) ;;
-            *) echo "FAIL configuration category=not-session-pooler"; echo "RESULT FAIL"; exit 1 ;;
-          esac
+          refuse() { echo "FAIL configuration category=$1"; echo "RESULT FAIL"; exit 1; }
+          [ -n "$PGHOST" ] && [ -n "$PGUSER" ] && [ -n "$PGPASSWORD" ] || refuse missing
+          [[ "$PGHOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.pooler\.supabase\.com$ ]] || refuse not-session-pooler
+          [[ "$PGUSER" =~ ^postgres\.[a-z0-9]{20}$ ]] || refuse unexpected-user
+          [ -n "$DB_CA_CERT" ] || refuse missing-ca
+          export PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.crt"
+          trap 'rm -f "$PGSSLROOTCERT"' EXIT
+          printf '%s\n' "$DB_CA_CERT" > "$PGSSLROOTCERT"
+          openssl x509 -in "$PGSSLROOTCERT" -noout -checkend 0 >/dev/null 2>&1 || refuse invalid-ca
           bash scripts/snapshot-preflight.sh

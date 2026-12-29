@@ -1,7 +1,7 @@
 // Behaviour tests for the read-only snapshot preflight, against a throwaway local cluster.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +17,7 @@ if (!runnable && process.env.GITHUB_ACTIONS) throw new Error("snapshot preflight
 
 const PASSWORD = "CANARY-password-9f3c";
 const PORT = 20000 + (process.pid % 20000);
+const PLAIN_PORT = PORT + 1; // a second server with TLS switched off
 
 describe("snapshot preflight workflow", () => {
   const wf = readFileSync(join(ROOT, ".github/workflows/snapshot-preflight.yml"), "utf8");
@@ -29,13 +30,66 @@ describe("snapshot preflight workflow", () => {
     expect(wf).not.toContain("SERVICE_ROLE");
     expect(wf).not.toContain("upload-artifact");
     expect(wf).toContain('PGPORT: "5432"');
-    expect(wf).toContain("*.pooler.supabase.com");
+    expect(wf).toContain("pooler\\.supabase\\.com$");
+  });
+  test("host and user come only from masked secrets; TLS cannot be weakened", () => {
+    expect(wf).toContain("PGHOST: ${{ secrets.SUPABASE_DB_HOST }}");
+    expect(wf).toContain("PGUSER: ${{ secrets.SUPABASE_DB_USER }}");
+    expect(wf).not.toMatch(/vars\.SUPABASE_DB_(HOST|USER)/);
+    expect(wf).not.toMatch(/PGSSLMODE|sslmode/);
+    expect(readFileSync(SCRIPT, "utf8").match(/PGSSLMODE=\S+/g)).toEqual(["PGSSLMODE=verify-full"]);
   });
   test("production keeps the five-minute default hold", () => {
     expect(wf).not.toContain("PREFLIGHT_");
     const script = readFileSync(SCRIPT, "utf8");
     expect(script).toContain('HOLD="${PREFLIGHT_HOLD_SECONDS:-300}"');
     expect(script).toContain('HEARTBEAT="${PREFLIGHT_HEARTBEAT_SECONDS:-30}"');
+  });
+});
+
+// Run the workflow's own shell block, with the database script replaced by a marker.
+describe("snapshot preflight configuration guard", () => {
+  const wf = readFileSync(join(ROOT, ".github/workflows/snapshot-preflight.yml"), "utf8");
+  const block = wf.slice(wf.lastIndexOf("        run: |\n") + 15).replace(/^ {10}/gm, "");
+  let dir = "";
+  let ca = "";
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), "pf-wf-"));
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "scripts/snapshot-preflight.sh"), 'echo "REACHED $(test -s "$PGSSLROOTCERT" && echo with-ca)"\n');
+    spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=test", "-keyout", join(dir, "k"), "-out", join(dir, "c")]);
+    ca = readFileSync(join(dir, "c"), "utf8");
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  const good = () => ({
+    PGHOST: "aws-0-test-1.pooler.supabase.com",
+    PGUSER: "postgres.abcdefghijklmnopqrst",
+    PGPASSWORD: "CANARY-pw",
+    DB_CA_CERT: ca,
+  });
+  const run = (env: Record<string, string>) => {
+    const r = spawnSync("bash", ["-e", "-c", block], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, RUNNER_TEMP: dir, ...env } });
+    expect(r.stdout + r.stderr).not.toContain("CANARY");
+    expect(existsSync(join(dir, "supabase-ca.crt"))).toBe(false);
+    return { code: r.status, out: r.stdout };
+  };
+  test("a complete configuration reaches the script with the CA file", () => {
+    expect(run(good()).out).toContain("REACHED with-ca");
+  });
+  test.each([
+    [{ PGHOST: "" }, "missing"],
+    [{ PGUSER: "" }, "missing"],
+    [{ PGPASSWORD: "" }, "missing"],
+    [{ PGHOST: "db.abcdefghijklmnopqrst.supabase.co" }, "not-session-pooler"],
+    [{ PGHOST: "evil.example,aws-0.pooler.supabase.com" }, "not-session-pooler"],
+    [{ PGHOST: "aws-0.pooler.supabase.com.evil.example" }, "not-session-pooler"],
+    [{ PGUSER: "postgres" }, "unexpected-user"],
+    [{ DB_CA_CERT: "" }, "missing-ca"],
+    [{ DB_CA_CERT: "not a certificate" }, "invalid-ca"],
+  ])("refuses %o", (change, category) => {
+    const r = run({ ...good(), ...change });
+    expect(r.out).toBe(`FAIL configuration category=${category}\nRESULT FAIL\n`);
+    expect(r.code).toBe(1);
   });
 });
 
@@ -48,11 +102,25 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     writeFileSync(join(dir, "pw"), PASSWORD);
     const init = spawnSync(tool("initdb"), ["-D", join(dir, "data"), "-U", "postgres", "--auth=scram-sha-256", `--pwfile=${join(dir, "pw")}`]);
     expect(init.status).toBe(0);
-    const start = spawnSync(tool("pg_ctl"), ["-D", join(dir, "data"), "-o", `-p ${PORT} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=mod`, "-l", join(dir, "server.log"), "-w", "start"]);
-    expect(start.status).toBe(0);
+    // A test CA and a server certificate valid for "localhost" only (not 127.0.0.1).
+    const ssl = (args: string[]) => expect(spawnSync("openssl", args, { cwd: dir }).status).toBe(0);
+    for (const ca of ["ca", "other-ca"]) {
+      ssl(["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${ca}`, "-keyout", `${ca}.key`, "-out", `${ca}.crt`]);
+    }
+    ssl(["req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-keyout", "server.key", "-out", "server.csr"]);
+    writeFileSync(join(dir, "san"), "subjectAltName=DNS:localhost\n");
+    ssl(["x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "san", "-out", "server.crt"]);
+    chmodSync(join(dir, "server.key"), 0o600);
+    const serve = (data: string, port: number, extra: string) => {
+      const start = spawnSync(tool("pg_ctl"), ["-D", data, "-o", `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=mod ${extra}`, "-l", `${data}.log`, "-w", "start"]);
+      expect(start.status).toBe(0);
+    };
+    serve(join(dir, "data"), PORT, `-c ssl=on -c ssl_cert_file=${dir}/server.crt -c ssl_key_file=${dir}/server.key`);
+    expect(spawnSync(tool("initdb"), ["-D", join(dir, "plain"), "-U", "postgres", "--auth=scram-sha-256", `--pwfile=${join(dir, "pw")}`]).status).toBe(0);
+    serve(join(dir, "plain"), PLAIN_PORT, "-c ssl=off");
   });
   afterAll(() => {
-    spawnSync(tool("pg_ctl"), ["-D", join(dir, "data"), "-m", "immediate", "stop"]);
+    for (const data of ["data", "plain"]) spawnSync(tool("pg_ctl"), ["-D", join(dir, data), "-m", "immediate", "stop"]);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -63,19 +131,19 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     chmodSync(join(d, name), 0o755);
     return d;
   }
+  function environment(env: Record<string, string> = {}, first?: string): Record<string, string> {
+    return {
+      PATH: [first, BIN, process.env.PATH].filter(Boolean).join(":"),
+      PGHOST: "localhost", PGPORT: String(PORT), PGUSER: "postgres", PGPASSWORD: PASSWORD, PGDATABASE: "postgres",
+      PGSSLROOTCERT: join(dir, "ca.crt"),
+      GITHUB_STEP_SUMMARY: join(dir, "summary.md"), PREFLIGHT_RELEASE_WAIT: "5", PREFLIGHT_HOLD_SECONDS: "2", PREFLIGHT_HEARTBEAT_SECONDS: "1", TMPDIR: dir,
+      ...env,
+    };
+  }
   function run(env: Record<string, string> = {}, first?: string) {
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "");
-    const r = spawnSync("bash", [SCRIPT], {
-      encoding: "utf8",
-      timeout: 60_000,
-      env: {
-        PATH: [first, BIN, process.env.PATH].filter(Boolean).join(":"),
-        PGHOST: "127.0.0.1", PGPORT: String(PORT), PGUSER: "postgres", PGPASSWORD: PASSWORD, PGDATABASE: "postgres",
-        GITHUB_STEP_SUMMARY: summary, PREFLIGHT_RELEASE_WAIT: "5", PREFLIGHT_HOLD_SECONDS: "2", PREFLIGHT_HEARTBEAT_SECONDS: "1", TMPDIR: dir,
-        ...env,
-      },
-    });
+    const r = spawnSync("bash", [SCRIPT], { encoding: "utf8", timeout: 60_000, env: environment(env, first) });
     const all = r.stdout + r.stderr + readFileSync(summary, "utf8");
     // Only fixed lines may ever reach the log or the run summary.
     for (const line of all.split("\n").filter(Boolean)) {
@@ -83,6 +151,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     }
     expect(all).not.toContain("CANARY");
     expect(all).not.toContain("127.0.0.1");
+    expect(all).not.toContain("localhost");
     return { code: r.status, out: r.stdout };
   }
 
@@ -140,7 +209,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   });
   test("runs no data-changing or schema-changing statement", () => {
     run();
-    expect(readFileSync(join(dir, "server.log"), "utf8")).not.toContain("LOG:  statement:");
+    expect(readFileSync(join(dir, "data.log"), "utf8")).not.toContain("LOG:  statement:");
   });
   test("a stalled client call is cut off and reported", () => {
     const r = run({ PREFLIGHT_CALL_TIMEOUT: "2" }, stub("pg_dump", "exec sleep 30"));
@@ -152,6 +221,44 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     const r = run({}, stub("pg_dump", `kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; exit 0`));
     expect(r.code).toBe(130);
     expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+  });
+  test("refuses a certificate from another authority", () => {
+    const r = run({ PGSSLROOTCERT: join(dir, "other-ca.crt") });
+    expect(r.out).toContain("FAIL connect category=tls");
+    expect(r.code).toBe(1);
+  });
+  test("refuses a certificate that does not match the host name", () => {
+    expect(run({ PGHOST: "127.0.0.1" }).out).toContain("FAIL connect category=tls");
+  });
+  test.each(["disable", "prefer", "require"])("never falls back to an unverified connection (PGSSLMODE=%s)", (mode) => {
+    expect(run({ PGPORT: String(PLAIN_PORT), PGSSLMODE: mode }).out).toContain("FAIL connect category=tls");
+    expect(run({ PGSSLROOTCERT: join(dir, "other-ca.crt"), PGSSLMODE: mode }).out).toContain("FAIL connect category=tls");
+  });
+  test.each([
+    [{ PGSSLROOTCERT: "" }, "missing-ca"],
+    [{ PGSSLROOTCERT: "system" }, "invalid-ca"],
+    [{ PGSSLROOTCERT: "/dev/null" }, "invalid-ca"],
+    [{ PGHOST: "/tmp" }, "invalid-host"],
+    [{ PGHOST: "localhost,127.0.0.1" }, "invalid-host"],
+  ])("refuses the setting %o", (env, category) => {
+    expect(run(env).out).toContain(`FAIL configuration category=${category}`);
+  });
+  test("cancellation during the hold exits at once and releases the database session", async () => {
+    writeFileSync(join(dir, "summary.md"), "");
+    const child = spawn("bash", [SCRIPT], { env: environment({ PREFLIGHT_HOLD_SECONDS: "60", PREFLIGHT_HEARTBEAT_SECONDS: "30" }) });
+    let out = "";
+    await new Promise<void>((ready) => child.stdout.on("data", (d) => { out += d; if (out.includes("PASS exporter-held")) ready(); }));
+    await Bun.sleep(300);
+    const sent = Date.now();
+    child.kill("SIGTERM");
+    const code = await new Promise((done) => child.on("close", done));
+    expect(code).toBe(130);
+    expect(Date.now() - sent).toBeLessThan(3000);
+    expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+    await Bun.sleep(500);
+    const left = spawnSync(tool("psql"), ["-X", "-tA", "-h", dir, "-p", String(PORT), "-U", "postgres", "-d", "postgres", "-c",
+      "select count(*) from pg_stat_activity where application_name = 'snapshot-preflight'"], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
+    expect(left.stdout.trim()).toBe("0");
   });
   test("leaves no temporary files behind", () => {
     run();
