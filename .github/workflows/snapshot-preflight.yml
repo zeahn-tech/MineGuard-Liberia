@@ -1,0 +1,47 @@
+name: Snapshot preflight (manual)
+
+# Read-only check that the session pooler can share an exported snapshot.
+# Manual only: no schedule, push or pull_request trigger. Runs from main only.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && github.repository == 'zeahn-tech/MineGuard-Liberia'
+    runs-on: ubuntu-latest
+    environment: production-backup
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+
+      - name: Snapshot sharing through the session pooler
+        env:
+          PGHOST: ${{ vars.SUPABASE_DB_HOST }}
+          PGPORT: "5432"
+          PGUSER: ${{ vars.SUPABASE_DB_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PGDATABASE: postgres
+          PGSSLMODE: require
+        run: |
+          case "$PGHOST" in
+            *.pooler.supabase.com) ;;
+            *) echo "FAIL configuration category=not-session-pooler"; echo "RESULT FAIL"; exit 1 ;;
+          esac
+          bash scripts/snapshot-preflight.sh

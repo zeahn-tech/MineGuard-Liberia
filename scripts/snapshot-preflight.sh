@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Read-only check that an exported PostgreSQL snapshot can be shared across
+# separate connections (e.g. through a session-mode pooler).
+# Connection comes from libpq variables: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE.
+# Output is fixed PASS/FAIL lines only: never ids, hosts, users or database messages.
+# The one side effect is that a single transaction ID is consumed (no data is written).
+set -uo pipefail
+set +x
+umask 077
+
+TMP="$(mktemp -d)"
+EXP_PID=""
+cleanup() {
+  [ -n "$EXP_PID" ] && kill -9 "$EXP_PID" 2>/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+trap '' PIPE # a dead exporter must be reported, not kill the script silently
+exec 2>"$TMP/shell.err"
+
+export PGCONNECT_TIMEOUT=15 PGAPPNAME=snapshot-preflight LC_ALL=C LC_MESSAGES=C
+RELEASE_WAIT="${PREFLIGHT_RELEASE_WAIT:-30}"
+
+say() {
+  echo "$1"
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- $1" >>"$GITHUB_STEP_SUMMARY"
+  return 0
+}
+pass() { say "PASS $1"; }
+fail() { say "FAIL $1 category=$2"; say "RESULT FAIL"; exit 1; }
+
+# Map a private error file to a fixed category. The file itself is never printed.
+category() {
+  if grep -qiE 'password authentication failed|no password supplied|tenant or user not found' "$1"; then echo auth
+  elif grep -qiE 'could not connect|connection refused|could not translate host|timeout expired|connection to server .* failed' "$1"; then echo connect
+  elif grep -qi 'server version mismatch' "$1"; then echo version
+  elif grep -qi 'invalid snapshot identifier' "$1"; then echo snapshot-invalid
+  elif grep -qiE 'permission denied|must be' "$1"; then echo permission
+  elif grep -qiE 'statement timeout|idle-in-transaction' "$1"; then echo timeout
+  elif grep -qiE 'server closed the connection|terminating connection' "$1"; then echo connection-lost
+  else echo unexpected; fi
+}
+
+# One-shot session. Prints query results; errors go to the named file.
+q() { psql -X -q -tA -v ON_ERROR_STOP=1 2>"$TMP/$1" -f -; }
+
+# --- exporter: one long-lived session ------------------------------------------
+# ask <sql>: run in the exporter session, result lines in $REPLY_TEXT
+ask() {
+  local line
+  REPLY_TEXT=""
+  printf '%s\n\\echo __END__\n' "$1" >&"${EXP_IN}" || return 1
+  while IFS= read -r -t 60 line <&"${EXP_OUT}"; do
+    [ "$line" = "__END__" ] && return 0
+    REPLY_TEXT+="${REPLY_TEXT:+$'\n'}$line"
+  done
+  return 1
+}
+open_exporter() {
+  coproc EXPC { exec psql -X -q -tA -v ON_ERROR_STOP=1 2>"$TMP/exporter.err"; }
+  EXP_PID=$EXPC_PID
+  exec {EXP_OUT}<&"${EXPC[0]}" {EXP_IN}>&"${EXPC[1]}"
+  ask "begin isolation level repeatable read read only;
+       set local statement_timeout = '60s';
+       set local idle_in_transaction_session_timeout = '180s';" || return 1
+  ask "select pg_export_snapshot();" || return 1
+  SNAP="$REPLY_TEXT"
+  [[ "$SNAP" =~ ^[0-9A-Fa-f-]+$ ]]
+}
+close_exporter() {
+  printf '\\q\n' >&"${EXP_IN}" || true # end-of-input alone never arrives: bash keeps its own copy of the pipe
+  exec {EXP_IN}>&- {EXP_OUT}<&-
+  [ -n "$EXP_PID" ] && wait "$EXP_PID" 2>/dev/null
+  EXP_PID=""
+}
+
+import_sql() {
+  cat <<SQL
+begin isolation level repeatable read read only;
+set transaction snapshot '$SNAP';
+set local statement_timeout = '60s';
+select pg_current_snapshot()::text || '|' || pg_backend_pid();
+commit;
+SQL
+}
+
+for t in psql pg_dump; do command -v "$t" >/dev/null || fail tools missing; done
+[ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
+
+recovery="$(echo 'select pg_is_in_recovery();' | q connect.err)" || fail connect "$(category "$TMP/connect.err")"
+[ "$recovery" = "f" ] || fail connect replica
+pass connect
+
+open_exporter || fail export "$(category "$TMP/exporter.err")"
+ask "select current_setting('transaction_isolation') || '|' || current_setting('transaction_read_only');" || fail export "$(category "$TMP/exporter.err")"
+[ "$REPLY_TEXT" = "repeatable read|on" ] || fail export wrong-transaction-mode
+ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();" || fail export "$(category "$TMP/exporter.err")"
+IFS='|' read -r EXP_SNAPSHOT EXP_BACKEND EXP_STARTED <<<"$REPLY_TEXT"
+pass export-snapshot
+
+# Move the database on, so a session that did NOT import must see something else.
+echo 'select pg_current_xact_id();' | q advance.err >/dev/null || fail control "$(category "$TMP/advance.err")"
+control="$(echo 'select pg_current_snapshot()::text;' | q control.err)" || fail control "$(category "$TMP/control.err")"
+[ "$control" != "$EXP_SNAPSHOT" ] || fail control inconclusive
+pass control-differs-without-import
+
+a="$(import_sql | q a.err)" || fail import-inventory-connection "$(category "$TMP/a.err")"
+[ "${a%|*}" = "$EXP_SNAPSHOT" ] || fail import-inventory-connection snapshot-mismatch
+[ "${a##*|}" != "$EXP_BACKEND" ] || fail import-inventory-connection same-backend
+pass import-inventory-connection
+
+pg_dump --snapshot="$SNAP" --schema-only --schema=public --no-owner -f /dev/null 2>"$TMP/dump.err" \
+  || fail import-pg_dump-connection "$(category "$TMP/dump.err")"
+pass import-pg_dump-connection
+
+# The exporter must still be in the same transaction after both consumers ended.
+ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();" || fail exporter-held exporter-lost
+[ "$REPLY_TEXT" = "$EXP_SNAPSHOT|$EXP_BACKEND|$EXP_STARTED" ] || fail exporter-held transaction-changed
+pass exporter-held
+
+# Early end 1: the exporter rolls back. Its id must stop working for both consumers.
+ask "rollback;" || fail early-end-rollback exporter-lost
+if import_sql | q r.err >/dev/null; then fail early-end-rollback still-importable; fi
+[ "$(category "$TMP/r.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/r.err")"
+if pg_dump --snapshot="$SNAP" --schema-only --schema=public -f /dev/null 2>"$TMP/rd.err"; then fail early-end-rollback still-importable; fi
+[ "$(category "$TMP/rd.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/rd.err")"
+close_exporter
+pass early-end-rollback
+
+# Early end 2: the exporter connection dies without saying goodbye.
+open_exporter || fail early-end-disconnect "$(category "$TMP/exporter.err")"
+kill -9 "$EXP_PID"
+close_exporter
+released=""
+for _ in $(seq 1 "$RELEASE_WAIT"); do
+  if ! import_sql | q k.err >/dev/null; then released=1; break; fi
+  sleep 1
+done
+[ -n "$released" ] || fail early-end-disconnect still-importable
+[ "$(category "$TMP/k.err")" = snapshot-invalid ] || fail early-end-disconnect "$(category "$TMP/k.err")"
+pass early-end-disconnect
+
+say "RESULT PASS"
