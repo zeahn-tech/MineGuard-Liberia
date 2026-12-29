@@ -3,7 +3,17 @@
 # separate connections (e.g. through a session-mode pooler).
 # Connection comes from libpq variables: PGHOST PGPORT PGUSER PGPASSWORD PGDATABASE.
 # Output is fixed PASS/FAIL lines only: never ids, hosts, users or database messages.
-# The one side effect is that a single transaction ID is consumed (no data is written).
+#
+# No application table or record is read or modified: the only statements are
+# session settings, snapshot functions and a schema-only pg_dump to /dev/null.
+# It is NOT strictly read-only in the broadest database sense:
+#   * pg_current_xact_id() consumes one transaction ID, so that a session which
+#     did not import the snapshot is guaranteed to see a different state;
+#   * holding a snapshot for the hold period delays vacuum cleanup meanwhile,
+#     and pg_dump takes brief ACCESS SHARE locks.
+#
+# The hostname and port only express the intended connection. A passing run shows
+# that snapshot sharing worked over it; it does not prove which pooler mode served it.
 set -uo pipefail
 set +x
 umask 077
@@ -20,6 +30,10 @@ exec 2>"$TMP/shell.err"
 
 export PGCONNECT_TIMEOUT=15 PGAPPNAME=snapshot-preflight LC_ALL=C LC_MESSAGES=C
 RELEASE_WAIT="${PREFLIGHT_RELEASE_WAIT:-30}"
+# How long the exporter must stay usable, and how often it is kept active. The
+# heartbeat must be well under the exporter's 180s idle-in-transaction timeout.
+HOLD="${PREFLIGHT_HOLD_SECONDS:-300}"
+HEARTBEAT="${PREFLIGHT_HEARTBEAT_SECONDS:-30}"
 
 say() {
   echo "$1"
@@ -85,6 +99,7 @@ SQL
 }
 
 for t in psql pg_dump; do command -v "$t" >/dev/null || fail tools missing; done
+[[ "$HOLD" =~ ^[0-9]+$ && "$HEARTBEAT" =~ ^[1-9][0-9]*$ ]] || fail configuration invalid
 [ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
 
 recovery="$(echo 'select pg_is_in_recovery();' | q connect.err)" || fail connect "$(category "$TMP/connect.err")"
@@ -117,6 +132,23 @@ pass import-pg_dump-connection
 ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();" || fail exporter-held exporter-lost
 [ "$REPLY_TEXT" = "$EXP_SNAPSHOT|$EXP_BACKEND|$EXP_STARTED" ] || fail exporter-held transaction-changed
 pass exporter-held
+
+# Hold the snapshot as long as a slow backup might, keeping the exporter active.
+deadline=$((SECONDS + HOLD))
+while [ "$SECONDS" -lt "$deadline" ]; do
+  left=$((deadline - SECONDS))
+  sleep $((left < HEARTBEAT ? left : HEARTBEAT))
+  ask "select 1;" && [ "$REPLY_TEXT" = 1 ] || fail hold exporter-lost
+done
+ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();" || fail hold exporter-lost
+[ "$REPLY_TEXT" = "$EXP_SNAPSHOT|$EXP_BACKEND|$EXP_STARTED" ] || fail hold transaction-changed
+pass hold
+
+# After the hold, a new separate connection must still be able to import it.
+h="$(import_sql | q h.err)" || fail usable-after-hold "$(category "$TMP/h.err")"
+[ "${h%|*}" = "$EXP_SNAPSHOT" ] || fail usable-after-hold snapshot-mismatch
+[ "${h##*|}" != "$EXP_BACKEND" ] || fail usable-after-hold same-backend
+pass usable-after-hold
 
 # Early end 1: the exporter rolls back. Its id must stop working for both consumers.
 ask "rollback;" || fail early-end-rollback exporter-lost

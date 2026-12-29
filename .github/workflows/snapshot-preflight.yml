@@ -1,6 +1,10 @@
 name: Snapshot preflight (manual)
 
-# Read-only check that the session pooler can share an exported snapshot.
+# Check that an exported snapshot can be shared, and stays usable for five
+# minutes, over the session-pooler connection. It modifies no application table
+# or record, but is not strictly read-only: it consumes one transaction ID.
+# The hostname and port checks establish the intended connection configuration;
+# they do not independently prove which pooler mode serves it.
 # Manual only: no schedule, push or pull_request trigger. Runs from main only.
 on:
   workflow_dispatch:
@@ -17,7 +21,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'zeahn-tech/MineGuard-Liberia'
     runs-on: ubuntu-latest
     environment: production-backup
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
