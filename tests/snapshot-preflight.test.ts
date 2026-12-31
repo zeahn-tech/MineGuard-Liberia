@@ -533,12 +533,17 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(r.out).toContain("FAIL import-pg_dump-connection category=timeout");
     expect(r.code).toBe(1);
   });
-  test("cancellation still removes temporary files", () => {
-    // The stub signals the script itself, as a cancelled job would.
-    const r = run({}, stub("pg_dump", `kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; exit 0`));
-    expect(r.code).toBe(130);
+  test("cancellation still removes temporary files, every time", () => {
+    // The stub signals the script itself, as a cancelled job would. Repeated because a
+    // hang here was intermittent.
+    const signals = stub("pg_dump", `kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d ' ')"; exit 0`);
+    for (let i = 0; i < 10; i++) {
+      const started = Date.now();
+      expect(run({}, signals).code).toBe(130);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    }
     expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
-  });
+  }, 120_000);
   test("refuses a certificate from another authority", () => {
     const r = run({ PGSSLROOTCERT: join(dir, "other-ca.crt") });
     expect(r.out).toContain("FAIL connect category=tls");
@@ -577,6 +582,44 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
       "select count(*) from pg_stat_activity where application_name = 'snapshot-preflight'"], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
     expect(left.stdout.trim()).toBe("0");
   });
+  // A client that stalls at one stage, records its process id, and is then signalled.
+  const STAGES: [string, "psql" | "pg_dump", string][] = [
+    ["connect", "psql", "pg_is_in_recovery"],
+    ["role check", "psql", "with me as"],
+    ["exporter", "psql", ""],
+    ["import", "psql", "set transaction snapshot"],
+    ["pg_dump", "pg_dump", ""],
+  ];
+  async function cancelAt(stage: string, signal: "SIGINT" | "SIGTERM", group: boolean, ignoresTerm = false) {
+    const [, name, marker] = STAGES.find((s) => s[0] === stage)!;
+    const pidFile = join(dir, "stalled.pid");
+    rmSync(pidFile, { force: true });
+    const stall = `${ignoresTerm ? "trap '' TERM; " : ""}echo $$ > '${pidFile}'; exec sleep 30`;
+    const body = name === "pg_dump" ? stall
+      : stage === "exporter" ? `if [[ " $* " != *" -f - "* ]]; then ${stall}; fi; exec "$REAL" "$@"`
+      : `if [[ " $* " == *" -f - "* ]]; then sql="$(cat)"; if [[ $sql == *"${marker}"* ]]; then ${stall}; fi; printf '%s\\n' "$sql" | "$REAL" "$@"; else exec "$REAL" "$@"; fi`;
+    writeFileSync(join(dir, "summary.md"), "");
+    const child = spawn("bash", [SCRIPT], { env: environment({}, stub(name, body)), detached: true, stdio: "ignore" });
+    const closed = new Promise<number | null>((done) => child.on("close", done));
+    for (let i = 0; i < 200 && !(existsSync(pidFile) && readFileSync(pidFile, "utf8").trim()); i++) await Bun.sleep(50);
+    const stalled = Number(readFileSync(pidFile, "utf8"));
+    await Bun.sleep(200);
+    const sent = Date.now();
+    process.kill(group ? -child.pid! : child.pid!, signal);
+    expect(await closed).toBe(130);
+    expect(Date.now() - sent).toBeLessThan(10_000);
+    expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+    await Bun.sleep(200);
+    expect(() => process.kill(stalled, 0)).toThrow(); // no client left running
+  }
+  const CANCELS = STAGES.flatMap(([stage]) => (["SIGINT", "SIGTERM"] as const).flatMap((signal) => [false, true].map((group) => [stage, signal, group ? "process group" : "script only"] as const)));
+  test.each(CANCELS)("stalled %s: %s to the %s exits within 10s and cleans up", async (stage, signal, target) => {
+    await cancelAt(stage, signal, target === "process group");
+  }, 20_000);
+  test("a client that ignores TERM is killed during cancellation", async () => {
+    await cancelAt("pg_dump", "SIGTERM", false, true);
+  }, 20_000);
+
   test("leaves no temporary files behind", () => {
     run();
     expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
@@ -604,6 +647,22 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     ok("pf_admin", ["-f", sql("03-drop-role.sql")]);
     expect(count()).toBe("0");
     ok("pf_admin", ["-f", sql("03-drop-role.sql")]); // repeatable
+    // Objects in several databases: one run cannot remove them all.
+    ok("pf_admin", ["-f", sql("02-create-role.sql")]);
+    ok("pf_admin", ["-c", `alter role mg_preflight password '${PASSWORD}'`]);
+    admin("create database extra");
+    for (const db of ["postgres", "template1", "extra"]) ok("mg_preflight", ["-d", db, "-c", "set default_transaction_read_only = off", "-c", "select lo_create(0)"]);
+    const drop = (db: string) => as("pf_admin", ["-d", db, "-f", sql("03-drop-role.sql")]);
+    const first = drop("postgres");
+    expect(first.status).not.toBe(0);
+    expect(first.stdout).toContain("still-owns-objects-in|extra");
+    expect(first.stdout).toContain("still-owns-objects-in|template1");
+    expect(count()).toBe("1");
+    expect(admin("select rolcanlogin from pg_roles where rolname = 'mg_preflight'")).toBe("f");
+    expect(drop("template1").status).not.toBe(0);
+    expect(drop("extra").status).toBe(0);
+    expect(count()).toBe("0");
+    admin("drop database extra");
     admin(`create schema net; create table net.t(); grant select on net.t to public`);
     expect(ok("postgres", ["-f", sql("01-inventory.sql")])).toContain("pg-net-table|net.t");
     admin("drop schema net cascade");

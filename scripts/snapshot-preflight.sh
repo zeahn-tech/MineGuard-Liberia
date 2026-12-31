@@ -33,7 +33,19 @@ export PGSSLMODE=verify-full PGGSSENCMODE=disable
 TMP="$(mktemp -d 2>/dev/null)" || { echo "FAIL setup category=no-temp-dir"; echo "RESULT FAIL"; exit 1; }
 EXP_PID=""
 SLEEP_PID=""
+CHILD="" # the client call in progress
 cleanup() {
+  trap '' INT TERM HUP # a second signal must not cut the cleanup short
+  if [ -n "$CHILD" ]; then
+    kill "$CHILD" 2>/dev/null # timeout forwards it, then kills after its grace period
+    # Polled, not waited for: a second `wait` on the pid whose `wait` the signal
+    # interrupted can block for ever.
+    for _ in $(seq 50); do
+      kill -0 "$CHILD" 2>/dev/null || break
+      sleep 0.1
+    done
+    kill -9 "$CHILD" 2>/dev/null
+  fi
   [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null
   [ -n "$EXP_PID" ] && kill -9 "$EXP_PID" 2>/dev/null
   rm -rf "$TMP"
@@ -74,9 +86,14 @@ category() {
 }
 
 # Run a client with a time limit; a timeout is recorded in the private error stream.
+# It runs in the background and is waited for, so that a signal is handled at once.
+# For the same reason callers must not put it in a pipeline or a $(...) subshell.
 bounded() {
-  timeout --foreground -k 5 "$CALL_TIMEOUT" "$@"
+  timeout --foreground -k 3 "$CALL_TIMEOUT" "$@" <&0 &
+  CHILD=$!
+  wait "$CHILD"
   local rc=$?
+  CHILD=""
   [ "$rc" -eq 124 ] && echo 'statement timeout' >&2
   return "$rc"
 }
@@ -226,12 +243,14 @@ done
 [[ "$HOLD" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail configuration invalid
 [ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
 
-recovery="$(echo 'select pg_is_in_recovery();' | q connect.err)" || fail connect "$(category "$TMP/connect.err")"
+q connect.err <<<'select pg_is_in_recovery();' >"$TMP/out" || fail connect "$(category "$TMP/connect.err")"
+recovery="$(<"$TMP/out")"
 [ "$recovery" = "f" ] || fail connect replica
 pass connect
 
 # Before any snapshot or transaction ID: an unacceptable role goes no further.
-verdict="$(role_check_sql | q role.err)" || fail role-check "$(category "$TMP/role.err")"
+q role.err <<<"$(role_check_sql)" >"$TMP/out" || fail role-check "$(category "$TMP/role.err")"
+verdict="$(<"$TMP/out")"
 if [ "$verdict" != ok ]; then
   [[ "$verdict" =~ ^[a-z-]+($'\n'[a-z-]+)*$ ]] || fail role-check unexpected
   while IFS= read -r code; do say "FAIL role-check category=$code"; done <<<"$verdict"
@@ -248,12 +267,14 @@ IFS='|' read -r EXP_SNAPSHOT EXP_BACKEND EXP_STARTED <<<"$REPLY_TEXT"
 pass export-snapshot
 
 # Move the database on, so a session that did NOT import must see something else.
-echo 'select pg_current_xact_id();' | q advance.err >/dev/null || fail control "$(category "$TMP/advance.err")"
-control="$(echo 'select pg_current_snapshot()::text;' | q control.err)" || fail control "$(category "$TMP/control.err")"
+q advance.err <<<'select pg_current_xact_id();' >/dev/null || fail control "$(category "$TMP/advance.err")"
+q control.err <<<'select pg_current_snapshot()::text;' >"$TMP/out" || fail control "$(category "$TMP/control.err")"
+control="$(<"$TMP/out")"
 [ "$control" != "$EXP_SNAPSHOT" ] || fail control inconclusive
 pass control-differs-without-import
 
-a="$(import_sql | q a.err)" || fail import-inventory-connection "$(category "$TMP/a.err")"
+q a.err <<<"$(import_sql)" >"$TMP/out" || fail import-inventory-connection "$(category "$TMP/a.err")"
+a="$(<"$TMP/out")"
 [ "${a%|*}" = "$EXP_SNAPSHOT" ] || fail import-inventory-connection snapshot-mismatch
 [ "${a##*|}" != "$EXP_BACKEND" ] || fail import-inventory-connection same-backend
 pass import-inventory-connection
@@ -283,14 +304,15 @@ ask "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || tra
 pass hold
 
 # After the hold, a new separate connection must still be able to import it.
-h="$(import_sql | q h.err)" || fail usable-after-hold "$(category "$TMP/h.err")"
+q h.err <<<"$(import_sql)" >"$TMP/out" || fail usable-after-hold "$(category "$TMP/h.err")"
+h="$(<"$TMP/out")"
 [ "${h%|*}" = "$EXP_SNAPSHOT" ] || fail usable-after-hold snapshot-mismatch
 [ "${h##*|}" != "$EXP_BACKEND" ] || fail usable-after-hold same-backend
 pass usable-after-hold
 
 # Early end 1: the exporter rolls back. Its id must stop working for both consumers.
 ask "rollback;" || fail early-end-rollback exporter-lost
-if import_sql | q r.err >/dev/null; then fail early-end-rollback still-importable; fi
+if q r.err <<<"$(import_sql)" >/dev/null; then fail early-end-rollback still-importable; fi
 [ "$(category "$TMP/r.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/r.err")"
 if dump_with_snapshot rd.err; then fail early-end-rollback still-importable; fi
 [ "$(category "$TMP/rd.err")" = snapshot-invalid ] || fail early-end-rollback "$(category "$TMP/rd.err")"
@@ -303,7 +325,7 @@ kill -9 "$EXP_PID"
 close_exporter
 released=""
 for _ in $(seq 1 "$RELEASE_WAIT"); do
-  if ! import_sql | q k.err >/dev/null; then released=1; break; fi
+  if ! q k.err <<<"$(import_sql)" >/dev/null; then released=1; break; fi
   sleep 1
 done
 [ -n "$released" ] || fail early-end-disconnect still-importable

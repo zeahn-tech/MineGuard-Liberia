@@ -10,6 +10,7 @@ Status: proposed, for review. Nothing here has been run on a hosted database.
    Then run `02a-verify-role.sql` and `01-inventory.sql` with `-v subject=mg_preflight`.
 3. Set the two `SUPABASE_PREFLIGHT_DB_*` environment secrets and run the workflow once.
 4. `03-drop-role.sql`, then delete the two secrets. Drop the role whether the run passed or not.
+   If it lists other databases, run it again in each one; `DROP OWNED` does not cross databases.
 
 Expiry blocks new password logins only; it does not end sessions. Step 4 is still required.
 
