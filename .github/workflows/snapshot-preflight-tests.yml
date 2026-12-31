@@ -1,0 +1,40 @@
+name: Snapshot preflight tests (PostgreSQL 17)
+
+# The preflight suite against the production major version. Throwaway local
+# clusters only: no secrets, no hosted database. Separate from ci.yml, which the
+# production deployment calls, so this cannot block a release.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/snapshot-preflight.sh"
+      - "tests/snapshot-preflight.test.ts"
+      - "docs/snapshot-preflight/**"
+      - ".github/workflows/snapshot-preflight*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgresql-17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.4"
+      - name: Install PostgreSQL 17 server and client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-17 postgresql-client-17
+      - run: bun install --frozen-lockfile
+      - name: Preflight suite on PostgreSQL 17
+        env:
+          PREFLIGHT_PG_MAJOR: "17"
+        run: bun test --timeout 60000 tests/snapshot-preflight.test.ts

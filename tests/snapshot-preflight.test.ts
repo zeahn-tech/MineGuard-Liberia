@@ -130,6 +130,16 @@ describe("snapshot preflight configuration guard", () => {
   });
 });
 
+describe("snapshot preflight PostgreSQL 17 workflow", () => {
+  const wf = readFileSync(join(ROOT, ".github/workflows/snapshot-preflight-tests.yml"), "utf8");
+  test("pins and installs 17, runs the whole suite, uses no secrets", () => {
+    expect(wf).toContain('PREFLIGHT_PG_MAJOR: "17"');
+    expect(wf).toContain("postgresql-17 postgresql-client-17");
+    expect(wf).toContain("bun test --timeout 60000 tests/snapshot-preflight.test.ts");
+    expect(wf).not.toMatch(/secrets\.|environment:|\s-t |--test-name-pattern/);
+  });
+});
+
 // Run the script's own error classifier on a given message.
 describe("snapshot preflight error categories", () => {
   const script = readFileSync(SCRIPT, "utf8");
@@ -431,5 +441,32 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   test("leaves no temporary files behind", () => {
     run();
     expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+  });
+
+  // The templates, run as a non-superuser administrator. Keep last: it replaces the fixture role.
+  test("role templates create a role that passes and remove it completely", () => {
+    const sql = (file: string) => join(ROOT, "docs/snapshot-preflight", file);
+    const as = (user: string, args: string[]) =>
+      spawnSync(tool("psql"), ["-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1", "-h", dir, "-p", String(PORT), "-U", user, "-d", "postgres", ...args], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
+    const ok = (user: string, args: string[]) => {
+      const r = as(user, args);
+      expect(r.stderr).not.toContain("ERROR");
+      expect(r.status).toBe(0);
+      return r.stdout;
+    };
+    const count = () => admin("select count(*) from pg_roles where rolname = 'mg_preflight'");
+    admin(`create role pf_admin login createrole password '${PASSWORD}'; grant mg_preflight to pf_admin with admin option`);
+    ok("pf_admin", ["-f", sql("03-drop-role.sql")]);
+    expect(count()).toBe("0");
+    ok("pf_admin", ["-f", sql("02-create-role.sql")]);
+    ok("pf_admin", ["-c", `alter role mg_preflight password '${PASSWORD}'`]);
+    expect(run().out).toContain("RESULT PASS");
+    ok("mg_preflight", ["-c", "set default_transaction_read_only = off", "-c", "select lo_create(0)"]);
+    ok("pf_admin", ["-f", sql("03-drop-role.sql")]);
+    expect(count()).toBe("0");
+    ok("pf_admin", ["-f", sql("03-drop-role.sql")]); // repeatable
+    admin(`create schema net; create table net.t(); grant select on net.t to public`);
+    expect(ok("postgres", ["-f", sql("01-inventory.sql")])).toContain("relation|net|t|PUBLIC|SELECT");
+    admin("drop schema net cascade");
   });
 });
