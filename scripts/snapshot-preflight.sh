@@ -14,10 +14,11 @@
 #     did not import the snapshot is guaranteed to see a different state;
 #   * holding a snapshot for the hold period delays vacuum cleanup meanwhile.
 #
-# Meant to run as a temporary login role with no grants. pg_dump therefore excludes
-# every relation, so it locks no table and needs no table privilege. "No grants" is
-# not "no access": the role still has whatever PUBLIC has, which with pg_net includes
-# the queued HTTP requests. Drop the role once the preflight has passed.
+# Must run as the temporary role mg_preflight with no grants. pg_dump therefore
+# excludes every relation, so it locks no table and needs no table privilege. "No
+# grants" is not "no access": the role still has whatever PUBLIC has, so the role
+# check below refuses to continue when that is more than the design accepts.
+# Design and SQL templates: docs/snapshot-preflight/.
 #
 # The hostname and port only express the intended connection. A passing run shows
 # that snapshot sharing worked over it; it does not prove which pooler mode served it.
@@ -87,6 +88,65 @@ dump_with_snapshot() {
   bounded pg_dump --snapshot="$SNAP" --lock-wait-timeout=15000 --schema-only --schema=public --exclude-table='*.*' --no-owner -f /dev/null 2>"$TMP/$1"
 }
 
+# --- role check: refuse anything beyond a bare login -----------------------------
+# "No explicit grants" is not enough: PUBLIC privileges count, so effective
+# privileges are tested. Prints one category per violation, or "ok".
+# Accepted, not checked here: see docs/snapshot-preflight/role-design.md.
+role_check_sql() {
+  cat <<'SQL'
+set search_path = pg_catalog;
+with me as (select * from pg_roles where rolname = current_user),
+ns as (
+  select oid, nspname, has_schema_privilege(oid, 'usage') as usage from pg_namespace
+  where nspname !~ '^pg_' and nspname <> 'information_schema'),
+rel as (
+  select c.oid, c.relkind, ns.nspname, ns.usage from pg_class c join ns on ns.oid = c.relnamespace
+  where c.relkind in ('r', 'v', 'm', 'f', 'p', 'S')),
+bad(code) as (
+  select 'unexpected-role' where current_user <> 'mg_preflight' or session_user <> current_user
+  union select 'role-attribute' from me
+    where rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls or rolinherit
+  union select 'connection-limit' from me where rolconnlimit not between 1 and 5
+  union select 'expiry' from me
+    where rolvaliduntil is null or rolvaliduntil > now() + interval '24 hours' or rolvaliduntil <= now()
+  union select 'membership' from pg_auth_members m join me on m.member = me.oid
+  -- ownership, direct grants and policies that name the role
+  union select 'direct-grant-or-ownership' from pg_shdepend d join me on d.refobjid = me.oid
+    where d.refclassid = 'pg_authid'::regclass
+  union select 'database-create' where has_database_privilege(current_database(), 'create')
+  union select 'temporary-tables' where has_database_privilege(current_database(), 'temporary')
+  union select 'schema-create' from ns where has_schema_privilege(oid, 'create')
+  union select 'table-privilege' from rel
+    where usage and nspname <> 'net' and case when relkind = 'S' then false else
+      has_table_privilege(oid, case when current_setting('server_version_num')::int >= 170000
+        then 'select,insert,update,delete,truncate,references,trigger,maintain'
+        else 'select,insert,update,delete,truncate,references,trigger' end)
+      or has_any_column_privilege(oid, 'select,insert,update,references') end
+  union select 'sequence-privilege' from rel
+    where usage and nspname <> 'net'
+      and case when relkind = 'S' then has_sequence_privilege(oid, 'usage,select,update') else false end
+  union select 'security-definer-function' from pg_proc p join ns on ns.oid = p.pronamespace
+    where ns.usage and p.prosecdef and has_function_privilege(p.oid, 'execute')
+      and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+  union select 'foreign-server' from pg_foreign_server where has_server_privilege(oid, 'usage')
+  union select 'large-object-access' from pg_largeobject_metadata l, aclexplode(l.lomacl) a
+    where a.grantee = 0
+  -- pg_net: any one of these is enough, whether or not the others are present
+  union select 'pg-net-schema' from ns where nspname = 'net' and usage
+  union select 'pg-net-table' from rel
+    where nspname = 'net' and case when relkind = 'S' then false else
+      has_table_privilege(oid, 'select,insert,update,delete,truncate,references,trigger')
+      or has_any_column_privilege(oid, 'select,insert,update,references') end
+  union select 'pg-net-sequence' from rel
+    where nspname = 'net'
+      and case when relkind = 'S' then has_sequence_privilege(oid, 'usage,select,update') else false end
+  union select 'pg-net-function' from pg_proc p join ns on ns.oid = p.pronamespace
+    where ns.nspname = 'net' and has_function_privilege(p.oid, 'execute')
+)
+select code from bad union all select 'ok' where not exists (select 1 from bad) order by 1;
+SQL
+}
+
 # --- exporter: one long-lived session ------------------------------------------
 # ask <sql>: run in the exporter session, result lines in $REPLY_TEXT
 ask() {
@@ -141,6 +201,16 @@ done
 recovery="$(echo 'select pg_is_in_recovery();' | q connect.err)" || fail connect "$(category "$TMP/connect.err")"
 [ "$recovery" = "f" ] || fail connect replica
 pass connect
+
+# Before any snapshot or transaction ID: an unacceptable role goes no further.
+verdict="$(role_check_sql | q role.err)" || fail role-check "$(category "$TMP/role.err")"
+if [ "$verdict" != ok ]; then
+  [[ "$verdict" =~ ^[a-z-]+($'\n'[a-z-]+)*$ ]] || fail role-check unexpected
+  while IFS= read -r code; do say "FAIL role-check category=$code"; done <<<"$verdict"
+  say "RESULT FAIL"
+  exit 1
+fi
+pass role-check
 
 open_exporter || fail export "$(category "$TMP/exporter.err")"
 ask "select current_setting('transaction_isolation') || '|' || current_setting('transaction_read_only');" || fail export "$(category "$TMP/exporter.err")"

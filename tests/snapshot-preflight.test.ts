@@ -182,7 +182,9 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     admin(`create table public.app(id int); alter table public.app enable row level security;
            create view public.app_view as select 1 as x; create sequence public.app_seq;
            create role mg_preflight login noinherit connection limit 5 password '${PASSWORD}';
-           alter role mg_preflight set default_transaction_read_only = on`);
+           alter role mg_preflight set default_transaction_read_only = on;
+           do $$ begin execute format('alter role mg_preflight valid until %L', now() + interval '1 hour'); end $$;
+           revoke temporary on database postgres from public`);
     expect(spawnSync(tool("initdb"), ["-D", join(dir, "plain"), "-U", "postgres", "--auth=scram-sha-256", `--pwfile=${join(dir, "pw")}`]).status).toBe(0);
     serve(join(dir, "plain"), PLAIN_PORT, "-c ssl=off");
   });
@@ -196,6 +198,18 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     const r = spawnSync(tool("psql"), ["-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1", "-h", dir, "-p", String(PORT), "-U", "postgres", "-d", "postgres", "-c", sql], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
     expect(r.status).toBe(0);
     return r.stdout.trim();
+  }
+
+  /** The role check must refuse with exactly these categories, before any snapshot work. */
+  function refused(setup: string, undo: string, codes: string[]) {
+    admin(setup);
+    try {
+      const r = run();
+      expect(r.out).toBe(["PASS connect", ...codes.map((c) => `FAIL role-check category=${c}`), "RESULT FAIL", ""].join("\n"));
+      expect(r.code).toBe(1);
+    } finally {
+      admin(undo);
+    }
   }
 
   /** Put a wrapper for one client tool first on PATH. */
@@ -234,7 +248,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   });
   test("succeeds when the snapshot can be shared", () => {
     const r = run();
-    expect(r.out.match(/^PASS /gm)?.length).toBe(10);
+    expect(r.out.match(/^PASS /gm)?.length).toBe(11);
     expect(r.out).toContain("RESULT PASS");
     expect(r.code).toBe(0);
   });
@@ -242,6 +256,73 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(admin(`select rolsuper or rolcreaterole or rolcreatedb or rolbypassrls or rolreplication from pg_roles where rolname = 'mg_preflight'`)).toBe("f");
     expect(admin(`select count(*) from pg_auth_members where member = 'mg_preflight'::regrole`)).toBe("0");
     expect(admin(`select has_table_privilege('mg_preflight', 'public.app', 'select')`)).toBe("f");
+  });
+  const R = "mg_preflight";
+  test.each([
+    ["createrole", `alter role ${R} createrole`, `alter role ${R} nocreaterole`, "role-attribute"],
+    ["createdb", `alter role ${R} createdb`, `alter role ${R} nocreatedb`, "role-attribute"],
+    ["replication", `alter role ${R} replication`, `alter role ${R} noreplication`, "role-attribute"],
+    ["bypassrls", `alter role ${R} bypassrls`, `alter role ${R} nobypassrls`, "role-attribute"],
+    ["inherit", `alter role ${R} inherit`, `alter role ${R} noinherit`, "role-attribute"],
+    ["no connection limit", `alter role ${R} connection limit -1`, `alter role ${R} connection limit 5`, "connection-limit"],
+    ["no expiry", `alter role ${R} valid until 'infinity'`, `do $$ begin execute format('alter role ${R} valid until %L', now() + interval '1 hour'); end $$`, "expiry"],
+    ["membership", `grant pg_monitor to ${R}`, `revoke pg_monitor from ${R}`, "membership"],
+    ["database create", `grant create on database postgres to public`, `revoke create on database postgres from public`, "database-create"],
+    ["PUBLIC temporary", `grant temporary on database postgres to public`, `revoke temporary on database postgres from public`, "temporary-tables"],
+    ["PUBLIC schema create", `grant create on schema public to public`, `revoke create on schema public from public`, "schema-create"],
+    ["PUBLIC table read", `grant select on public.app to public`, `revoke select on public.app from public`, "table-privilege"],
+    ["PUBLIC column read", `grant select (id) on public.app to public`, `revoke select (id) on public.app from public`, "table-privilege"],
+    ["PUBLIC sequence", `grant usage on sequence public.app_seq to public`, `revoke usage on sequence public.app_seq from public`, "sequence-privilege"],
+    ["SECURITY DEFINER function", `create function public.sd() returns int language sql security definer as 'select 1'`, `drop function public.sd()`, "security-definer-function"],
+    ["foreign server", `create foreign data wrapper w; create server s foreign data wrapper w; grant usage on foreign server s to public`, `drop foreign data wrapper w cascade`, "foreign-server"],
+    ["PUBLIC large object", `select lo_create(4242); grant select on large object 4242 to public`, `select lo_unlink(4242)`, "large-object-access"],
+  ])("refuses: %s", (_name, setup, undo, code) => refused(setup, undo, [code]));
+
+  test("refuses a superuser", () => {
+    admin(`alter role ${R} superuser`);
+    try {
+      expect(run().out).toStartWith("PASS connect\nFAIL role-check ");
+      expect(run().out).toContain("category=role-attribute");
+    } finally {
+      admin(`alter role ${R} nosuperuser`);
+    }
+  });
+
+  test("refuses a direct grant even where it gives no reachable data", () => {
+    refused(`create schema hidden; create table hidden.t(); grant select on hidden.t to ${R}`, `drop schema hidden cascade`, ["direct-grant-or-ownership"]);
+  });
+
+  // Stand-ins shaped like pg_net: the schema, two tables, a sequence and a function.
+  const NET = `create schema net; create table net.http_request_queue(id int); create table net._http_response(id int);
+    create sequence net.q_seq; create function net.http_get(url text) returns int language sql as 'select 1';
+    revoke execute on function net.http_get(text) from public;`;
+  test.each([
+    ["schema usage", `grant usage on schema net to public`, ["pg-net-schema"]],
+    ["table", `grant select on net._http_response to public`, ["pg-net-table"]],
+    ["sequence", `grant usage on sequence net.q_seq to public`, ["pg-net-sequence"]],
+    ["function", `grant execute on function net.http_get(text) to public`, ["pg-net-function"]],
+    ["the audited combination", `grant usage on schema net to public; grant all on all tables in schema net to public;
+      grant all on all sequences in schema net to public; grant execute on all functions in schema net to public`,
+      ["pg-net-function", "pg-net-schema", "pg-net-sequence", "pg-net-table"]],
+  ])("refuses PUBLIC pg_net access: %s", (_name, grant, codes) => refused(`${NET} ${grant}`, `drop schema net cascade`, codes));
+
+  test("an isolated pg_net is accepted, and postgres keeps its own grants", () => {
+    admin(`${NET} create role cron_like; grant usage on schema net to cron_like; grant insert on net.http_request_queue to cron_like`);
+    try {
+      expect(run().code).toBe(0);
+      expect(admin(`select has_table_privilege('cron_like', 'net.http_request_queue', 'insert')`)).toBe("t");
+    } finally {
+      admin(`drop schema net cascade; drop role cron_like`);
+    }
+  });
+
+  test("a failing or garbled role check fails closed", () => {
+    const fake = (body: string) => stub("psql", `if [[ " $* " == *" -f - "* ]]; then sql="$(cat)"; if [[ $sql == *"with me as"* ]]; then ${body}; fi; printf '%s\\n' "$sql" | "$REAL" "$@"; else exec "$REAL" "$@"; fi`);
+    for (const body of ["exit 3", "exit 0", "echo CANARY not a code; exit 0"]) {
+      const r = run({}, fake(body));
+      expect(r.out).toBe("PASS connect\nFAIL role-check category=unexpected\nRESULT FAIL\n");
+      expect(r.code).toBe(1);
+    }
   });
   test("without the table exclusion the restricted role is refused", () => {
     const d = stub("pg_dump", `args=(); for x in "$@"; do [[ $x == --exclude-table=* ]] || args+=("$x"); done; exec "$REAL" "\${args[@]}"`);
