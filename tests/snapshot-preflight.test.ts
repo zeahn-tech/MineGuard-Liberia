@@ -306,6 +306,74 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   const NET = `create schema net; create table net.http_request_queue(id int); create table net._http_response(id int);
     create sequence net.q_seq; create function net.http_get(url text) returns int language sql as 'select 1';
     revoke execute on function net.http_get(text) from public;`;
+  const sqlFile = (file: string) => join(ROOT, "docs/snapshot-preflight", file);
+  function report(file: string, ...args: string[]): string[] {
+    const r = spawnSync(tool("psql"), ["-X", "-q", "-tA", "-h", dir, "-p", String(PORT), "-U", "postgres", "-d", "postgres", ...args, "-f", sqlFile(file)], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(0);
+    return r.stdout.trim().split("\n").filter((l) => l && !l.startsWith("postgres-direct"));
+  }
+  const categories = (lines: string[]) => [...new Set(lines.filter((l) => l.includes("|")).map((l) => l.split("|")[0]))].sort();
+  const refusals = () => [...run().out.matchAll(/FAIL role-check category=([\w-]+)/g)].map((m) => m[1]).sort();
+
+  test("a clean role: the script passes and both templates report nothing", () => {
+    expect(report("01-inventory.sql")).toEqual(["inventory-complete"]);
+    expect(report("01-inventory.sql", "-v", "subject=mg_preflight")).toEqual(["inventory-complete"]);
+    expect(report("02a-verify-role.sql")).toEqual(["verification-complete|"]);
+  });
+
+  // PUBLIC-held conditions: the pre-creation inventory must name the same category as the script.
+  const PUBLIC_CASES: [string, string, string, string][] = [
+    ["database-create", "grant create on database postgres to public", "revoke create on database postgres from public", "postgres"],
+    ["temporary-tables", "create database other", "drop database other", "other"],
+    ["schema-create", "grant create on schema public to public", "revoke create on schema public from public", "public"],
+    ["table-privilege", "grant select on public.app to public", "revoke select on public.app from public", "public.app"],
+    ["table-privilege", "grant select (id) on public.app to public", "revoke select (id) on public.app from public", "public.app"],
+    ["sequence-privilege", "grant usage on sequence public.app_seq to public", "revoke usage on sequence public.app_seq from public", "public.app_seq"],
+    ["security-definer-function", "create function public.sd() returns int language sql security definer as 'select 1'", "drop function public.sd()", "public.sd()"],
+    ["foreign-server", "create foreign data wrapper w; create server s foreign data wrapper w; grant usage on foreign server s to public", "drop foreign data wrapper w cascade", "s"],
+    ["large-object-access", "select lo_create(4243); grant select on large object 4243 to public", "select lo_unlink(4243)", "4243"],
+    ["system-object-privilege", "grant execute on function pg_read_file(text) to public", "revoke execute on function pg_read_file(text) from public", "pg_read_file(text)"],
+    ["system-object-privilege", "grant select (rolpassword) on pg_authid to public", "revoke select (rolpassword) on pg_authid from public", "pg_authid.rolpassword"],
+    ["system-object-privilege", "grant select on pg_authid to public", "revoke select on pg_authid from public", "pg_authid"],
+    ["parameter-privilege", "grant set on parameter session_replication_role to public", "revoke set on parameter session_replication_role from public", "session_replication_role"],
+  ];
+  test.each(PUBLIC_CASES)("script and inventory agree on %s: %s", (category, setup, undo, object) => {
+    admin(setup);
+    try {
+      expect(refusals()).toEqual([category]);
+      expect(report("01-inventory.sql")).toEqual([`${category}|${object}`, "inventory-complete"]);
+    } finally {
+      admin(undo);
+    }
+  });
+
+  test.each([
+    ["role-attribute", "alter role mg_preflight createdb", "alter role mg_preflight nocreatedb"],
+    ["connection-limit", "alter role mg_preflight connection limit -1", "alter role mg_preflight connection limit 5"],
+    ["expiry", "alter role mg_preflight valid until 'infinity'", "do $$ begin execute format('alter role mg_preflight valid until %L', now() + interval '1 hour'); end $$"],
+    ["membership", "grant pg_monitor to mg_preflight", "revoke pg_monitor from mg_preflight"],
+    ["direct-grant-or-ownership", "grant select on public.app to mg_preflight", "revoke select on public.app from mg_preflight"],
+    ["direct-grant-or-ownership", "create database other owner mg_preflight", "drop database other"],
+  ])("script and post-creation check agree on %s: %s", (category, setup, undo) => {
+    admin(setup);
+    try {
+      expect(refusals()).toContain(category);
+      expect(categories(report("02a-verify-role.sql"))).toEqual([category]);
+    } finally {
+      admin(undo);
+    }
+  });
+
+  test("every category the script can emit is covered by a template", () => {
+    const names = (text: string) => [...text.matchAll(/(?:union )?select '([a-z-]+)'/g)].map((m) => m[1]);
+    const script = readFileSync(SCRIPT, "utf8");
+    const wanted = names(script.slice(script.indexOf("bad(code) as"), script.indexOf("select code from bad")));
+    const covered = names(readFileSync(sqlFile("01-inventory.sql"), "utf8") + readFileSync(sqlFile("02a-verify-role.sql"), "utf8"));
+    expect(wanted.length).toBeGreaterThan(15);
+    expect(wanted.filter((c) => !covered.includes(c))).toEqual([]);
+  });
+
   test.each([
     ["schema usage", `grant usage on schema net to public`, ["pg-net-schema"]],
     ["table", `grant select on net._http_response to public`, ["pg-net-table"]],
@@ -315,6 +383,17 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
       grant all on all sequences in schema net to public; grant execute on all functions in schema net to public`,
       ["pg-net-function", "pg-net-schema", "pg-net-sequence", "pg-net-table"]],
   ])("refuses PUBLIC pg_net access: %s", (_name, grant, codes) => refused(`${NET} ${grant}`, `drop schema net cascade`, codes));
+
+  test("inventory names the same pg_net categories as the script", () => {
+    admin(`${NET} grant usage on schema net to public; grant select (id) on net.http_request_queue to public;
+      grant usage on sequence net.q_seq to public; grant execute on function net.http_get(text) to public`);
+    try {
+      expect(categories(report("01-inventory.sql"))).toEqual(refusals());
+      expect(refusals()).toEqual(["pg-net-function", "pg-net-schema", "pg-net-sequence", "pg-net-table"]);
+    } finally {
+      admin("drop schema net cascade");
+    }
+  });
 
   test("an isolated pg_net is accepted, and postgres keeps its own grants", () => {
     admin(`${NET} create role cron_like; grant usage on schema net to cron_like; grant insert on net.http_request_queue to cron_like`);
@@ -466,7 +545,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(count()).toBe("0");
     ok("pf_admin", ["-f", sql("03-drop-role.sql")]); // repeatable
     admin(`create schema net; create table net.t(); grant select on net.t to public`);
-    expect(ok("postgres", ["-f", sql("01-inventory.sql")])).toContain("relation|net|t|PUBLIC|SELECT");
+    expect(ok("postgres", ["-f", sql("01-inventory.sql")])).toContain("pg-net-table|net.t");
     admin("drop schema net cascade");
   });
 });

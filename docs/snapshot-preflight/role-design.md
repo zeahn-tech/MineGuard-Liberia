@@ -4,8 +4,10 @@ Status: proposed, for review. Nothing here has been run on a hosted database.
 
 ## Lifecycle
 
-1. Run `01-inventory.sql` (read-only) and resolve every refusal condition.
+1. Run `01-inventory.sql` (read-only) and resolve every row. It covers what PUBLIC would give
+   the role; it **cannot** cover the role's own attributes or grants, which do not exist yet.
 2. `02-create-role.sql`, then `\password mg_preflight`. Expires after 4 hours.
+   Then run `02a-verify-role.sql` and `01-inventory.sql` with `-v subject=mg_preflight`.
 3. Set the two `SUPABASE_PREFLIGHT_DB_*` environment secrets and run the workflow once.
 4. `03-drop-role.sql`, then delete the two secrets. Drop the role whether the run passed or not.
 
@@ -13,8 +15,12 @@ Expiry blocks new password logins only; it does not end sessions. Step 4 is stil
 
 ## Refusal conditions
 
-The script checks effective privileges (direct, inherited and PUBLIC) after connecting and
-before it exports a snapshot or consumes a transaction ID. Any one refuses the run.
+The script checks the privileges listed below after connecting and before it exports a snapshot
+or consumes a transaction ID. Any one refuses the run. It is not a complete audit of the server.
+
+**A refusal does not restrain the credential.** It only stops the script. Whoever holds the
+password can still use everything the role has, until the role is dropped. The controls that
+matter are the checks before and after creation, a short life and prompt removal.
 
 | Category | Condition |
 |---|---|
@@ -24,7 +30,9 @@ before it exports a snapshot or consumes a transaction ID. Any one refuses the r
 | `expiry` | unset, past, or more than 24 hours away |
 | `membership` | member of any role |
 | `direct-grant-or-ownership` | owns anything, is granted anything, or is named in a policy |
-| `database-create`, `temporary-tables` | CREATE or TEMPORARY on the database |
+| `database-create`, `temporary-tables` | CREATE or TEMPORARY on any database it can connect to |
+| `system-object-privilege` | a `pg_catalog` or `information_schema` privilege for PUBLIC or the role beyond the initial one |
+| `parameter-privilege` | SET or ALTER SYSTEM on a parameter for PUBLIC or the role |
 | `schema-create` | CREATE on any non-system schema |
 | `table-privilege`, `sequence-privilege` | any privilege, incl. column level, in a schema it can use |
 | `security-definer-function` | can execute one in a schema it can use |
@@ -66,5 +74,9 @@ depends on their owner, which is not verified.
 - Reading system catalogs, including function source.
 - Non-SECURITY-DEFINER functions outside `net`: they run with the role's own privileges, but an
   extension function with outside effects would not be detected.
-- Other databases in the cluster.
+- **Other databases.** The check sees database-level CONNECT, CREATE and TEMPORARY for every
+  database, and the role's own grants and ownership everywhere (`pg_shdepend`). It cannot see
+  what PUBLIC holds on schemas, tables, functions or large objects inside another database.
+  Any role that can connect to a database can create large objects there; only revoking CONNECT
+  prevents that, and nothing here does so.
 - Changes made after the check, during the same run.

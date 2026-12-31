@@ -113,8 +113,36 @@ bad(code) as (
   -- ownership, direct grants and policies that name the role
   union select 'direct-grant-or-ownership' from pg_shdepend d join me on d.refobjid = me.oid
     where d.refclassid = 'pg_authid'::regclass
-  union select 'database-create' where has_database_privilege(current_database(), 'create')
-  union select 'temporary-tables' where has_database_privilege(current_database(), 'temporary')
+  -- every database the role can connect to, not only this one
+  union select 'database-create' from pg_database where datallowconn
+    and has_database_privilege(oid, 'connect') and has_database_privilege(oid, 'create')
+  union select 'temporary-tables' from pg_database where datallowconn
+    and has_database_privilege(oid, 'connect') and has_database_privilege(oid, 'temporary')
+  -- system objects: anything given to PUBLIC or this role beyond the initial privileges
+  union select 'system-object-privilege' from (
+      select 'pg_class'::regclass as cls, c.oid as obj, 0 as sub, c.relacl as acl,
+             acldefault(case when c.relkind = 'S' then 's'::"char" else 'r'::"char" end, c.relowner)
+               -- initdb grants these on information_schema without recording them in pg_init_privs
+               || case when c.relnamespace = 'information_schema'::regnamespace
+                    then array[makeaclitem(0, c.relowner, 'SELECT', false)] else '{}'::aclitem[] end as def
+        from pg_class c where c.relnamespace in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+      union all select 'pg_class'::regclass, c.oid, a.attnum, a.attacl, acldefault('c', c.relowner)
+        from pg_attribute a join pg_class c on c.oid = a.attrelid
+        where c.relnamespace in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace) and a.attacl is not null
+      union all select 'pg_proc'::regclass, p.oid, 0, p.proacl, acldefault('f', p.proowner)
+        from pg_proc p where p.pronamespace in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
+      union all select 'pg_namespace'::regclass, n.oid, 0, n.nspacl, acldefault('n', n.nspowner)
+               || case when n.nspname = 'information_schema'
+                    then array[makeaclitem(0, n.nspowner, 'USAGE', false)] else '{}'::aclitem[] end
+        from pg_namespace n where n.nspname in ('pg_catalog', 'information_schema')
+    ) s, aclexplode(s.acl) a
+    where a.grantee in (0, (select oid from me))
+      and not exists (
+        select 1 from aclexplode(coalesce(
+          (select i.initprivs from pg_init_privs i where i.classoid = s.cls and i.objoid = s.obj and i.objsubid = s.sub), s.def)) b
+        where b.grantee = a.grantee and b.privilege_type = a.privilege_type)
+  union select 'parameter-privilege' from pg_parameter_acl p, aclexplode(p.paracl) a
+    where a.grantee in (0, (select oid from me))
   union select 'schema-create' from ns where has_schema_privilege(oid, 'create')
   union select 'table-privilege' from rel
     where usage and nspname <> 'net' and case when relkind = 'S' then false else
