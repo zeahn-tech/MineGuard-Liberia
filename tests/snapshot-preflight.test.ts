@@ -8,10 +8,14 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dir, "..");
 const SCRIPT = join(ROOT, "scripts/snapshot-preflight.sh");
 const PG_ROOT = "/usr/lib/postgresql";
+// PREFLIGHT_PG_MAJOR pins the server version; without it the newest installed one is used.
+const MAJOR = process.env.PREFLIGHT_PG_MAJOR;
 const BIN = existsSync(PG_ROOT)
-  ? readdirSync(PG_ROOT).sort((a, b) => Number(b) - Number(a)).map((v) => join(PG_ROOT, v, "bin")).find((d) => existsSync(join(d, "initdb")))
+  ? readdirSync(PG_ROOT).filter((v) => !MAJOR || v === MAJOR).sort((a, b) => Number(b) - Number(a)).map((v) => join(PG_ROOT, v, "bin")).find((d) => existsSync(join(d, "initdb")))
   : undefined;
 const runnable = !!BIN && process.getuid?.() !== 0;
+// A pinned version that cannot run is an error, never a skip.
+if (MAJOR && !runnable) throw new Error(`PostgreSQL ${MAJOR} server binaries and a non-root user are required`);
 // Never skip silently on CI.
 if (!runnable && process.env.GITHUB_ACTIONS) throw new Error("snapshot preflight tests need PostgreSQL server binaries and a non-root user");
 
@@ -225,6 +229,9 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     return { code: r.status, out: r.stdout };
   }
 
+  test.skipIf(!MAJOR)("the server is the pinned major version", () => {
+    expect(admin("select current_setting('server_version_num')::int / 10000")).toBe(MAJOR!);
+  });
   test("succeeds when the snapshot can be shared", () => {
     const r = run();
     expect(r.out.match(/^PASS /gm)?.length).toBe(10);
