@@ -36,14 +36,16 @@ describe("snapshot preflight workflow", () => {
     expect(wf).toContain('PGPORT: "5432"');
     expect(wf).toContain("pooler\\.supabase\\.com$");
   });
-  test("host and user come only from masked secrets; TLS cannot be weakened", () => {
-    expect(wf).toContain("PGHOST: ${{ secrets.SUPABASE_DB_HOST }}");
+  test("credentials come only from masked secrets; host matches the backup; TLS cannot be weakened", () => {
+    expect(wf).toContain("PGHOST: ${{ vars.SUPABASE_DB_HOST }}");
+    expect(wf).not.toContain("secrets.SUPABASE_DB_HOST");
     expect(wf).toContain("PGUSER: ${{ secrets.SUPABASE_PREFLIGHT_DB_USER }}");
     expect(wf).toContain("PGPASSWORD: ${{ secrets.SUPABASE_PREFLIGHT_DB_PASSWORD }}");
     // No administrator secret, and no expression that could fall back to one.
     expect(wf).not.toMatch(/secrets\.SUPABASE_DB_(USER|PASSWORD)|SUPABASE_DB_URL|toJSON|secrets\[/);
     expect(wf.match(/\$\{\{[^}]*\|\|[^}]*\}\}/)).toBeNull();
-    expect(wf).not.toMatch(/vars\.SUPABASE_DB_(HOST|USER)/);
+    expect(wf).not.toMatch(/vars\.SUPABASE_DB_USER/);
+    expect(readFileSync(join(ROOT, ".github/workflows/backup.yml"), "utf8")).toContain("vars.SUPABASE_DB_HOST");
     expect(wf).not.toMatch(/PGSSLMODE|sslmode/);
     expect(readFileSync(SCRIPT, "utf8").match(/PGSSLMODE=\S+/g)).toEqual(["PGSSLMODE=verify-full"]);
   });
@@ -74,6 +76,7 @@ describe("snapshot preflight configuration guard", () => {
     PGUSER: "mg_preflight.abcdefghijklmnopqrst",
     PGPASSWORD: "CANARY-pw",
     DB_CA_CERT: ca,
+    PROJECT_REF: "abcdefghijklmnopqrst",
   });
   const run = (env: Record<string, string>) => {
     const r = spawnSync("bash", ["-e", "-c", block], { cwd: dir, encoding: "utf8", env: { PATH: process.env.PATH, RUNNER_TEMP: dir, ...env } });
@@ -85,15 +88,15 @@ describe("snapshot preflight configuration guard", () => {
     expect(run(good()).out).toContain("REACHED with-ca");
   });
   // Fill the step's env block the way GitHub would, from a given set of secrets.
+  const variables = () => ({ SUPABASE_DB_HOST: "aws-0-test-1.pooler.supabase.com", SUPABASE_PROJECT_REF: "abcdefghijklmnopqrst", SUPABASE_DB_CA_CERT: ca }) as Record<string, string>;
   const fromSecrets = (secrets: Record<string, string>) =>
     Object.fromEntries(
       [...wf.matchAll(/^ {10}(\w+): \$\{\{ (secrets|vars)\.(\w+) \}\}$/gm)].map(([, key, kind, name]) => [
         key,
-        kind === "vars" ? ca : (secrets[name] ?? ""),
+        kind === "vars" ? (variables()[name] ?? "") : (secrets[name] ?? ""),
       ]),
     );
   const admin = {
-    SUPABASE_DB_HOST: "aws-0-test-1.pooler.supabase.com",
     SUPABASE_DB_USER: "postgres.abcdefghijklmnopqrst",
     SUPABASE_DB_PASSWORD: "CANARY-admin",
   };
@@ -121,6 +124,9 @@ describe("snapshot preflight configuration guard", () => {
     [{ PGUSER: "postgres.abcdefghijklmnopqrst" }, "unexpected-user"],
     [{ PGUSER: "mg_preflight" }, "unexpected-user"],
     [{ PGUSER: "mg_preflight_admin.abcdefghijklmnopqrst" }, "unexpected-user"],
+    [{ PROJECT_REF: "" }, "missing"],
+    [{ PROJECT_REF: "zzzzzzzzzzzzzzzzzzzz" }, "project-mismatch"],
+    [{ PGUSER: "mg_preflight.zzzzzzzzzzzzzzzzzzzz" }, "project-mismatch"],
     [{ DB_CA_CERT: "" }, "missing-ca"],
     [{ DB_CA_CERT: "not a certificate" }, "invalid-ca"],
   ])("refuses %o", (change, category) => {
@@ -137,6 +143,19 @@ describe("snapshot preflight PostgreSQL 17 workflow", () => {
     expect(wf).toContain("postgresql-17 postgresql-client-17");
     expect(wf).toContain("bun test --timeout 60000 tests/snapshot-preflight.test.ts");
     expect(wf).not.toMatch(/secrets\.|environment:|\s-t |--test-name-pattern/);
+    expect(wf).toContain("production deployment depends on ci.yml");
+  });
+});
+
+describe("snapshot preflight supply chain", () => {
+  test.each(["snapshot-preflight.yml", "snapshot-preflight-tests.yml"])("%s pins actions, checks the PostgreSQL major and is read-only", (file) => {
+    const wf = readFileSync(join(ROOT, ".github/workflows", file), "utf8");
+    const uses = [...wf.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
+    expect(wf).toContain("grep -qE ' 17\\.'");
+    expect(wf).toContain("permissions:\n  contents: read\n");
+    expect(wf).not.toMatch(/:\s*write\b/);
   });
 });
 

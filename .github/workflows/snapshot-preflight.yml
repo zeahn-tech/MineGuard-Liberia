@@ -23,7 +23,7 @@ jobs:
     environment: production-backup
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
 
@@ -33,25 +33,30 @@ jobs:
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
+          # Major pinned; minor releases are taken so that security fixes arrive.
+          /usr/lib/postgresql/17/bin/pg_dump --version | tee /dev/stderr | grep -qE ' 17\.'
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
 
-      # Host and user are environment SECRETS here so that GitHub masks them in the
-      # step header. The CA certificate is public, so it is an environment variable.
+      # User and password are environment SECRETS so that GitHub masks them. The host
+      # is the same variable the backup uses (so it is not masked); the project ref
+      # and CA certificate are public.
       # The login is a temporary, dedicated role with its own secret names, so a
       # missing secret can never fall back to the administrator's credentials.
       - name: Snapshot sharing through the session pooler
         env:
-          PGHOST: ${{ secrets.SUPABASE_DB_HOST }}
+          PGHOST: ${{ vars.SUPABASE_DB_HOST }}
           PGPORT: "5432"
           PGUSER: ${{ secrets.SUPABASE_PREFLIGHT_DB_USER }}
           PGPASSWORD: ${{ secrets.SUPABASE_PREFLIGHT_DB_PASSWORD }}
           PGDATABASE: postgres
           DB_CA_CERT: ${{ vars.SUPABASE_DB_CA_CERT }}
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
           refuse() { echo "FAIL configuration category=$1"; echo "RESULT FAIL"; exit 1; }
-          [ -n "$PGHOST" ] && [ -n "$PGUSER" ] && [ -n "$PGPASSWORD" ] || refuse missing
+          [ -n "$PGHOST" ] && [ -n "$PGUSER" ] && [ -n "$PGPASSWORD" ] && [ -n "$PROJECT_REF" ] || refuse missing
           [[ "$PGHOST" =~ ^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.pooler\.supabase\.com$ ]] || refuse not-session-pooler
           [[ "$PGUSER" =~ ^mg_preflight\.[a-z0-9]{20}$ ]] || refuse unexpected-user
+          [ "$PGUSER" = "mg_preflight.$PROJECT_REF" ] || refuse project-mismatch
           [ -n "$DB_CA_CERT" ] || refuse missing-ca
           export PGSSLROOTCERT="$RUNNER_TEMP/supabase-ca.crt"
           trap 'rm -f "$PGSSLROOTCERT"' EXIT

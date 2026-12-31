@@ -80,3 +80,12 @@ depends on their owner, which is not verified.
   Any role that can connect to a database can create large objects there; only revoking CONNECT
   prevents that, and nothing here does so.
 - Changes made after the check, during the same run.
+
+## Workflow configuration and secret boundary
+
+- Secrets: `SUPABASE_PREFLIGHT_DB_USER`, `SUPABASE_PREFLIGHT_DB_PASSWORD`.
+- Variables: `SUPABASE_DB_HOST` (shared with the backup), `SUPABASE_PROJECT_REF`,
+  `SUPABASE_DB_CA_CERT`. A missing one fails the run. Whether they exist is not verified.
+- The job uses the `production-backup` environment, which also holds the administrator secrets
+  used by backups. Only the environment's deployment-branch rule can keep another branch's
+  version of this workflow away from them. That rule is not verified.

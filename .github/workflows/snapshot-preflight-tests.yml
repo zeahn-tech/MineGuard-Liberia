@@ -1,8 +1,10 @@
 name: Snapshot preflight tests (PostgreSQL 17)
 
 # The preflight suite against the production major version. Throwaway local
-# clusters only: no secrets, no hosted database. Separate from ci.yml, which the
-# production deployment calls, so this cannot block a release.
+# clusters only: no secrets, no hosted database. This workflow gates nothing by
+# itself. The same test file also runs in ci.yml (on the runner's default
+# PostgreSQL), and production deployment depends on ci.yml, so a failure there
+# does block a release.
 on:
   pull_request:
     branches: [main]
@@ -33,6 +35,8 @@ jobs:
           sudo apt-get install -y -qq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-17 postgresql-client-17
+          # Major pinned; minor releases are taken so that security fixes arrive.
+          /usr/lib/postgresql/17/bin/postgres --version | tee /dev/stderr | grep -qE ' 17\.'
       - run: bun install --frozen-lockfile
       - name: Preflight suite on PostgreSQL 17
         env:
