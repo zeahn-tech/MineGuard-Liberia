@@ -184,7 +184,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     ssl(["x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "san", "-out", "server.crt"]);
     chmodSync(join(dir, "server.key"), 0o600);
     const serve = (data: string, port: number, extra: string) => {
-      const start = spawnSync(tool("pg_ctl"), ["-D", data, "-o", `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=mod ${extra}`, "-l", `${data}.log`, "-w", "start"]);
+      const start = spawnSync(tool("pg_ctl"), ["-D", data, "-o", `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=all -c log_line_prefix='<%u> ' ${extra}`, "-l", `${data}.log`, "-w", "start"]);
       expect(start.status).toBe(0);
     };
     serve(join(dir, "data"), PORT, `-c ssl=on -c ssl_cert_file=${dir}/server.crt -c ssl_key_file=${dir}/server.key`);
@@ -473,10 +473,41 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   test("rejects a malformed hold setting", () => {
     expect(run({ PREFLIGHT_HEARTBEAT_SECONDS: "0" }).out).toContain("FAIL configuration category=invalid");
   });
-  test("runs no data-changing or schema-changing statement", () => {
-    const before = readFileSync(join(dir, "data.log"), "utf8").length; // skip the fixture setup
-    expect(run().code).toBe(0);
-    expect(readFileSync(join(dir, "data.log"), "utf8").slice(before)).not.toContain("LOG:  statement:");
+  /** Statements the role sent during a run that it must never send. Needs log_statement=all. */
+  function forbiddenStatements(script = SCRIPT): { seen: number; bad: string[] } {
+    const before = readFileSync(join(dir, "data.log"), "utf8").length;
+    spawnSync("bash", [script], { encoding: "utf8", timeout: 60_000, env: environment() });
+    const log = readFileSync(join(dir, "data.log"), "utf8").slice(before);
+    // One entry per "<user> " prefix; continuation lines of a statement stay with it.
+    const sent = log.split(/^(?=<[^>\n]*> )/m).filter((e) => e.startsWith("<mg_preflight> "))
+      .map((e) => e.match(/LOG:\s+(?:statement|execute [^:]*): ([\s\S]*)/)?.[1]).filter((s): s is string => !!s);
+    const apps = admin(`select string_agg(c.relname, '|') from pg_class c where c.relnamespace = 'public'::regnamespace`);
+    const writes = /(^|;)\s*(copy|lock|insert|update|delete|merge|truncate|create|alter|drop|grant|revoke|comment|do|call|vacuum|analyze|reindex|refresh|notify)\b|\b(insert\s+into|delete\s+from|merge\s+into)\b/i;
+    const reads = new RegExp(`\\b(from|join|table)\\s+(only\\s+)?("?public"?\\.)?"?(${apps})"?(?![\\w.])`, "i");
+    return { seen: sent.length, bad: sent.map((s) => s.replace(/--.*$/gm, "").replace(/'(?:[^']|'')*'/g, "''").trim()).filter((s) => writes.test(s) || reads.test(s)) };
+  }
+  test("sends no COPY, LOCK, DML, DDL or application relation read", () => {
+    const { seen, bad } = forbiddenStatements();
+    expect(seen).toBeGreaterThan(30); // pg_dump's catalog queries are in the log
+    expect(bad).toEqual([]);
+  });
+  test.each([
+    "copy (select 1) to stdout",
+    "lock table public.app in access share mode",
+    "insert into public.app values (1)",
+    "update public.app set id = 2",
+    "delete from public.app",
+    "create temp table z (i int)",
+    "drop table public.app",
+    "select * from public.app",
+    "select count(*) from app_view",
+  ])("the statement check catches an added %s", (statement) => {
+    // A scratch copy of the script with one extra statement; it may well fail to execute.
+    const copy = join(dir, "mutated.sh");
+    const source = readFileSync(SCRIPT, "utf8");
+    expect(source).toContain("\npass role-check\n");
+    writeFileSync(copy, source.replace("\npass role-check\n", `\npass role-check\necho '${statement};' | q mut.err >/dev/null || true\n`));
+    expect(forbiddenStatements(copy).bad.length).toBeGreaterThan(0);
   });
   test("a stalled client call is cut off and reported", () => {
     const r = run({ PREFLIGHT_CALL_TIMEOUT: "2" }, stub("pg_dump", "exec sleep 30"));
