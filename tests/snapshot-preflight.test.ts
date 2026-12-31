@@ -126,6 +126,31 @@ describe("snapshot preflight configuration guard", () => {
   });
 });
 
+// Run the script's own error classifier on a given message.
+describe("snapshot preflight error categories", () => {
+  const script = readFileSync(SCRIPT, "utf8");
+  const fn = script.slice(script.indexOf("category() {"), script.indexOf("# Run a client with a time limit"));
+  const classify = (message: string) => {
+    const d = mkdtempSync(join(tmpdir(), "pf-cat-"));
+    writeFileSync(join(d, "err"), message + "\n");
+    const r = spawnSync("bash", ["-c", `${fn}\ncategory "$1"`, "bash", join(d, "err")], { encoding: "utf8" });
+    rmSync(d, { recursive: true, force: true });
+    return r.stdout.trim();
+  };
+  test.each([
+    'ERROR:  invalid snapshot identifier: "00000002-00000002-1"',
+    'ERROR:  snapshot "00000002-00000002-1" does not exist',
+    'pg_dump: error: query failed: ERROR:  snapshot "00000002-00000002-1" does not exist',
+  ])("recognises %s", (m) => expect(classify(m)).toBe("snapshot-invalid"));
+  test.each([
+    'ERROR:  relation "snapshot" does not exist',
+    'ERROR:  role "snapshot" does not exist',
+    'ERROR:  replication slot "snapshot" does not exist',
+    "ERROR:  something else went wrong",
+    "",
+  ])("does not treat %s as an invalid snapshot", (m) => expect(classify(m)).toBe("unexpected"));
+});
+
 describe.skipIf(!runnable)("snapshot preflight script", () => {
   let dir = "";
   const tool = (name: string) => join(BIN!, name);

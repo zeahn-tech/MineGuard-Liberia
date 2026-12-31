@@ -65,7 +65,7 @@ category() {
   elif grep -qiE 'password authentication failed|no password supplied|tenant or user not found' "$1"; then echo auth
   elif grep -qiE 'could not connect|connection refused|could not translate host|timeout expired|connection to server .* failed' "$1"; then echo connect
   elif grep -qi 'server version mismatch' "$1"; then echo version
-  elif grep -qi 'invalid snapshot identifier' "$1"; then echo snapshot-invalid
+  elif grep -qiE 'invalid snapshot identifier|ERROR: +snapshot "[^"]*" does not exist' "$1"; then echo snapshot-invalid
   elif grep -qiE 'permission denied|must be' "$1"; then echo permission
   elif grep -qiE 'statement timeout|idle-in-transaction' "$1"; then echo timeout
   elif grep -qiE 'server closed the connection|terminating connection' "$1"; then echo connection-lost
