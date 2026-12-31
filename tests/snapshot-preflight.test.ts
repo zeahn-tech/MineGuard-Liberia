@@ -288,6 +288,16 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     ["PUBLIC large object", `select lo_create(4242); grant select on large object 4242 to public`, `select lo_unlink(4242)`, "large-object-access"],
   ])("refuses: %s", (_name, setup, undo, code) => refused(setup, undo, [code]));
 
+  test("connection limit 1 is refused before any snapshot; 2 is enough", () => {
+    refused(`alter role ${R} connection limit 1`, `alter role ${R} connection limit 5`, ["connection-limit"]);
+    admin(`alter role ${R} connection limit 2`);
+    try {
+      expect(run().out).toContain("RESULT PASS");
+    } finally {
+      admin(`alter role ${R} connection limit 5`);
+    }
+  });
+
   test("refuses a superuser", () => {
     admin(`alter role ${R} superuser`);
     try {

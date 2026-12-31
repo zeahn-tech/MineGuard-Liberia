@@ -106,7 +106,7 @@ bad(code) as (
   select 'unexpected-role' where current_user <> 'mg_preflight' or session_user <> current_user
   union select 'role-attribute' from me
     where rolsuper or rolcreaterole or rolcreatedb or rolreplication or rolbypassrls or rolinherit
-  union select 'connection-limit' from me where rolconnlimit not between 1 and 5
+  union select 'connection-limit' from me where rolconnlimit not between 2 and 5
   union select 'expiry' from me
     where rolvaliduntil is null or rolvaliduntil > now() + interval '24 hours' or rolvaliduntil <= now()
   union select 'membership' from pg_auth_members m join me on m.member = me.oid

@@ -26,7 +26,7 @@ matter are the checks before and after creation, a short life and prompt removal
 |---|---|
 | `unexpected-role` | not `mg_preflight`, or the session user differs |
 | `role-attribute` | superuser, createrole, createdb, replication, bypassrls or inherit |
-| `connection-limit` | not between 1 and 5 |
+| `connection-limit` | not between 2 and 5 (the run holds two sessions at once) |
 | `expiry` | unset, past, or more than 24 hours away |
 | `membership` | member of any role |
 | `direct-grant-or-ownership` | owns anything, is granted anything, or is named in a policy |
