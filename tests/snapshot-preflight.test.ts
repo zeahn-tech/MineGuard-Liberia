@@ -66,7 +66,7 @@ describe("snapshot preflight configuration guard", () => {
   beforeAll(() => {
     dir = mkdtempSync(join(tmpdir(), "pf-wf-"));
     mkdirSync(join(dir, "scripts"));
-    writeFileSync(join(dir, "scripts/snapshot-preflight.sh"), 'echo "REACHED $(test -s "$PGSSLROOTCERT" && echo with-ca)"\n');
+    writeFileSync(join(dir, "scripts/snapshot-preflight.sh"), 'echo "REACHED $(test -s "$PGSSLROOTCERT" && echo with-ca)"\n[ "${PREFLIGHT_DELETE_CA_FILE:-}" = 1 ] && rm -f "$PGSSLROOTCERT"\n');
     spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=test", "-keyout", join(dir, "k"), "-out", join(dir, "c")]);
     ca = readFileSync(join(dir, "c"), "utf8");
   });
@@ -651,6 +651,42 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   test("a client that ignores TERM is killed during cancellation", async () => {
     await cancelAt("pg_dump", "SIGTERM", false, true);
   }, 20_000);
+
+  // The end of the workflow step itself, run by a parent shell as the runner does
+  // (the guard above it accepts only a real pooler host), and signalled at that shell.
+  test.each(["SIGINT", "SIGTERM"] as const)("%s to the workflow step's shell stops the script and its clients", async (signal) => {
+    const wf = readFileSync(join(ROOT, ".github/workflows/snapshot-preflight.yml"), "utf8");
+    const step = wf.slice(wf.indexOf('export PGSSLROOTCERT="$RUNNER_TEMP'));
+    const body = step.slice(0, step.indexOf("exec bash scripts/snapshot-preflight.sh") + "exec bash scripts/snapshot-preflight.sh".length).replace(/^ {10}/gm, "");
+    writeFileSync(join(dir, "step.sh"), `refuse() { exit 1; }\n${body}\n`);
+    const pidFile = join(dir, "stalled.pid");
+    const caFile = join(dir, "supabase-ca.crt");
+    rmSync(pidFile, { force: true });
+    const env = environment({ RUNNER_TEMP: dir, DB_CA_CERT: readFileSync(join(dir, "ca.crt"), "utf8") }, stub("pg_dump", `echo $$ > '${pidFile}'; exec sleep 30`));
+    const child = spawn("bash", ["-e", join(dir, "step.sh")], { cwd: ROOT, env, detached: true, stdio: "ignore" });
+    const closed = new Promise<number | null>((done) => child.on("close", done));
+    for (let i = 0; i < 200 && !(existsSync(pidFile) && readFileSync(pidFile, "utf8").trim()); i++) await Bun.sleep(50);
+    const stalled = Number(readFileSync(pidFile, "utf8"));
+    expect(existsSync(caFile)).toBe(true);
+    const sent = Date.now();
+    process.kill(child.pid!, signal); // the parent shell only
+    expect(await closed).toBe(130);
+    expect(Date.now() - sent).toBeLessThan(10_000);
+    await Bun.sleep(200);
+    expect(() => process.kill(stalled, 0)).toThrow();
+    expect(() => process.kill(-child.pid!, 0)).toThrow(); // nothing left in the group
+    expect(existsSync(caFile)).toBe(false);
+    expect(readdirSync(dir).filter((f) => f.startsWith("tmp."))).toEqual([]);
+  }, 20_000);
+
+  test("removes the CA file on completion only when asked to", () => {
+    const ca = join(dir, "copy.crt");
+    for (const [env, kept] of [[{}, true], [{ PREFLIGHT_DELETE_CA_FILE: "1" }, false]] as const) {
+      writeFileSync(ca, readFileSync(join(dir, "ca.crt")));
+      expect(run({ PGSSLROOTCERT: ca, ...env }).code).toBe(0);
+      expect(existsSync(ca)).toBe(kept);
+    }
+  });
 
   test("leaves no temporary files behind", () => {
     run();

@@ -49,6 +49,8 @@ cleanup() {
   [ -n "$SLEEP_PID" ] && kill "$SLEEP_PID" 2>/dev/null
   [ -n "$EXP_PID" ] && kill -9 "$EXP_PID" 2>/dev/null
   rm -rf "$TMP"
+  # Set by the workflow, which wrote the certificate file for this run only.
+  [ "${PREFLIGHT_DELETE_CA_FILE:-}" = 1 ] && rm -f "${PGSSLROOTCERT:-}"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP # a cancelled job still runs the cleanup

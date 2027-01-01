@@ -62,4 +62,7 @@ jobs:
           trap 'rm -f "$PGSSLROOTCERT"' EXIT
           printf '%s\n' "$DB_CA_CERT" > "$PGSSLROOTCERT"
           openssl x509 -in "$PGSSLROOTCERT" -noout -checkend 0 >/dev/null 2>&1 || refuse invalid-ca
-          bash scripts/snapshot-preflight.sh
+          # exec: the script takes over this process, so a cancellation signal reaches it
+          # directly. The EXIT trap above does not survive exec, so the script removes the CA.
+          export PREFLIGHT_DELETE_CA_FILE=1
+          exec bash scripts/snapshot-preflight.sh
