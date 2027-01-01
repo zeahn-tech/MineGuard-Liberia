@@ -98,3 +98,11 @@ depends on their owner, which is not verified.
 - The job uses the `production-backup` environment, which also holds the administrator secrets
   used by backups. Only the environment's deployment-branch rule can keep another branch's
   version of this workflow away from them. That rule is not verified.
+
+## What the statement test can and cannot show
+
+The test compares every statement the server logs for the role with an exact list (`psql`) and
+with a reference `pg_dump` of the same local database. It shows what this script version sends
+there. It does not make the role read-only, and it does not see work done inside functions,
+fast-path calls, a different `pg_dump` version's behaviour on another database, or anything a
+password holder does outside the script.

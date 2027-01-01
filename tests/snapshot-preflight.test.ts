@@ -1,4 +1,5 @@
 // Behaviour tests for the read-only snapshot preflight, against a throwaway local cluster.
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -203,7 +204,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     ssl(["x509", "-req", "-in", "server.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-CAcreateserial", "-days", "2", "-extfile", "san", "-out", "server.crt"]);
     chmodSync(join(dir, "server.key"), 0o600);
     const serve = (data: string, port: number, extra: string) => {
-      const start = spawnSync(tool("pg_ctl"), ["-D", data, "-o", `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=all -c log_line_prefix='<%u> ' ${extra}`, "-l", `${data}.log`, "-w", "start"]);
+      const start = spawnSync(tool("pg_ctl"), ["-D", data, "-o", `-p ${port} -k ${dir} -c listen_addresses=127.0.0.1 -c log_statement=all -c log_line_prefix='<%u|%a> ' ${extra}`, "-l", `${data}.log`, "-w", "start"]);
       expect(start.status).toBe(0);
     };
     serve(join(dir, "data"), PORT, `-c ssl=on -c ssl_cert_file=${dir}/server.crt -c ssl_key_file=${dir}/server.key`);
@@ -571,41 +572,127 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   test("rejects a malformed hold setting", () => {
     expect(run({ PREFLIGHT_HEARTBEAT_SECONDS: "0" }).out).toContain("FAIL configuration category=invalid");
   });
-  /** Statements the role sent during a run that it must never send. Needs log_statement=all. */
-  function forbiddenStatements(script = SCRIPT): { seen: number; bad: string[] } {
-    const before = readFileSync(join(dir, "data.log"), "utf8").length;
-    spawnSync("bash", [script], { encoding: "utf8", timeout: 60_000, env: environment() });
-    const log = readFileSync(join(dir, "data.log"), "utf8").slice(before);
-    // One entry per "<user> " prefix; continuation lines of a statement stay with it.
-    const sent = log.split(/^(?=<[^>\n]*> )/m).filter((e) => e.startsWith("<mg_preflight> "))
-      .map((e) => e.match(/LOG:\s+(?:statement|execute [^:]*): ([\s\S]*)/)?.[1]).filter((s): s is string => !!s);
-    const apps = admin(`select string_agg(c.relname, '|') from pg_class c where c.relnamespace = 'public'::regnamespace`);
-    const writes = /(^|;)\s*(copy|lock|insert|update|delete|merge|truncate|create|alter|drop|grant|revoke|comment|do|call|vacuum|analyze|reindex|refresh|notify)\b|\b(insert\s+into|delete\s+from|merge\s+into)\b/i;
-    const reads = new RegExp(`\\b(from|join|table)\\s+(only\\s+)?("?public"?\\.)?"?(${apps})"?(?![\\w.])`, "i");
-    return { seen: sent.length, bad: sent.map((s) => s.replace(/--.*$/gm, "").replace(/'(?:[^']|'')*'/g, "''").trim()).filter((s) => writes.test(s) || reads.test(s)) };
+  // Exact evidence of what the role sends. psql statements must be in this list; pg_dump
+  // statements must be ones a plain schema-only pg_dump of the same database also sends.
+  // Nothing is matched by keyword, so anything new is a failure until reviewed here.
+  const PSQL_ALLOWED = [
+    "select pg_is_in_recovery();",
+    "set search_path = pg_catalog;",
+    "begin isolation level repeatable read read only;",
+    "set local statement_timeout = '60s';",
+    "set local idle_in_transaction_session_timeout = '180s';",
+    "select pg_export_snapshot();",
+    "select current_setting('transaction_isolation') || '|' || current_setting('transaction_read_only');",
+    "select pg_current_snapshot()::text || '|' || pg_backend_pid() || '|' || transaction_timestamp();",
+    "select pg_current_xact_id();",
+    "select pg_current_snapshot()::text;",
+    "set transaction snapshot '<id>';",
+    "select pg_current_snapshot()::text || '|' || pg_backend_pid();",
+    "select 1;",
+    "commit;",
+    "rollback;",
+  ];
+  // SHA-256 of the role check query. A deliberate change to that query updates this value.
+  const ROLE_CHECK_SHA256 = "944708fa78b18b4d0024f75a52f30bd11eeda861ebe8d9c0273ddbf2a09d58e5";
+  const DUMP_ARGS = "--lock-wait-timeout=15000 --schema-only --schema=public --exclude-table=*.* --no-owner -f /dev/null";
+  const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+
+  /** [application name, statement] for everything the role sent since `from`, including failed statements. */
+  function statementsSince(from: number): [string, string][] {
+    return readFileSync(join(dir, "data.log"), "utf8").slice(from).split(/^(?=<[^>\n]*\|[^>\n]*> )/m).flatMap((entry) => {
+      const m = entry.match(/^<mg_preflight\|([^>\n]*)> [\s\S]*?(?:LOG:  (?:statement|execute [^:\n]*): |STATEMENT:  )([\s\S]*)$/);
+      return m ? [[m[1], m[2].replace(/\n\t/g, "\n").trim().replace(/(snapshot\s+)'[0-9A-F-]+'/gi, "$1'<id>'")] as [string, string]] : [];
+    });
   }
-  test("sends no COPY, LOCK, DML, DDL or application relation read", () => {
-    const { seen, bad } = forbiddenStatements();
-    expect(seen).toBeGreaterThan(30); // pg_dump's catalog queries are in the log
+  const logLength = () => readFileSync(join(dir, "data.log"), "utf8").length;
+
+  /** Run a script and report what it sent that is not accounted for. */
+  function unexpectedStatements(script = SCRIPT) {
+    const calls = join(dir, "dump.args");
+    rmSync(calls, { force: true });
+    const recording = stub("pg_dump", `echo "$*" >> '${calls}'; PGAPPNAME=pf-dump exec "$REAL" "$@"`);
+    let from = logLength();
+    spawnSync("bash", [script], { encoding: "utf8", timeout: 60_000, env: environment({ PREFLIGHT_HOLD_SECONDS: "1" }, recording) });
+    const sent = statementsSince(from);
+    // The reference: the same real pg_dump and arguments, without the shared snapshot.
+    from = logLength();
+    const ref = spawnSync(tool("pg_dump"), DUMP_ARGS.split(" "), { encoding: "utf8", env: { ...environment(), PGAPPNAME: "pf-ref" } });
+    expect(ref.status).toBe(0);
+    const reference = new Set(statementsSince(from).map(([, text]) => text));
+    reference.add("SET TRANSACTION SNAPSHOT '<id>'");
+    const dumps = readFileSync(calls, "utf8").trim().split("\n").map((l) => l.replace(/^--snapshot=[0-9A-F-]+ /, ""));
+    const bad = sent.filter(([app, text]) =>
+      app === "snapshot-preflight" ? !(PSQL_ALLOWED.includes(text) || sha(text) === ROLE_CHECK_SHA256)
+      : app === "pf-dump" ? !reference.has(text)
+      : true).map(([, text]) => text);
+    return { sent, reference, dumps, bad };
+  }
+
+  test("sends only the expected statements", () => {
+    const { sent, reference, dumps, bad } = unexpectedStatements();
     expect(bad).toEqual([]);
+    expect(dumps).toEqual([DUMP_ARGS, DUMP_ARGS]); // at import, and again after the hold
+    expect(reference.size).toBeGreaterThan(30);
+    expect(sent.filter(([app]) => app === "pf-dump").length).toBeGreaterThan(30);
+    // The list holds nothing the script does not actually send.
+    const psql = sent.filter(([app]) => app === "snapshot-preflight").map(([, text]) => text);
+    expect(PSQL_ALLOWED.filter((a) => !psql.includes(a))).toEqual([]);
+    expect(psql.map(sha)).toContain(ROLE_CHECK_SHA256);
   });
-  test.each([
+
+  const ADDED = [
     "copy (select 1) to stdout",
+    "/* note */ copy (select 2) to stdout",
     "lock table public.app in access share mode",
     "insert into public.app values (1)",
     "update public.app set id = 2",
     "delete from public.app",
+    "with gone as (delete from public.app returning id) select * from gone",
+    "with changed as (update public.app set id = 3 returning 1) select * from changed",
     "create temp table z (i int)",
     "drop table public.app",
+    "select 1 into made_table",
     "select * from public.app",
     "select count(*) from app_view",
-  ])("the statement check catches an added %s", (statement) => {
-    // A scratch copy of the script with one extra statement; it may well fail to execute.
+    "select * from pg_class, public.app",
+    "(select * from (public.app))",
+    "explain analyze select * from public.app",
+    "select\n  c.relname\nfrom\n  pg_class c",
+    "select * from auth.users",
+    "select lo_create(0)",
+    "select public.track_community_report('x')",
+    "select nextval('public.app_seq')",
+    "select pg_notify('c', 'p')",
+    "select set_config('work_mem', '8MB', false)",
+    "set work_mem = '8MB'",
+    "reset work_mem",
+    "prepare p as select 1",
+    "select pg_is_in_recovery(), lo_create(0)",
+  ];
+  function mutated(change: (source: string) => string): string {
     const copy = join(dir, "mutated.sh");
-    const source = readFileSync(SCRIPT, "utf8");
-    expect(source).toContain("\npass role-check\n");
-    writeFileSync(copy, source.replace("\npass role-check\n", `\npass role-check\necho '${statement};' | q mut.err >/dev/null || true\n`));
-    expect(forbiddenStatements(copy).bad.length).toBeGreaterThan(0);
+    writeFileSync(copy, change(readFileSync(SCRIPT, "utf8")));
+    return copy;
+  }
+  test("every added statement is reported", () => {
+    // One scratch copy sending them all; many fail to execute, which must not hide them.
+    const extra = ADDED.map((sql, i) => `q mut.err >/dev/null <<'MUT${i}' || true\n${sql};\nMUT${i}\n`).join("");
+    const copy = mutated((source) => {
+      expect(source).toContain("\npass role-check\n");
+      return source.replace("\npass role-check\n", () => `\npass role-check\n${extra}`);
+    });
+    const { bad } = unexpectedStatements(copy);
+    expect(ADDED.filter((sql) => !bad.some((b) => b.includes(sql.replace(/^\/\* note \*\/ /, ""))))).toEqual([]);
+    expect(bad.length).toBeGreaterThanOrEqual(ADDED.length);
+  });
+  test("a changed pg_dump argument list is reported", () => {
+    const { dumps } = unexpectedStatements(mutated((source) => source.replace(/--schema-only /, "")));
+    expect(dumps.length).toBeGreaterThan(0);
+    expect(dumps).not.toContain(DUMP_ARGS);
+  });
+  test("a statement sent under another application name is reported", () => {
+    const { bad } = unexpectedStatements(mutated((source) => source.replace("\npass role-check\n", () => "\npass role-check\nPGAPPNAME=other q mut.err >/dev/null <<<'select 1;' || true\n")));
+    expect(bad).toEqual(["select 1;"]);
   });
   test("a stalled client call is cut off and reported", () => {
     const r = run({ PREFLIGHT_CALL_TIMEOUT: "2" }, stub("pg_dump", "exec sleep 30"));
