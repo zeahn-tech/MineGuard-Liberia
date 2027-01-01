@@ -11,6 +11,9 @@ Status: proposed, for review. Nothing here has been run on a hosted database.
 3. Set the two `SUPABASE_PREFLIGHT_DB_*` environment secrets and run the workflow once.
 4. `03-drop-role.sql`, then delete the two secrets. Drop the role whether the run passed or not.
    If it lists other databases, run it again in each one; `DROP OWNED` does not cross databases.
+   If it lists a blocker granted by another role, that grantor or a superuser revokes it first.
+   Until the file ends without error the role still exists, with login disabled, and the
+   administrator who ran it remains an inheriting member.
 
 Expiry blocks new password logins only; it does not end sessions. Step 4 is still required.
 

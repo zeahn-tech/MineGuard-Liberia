@@ -778,6 +778,20 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     expect(drop("extra").status).toBe(0);
     expect(count()).toBe("0");
     admin("drop database extra");
+    // A grant made by another role, which this administrator cannot revoke.
+    ok("pf_admin", ["-f", sql("02-create-role.sql")]);
+    admin(`create role grantor_role login password '${PASSWORD}'; create schema app authorization grantor_role`);
+    ok("grantor_role", ["-c", "create table app.t(id int, v text); grant usage on schema app to mg_preflight; grant select on app.t to mg_preflight; grant update (v) on app.t to mg_preflight"]);
+    const blocked = drop("postgres");
+    expect(blocked.status).not.toBe(0);
+    expect(blocked.stderr).toContain("was NOT dropped");
+    for (const line of ["blocker|schema|app|granted by grantor_role", "blocker|table|app.t|granted by grantor_role", "blocker|table column|app.t.v|granted by grantor_role"]) expect(blocked.stdout).toContain(line);
+    expect(admin("select rolcanlogin from pg_roles where rolname = 'mg_preflight'")).toBe("f");
+    // The documented recovery, run by the grantor.
+    ok("grantor_role", ["-c", "revoke all (v) on table app.t from mg_preflight; revoke all on table app.t from mg_preflight; revoke all on schema app from mg_preflight"]);
+    ok("pf_admin", ["-f", sql("03-drop-role.sql")]);
+    expect(count()).toBe("0");
+    admin("drop schema app cascade; drop role grantor_role");
     admin(`create schema net; create table net.t(); grant select on net.t to public`);
     expect(ok("postgres", ["-f", sql("01-inventory.sql")])).toContain("pg-net-table|net.t");
     admin("drop schema net cascade");
