@@ -512,6 +512,15 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     const r = run({ PREFLIGHT_HOLD_SECONDS: "5" }, stub("pg_dump", later));
     expect(r.out).toContain("PASS exporter-held\nFAIL hold category=exporter-lost");
   });
+  test.each([["unset", undefined], ["empty", ""]])("PGHOST %s: a clear failure, not a silent abort", (_name, value) => {
+    const env = environment();
+    if (value === undefined) delete env.PGHOST;
+    else env.PGHOST = value;
+    const r = spawnSync("bash", [SCRIPT], { encoding: "utf8", timeout: 30_000, env });
+    expect(r.stdout).toBe("FAIL configuration category=missing\nRESULT FAIL\n");
+    expect(r.stderr).toBe("");
+    expect(r.status).toBe(1);
+  });
   test("rejects a malformed hold setting", () => {
     expect(run({ PREFLIGHT_HEARTBEAT_SECONDS: "0" }).out).toContain("FAIL configuration category=invalid");
   });

@@ -237,6 +237,7 @@ SQL
 
 for t in psql pg_dump timeout; do command -v "$t" >/dev/null || fail tools missing; done
 # A Unix socket or a host list would sidestep certificate and host name checks.
+[ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
 case "$PGHOST" in /* | @* | *,*) fail configuration invalid-host ;; esac
 [ -n "${PGSSLROOTCERT:-}" ] || fail configuration missing-ca
 [ -f "$PGSSLROOTCERT" ] && [ -s "$PGSSLROOTCERT" ] || fail configuration invalid-ca
@@ -244,7 +245,6 @@ for n in "$HEARTBEAT" "$CALL_TIMEOUT" "$RELEASE_WAIT"; do
   [[ "$n" =~ ^[1-9][0-9]{0,3}$ ]] || fail configuration invalid
 done
 [[ "$HOLD" =~ ^(0|[1-9][0-9]{0,3})$ ]] || fail configuration invalid
-[ -n "${PGHOST:-}" ] && [ -n "${PGPASSWORD:-}" ] && [ -n "${PGUSER:-}" ] || fail configuration missing
 
 q connect.err <<<'select pg_is_in_recovery();' >"$TMP/out" || fail connect "$(category "$TMP/connect.err")"
 recovery="$(<"$TMP/out")"
