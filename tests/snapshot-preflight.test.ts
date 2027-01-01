@@ -327,6 +327,22 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     }
   });
 
+  test("refuses PUBLIC USAGE on the postgres_fdw wrapper, which would let the role create servers", () => {
+    const asRole = (sql: string) =>
+      spawnSync(tool("psql"), ["-X", "-q", "-tA", "-v", "ON_ERROR_STOP=1", "-h", "localhost", "-p", String(PORT), "-U", R, "-d", "postgres", "-c", "set default_transaction_read_only = off", "-c", sql], { encoding: "utf8", env: { PGPASSWORD: PASSWORD } });
+    const create = "begin; create server probe foreign data wrapper postgres_fdw; rollback";
+    admin("create extension postgres_fdw");
+    try {
+      expect(asRole(create).status).not.toBe(0);
+      admin("grant usage on foreign data wrapper postgres_fdw to public");
+      expect(asRole(create).status).toBe(0); // the capability is real
+      expect(refusals()).toEqual(["foreign-data-wrapper"]);
+      expect(report("01-inventory.sql")).toEqual(["foreign-data-wrapper|postgres_fdw", "inventory-complete"]);
+    } finally {
+      admin("drop extension postgres_fdw cascade");
+    }
+  });
+
   test("refuses a direct grant even where it gives no reachable data", () => {
     refused(`create schema hidden; create table hidden.t(); grant select on hidden.t to ${R}`, `drop schema hidden cascade`, ["direct-grant-or-ownership"]);
   });

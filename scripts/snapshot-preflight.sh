@@ -176,6 +176,8 @@ bad(code) as (
   union select 'security-definer-function' from pg_proc p join ns on ns.oid = p.pronamespace
     where ns.usage and p.prosecdef and has_function_privilege(p.oid, 'execute')
       and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+  -- USAGE on a wrapper allows creating servers that use it
+  union select 'foreign-data-wrapper' from pg_foreign_data_wrapper where has_foreign_data_wrapper_privilege(oid, 'usage')
   union select 'foreign-server' from pg_foreign_server where has_server_privilege(oid, 'usage')
   union select 'large-object-access' from pg_largeobject_metadata l, aclexplode(l.lomacl) a
     where a.grantee = 0

@@ -39,6 +39,8 @@ found(category, object) as (
   union select 'security-definer-function', p.oid::regprocedure::text from pg_proc p join ns on ns.oid = p.pronamespace
     where ns.usage and p.prosecdef and has_function_privilege(:'subject', p.oid, 'execute')
       and p.prorettype not in ('trigger'::regtype, 'event_trigger'::regtype)
+  union select 'foreign-data-wrapper', fdwname::text from pg_foreign_data_wrapper
+    where has_foreign_data_wrapper_privilege(:'subject', oid, 'usage')
   union select 'foreign-server', srvname::text from pg_foreign_server where has_server_privilege(:'subject', oid, 'usage')
   union select 'large-object-access', l.oid::text from pg_largeobject_metadata l, aclexplode(l.lomacl) a
     where a.grantee = 0

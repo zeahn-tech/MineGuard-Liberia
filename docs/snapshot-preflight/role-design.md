@@ -38,6 +38,7 @@ matter are the checks before and after creation, a short life and prompt removal
 | `table-privilege`, `sequence-privilege` | any privilege, incl. column level, in a schema it can use |
 | `table-privilege` (PostgreSQL 17+) | MAINTAIN on any application table, with or without schema USAGE |
 | `security-definer-function` | can execute one in a schema it can use |
+| `foreign-data-wrapper` | USAGE on a foreign data wrapper |
 | `foreign-server` | USAGE on a foreign server |
 | `large-object-access` | a large object grants anything to PUBLIC |
 | `pg-net-schema` | USAGE on schema `net` |
