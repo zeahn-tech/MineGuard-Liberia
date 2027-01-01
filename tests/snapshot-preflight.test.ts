@@ -600,7 +600,7 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
   /** [application name, statement] for everything the role sent since `from`, including failed statements. */
   function statementsSince(from: number): [string, string][] {
     return readFileSync(join(dir, "data.log"), "utf8").slice(from).split(/^(?=<[^>\n]*\|[^>\n]*> )/m).flatMap((entry) => {
-      const m = entry.match(/^<mg_preflight\|([^>\n]*)> [\s\S]*?(?:LOG:  (?:statement|execute [^:\n]*): |STATEMENT:  )([\s\S]*)$/);
+      const m = entry.match(/^<mg_preflight\|([^>\n]*)> [\s\S]*?(?:LOG: {2}(?:statement|execute [^:\n]*): |STATEMENT: {2})([\s\S]*)$/);
       return m ? [[m[1], m[2].replace(/\n\t/g, "\n").trim().replace(/(snapshot\s+)'[0-9A-F-]+'/gi, "$1'<id>'")] as [string, string]] : [];
     });
   }
