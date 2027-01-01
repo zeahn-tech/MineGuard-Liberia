@@ -67,6 +67,18 @@ found(category, object) as (
         select 1 from aclexplode(coalesce(
           (select i.initprivs from pg_init_privs i where i.classoid = s.cls and i.objoid = s.obj and i.objsubid = s.sub), s.def)) b
         where b.grantee = a.grantee and b.privilege_type = a.privilege_type)
+  union select 'tablespace-create', spcname::text from pg_tablespace
+    where has_tablespace_privilege(:'subject', oid, 'create')
+  -- this session's values, then settings stored for all roles or for the subject
+  union select 'unsafe-setting', 'lo_compat_privileges' where current_setting('lo_compat_privileges')::boolean
+  union select 'unsafe-setting', 'session_replication_role' where current_setting('session_replication_role') <> 'origin'
+  union select 'unsafe-setting', split_part(c, '=', 1)
+    from pg_db_role_setting s, unnest(s.setconfig) c, who
+    where s.setrole in (0, who.oid)
+      and case split_part(c, '=', 1)
+            when 'lo_compat_privileges' then split_part(c, '=', 2)::boolean
+            when 'session_replication_role' then lower(split_part(c, '=', 2)) <> 'origin'
+            else false end
   union select 'parameter-privilege', p.parname from pg_parameter_acl p, aclexplode(p.paracl) a, who
     where a.grantee in (0, who.oid)
   union select 'pg-net-schema', nspname::text from ns where nspname = 'net' and usage

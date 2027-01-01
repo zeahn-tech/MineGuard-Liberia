@@ -34,6 +34,9 @@ matter are the checks before and after creation, a short life and prompt removal
 | `database-create`, `temporary-tables` | CREATE or TEMPORARY on any database it can connect to |
 | `system-object-privilege` | a `pg_catalog` or `information_schema` privilege for PUBLIC or the role beyond the initial one |
 | `parameter-privilege` | SET or ALTER SYSTEM on a parameter for PUBLIC or the role |
+| `tablespace-create` | CREATE on a tablespace |
+| `unsafe-setting` | `lo_compat_privileges` on (large-object permissions are then not enforced), or `session_replication_role` other than `origin` |
+| `role-setting` | any setting stored for the role except `default_transaction_read_only=on` |
 | `schema-create` | CREATE on any non-system schema |
 | `table-privilege`, `sequence-privilege` | any privilege, incl. column level, in a schema it can use |
 | `table-privilege` (PostgreSQL 17+) | MAINTAIN on any application table, with or without schema USAGE |

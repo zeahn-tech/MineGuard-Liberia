@@ -160,6 +160,13 @@ bad(code) as (
         select 1 from aclexplode(coalesce(
           (select i.initprivs from pg_init_privs i where i.classoid = s.cls and i.objoid = s.obj and i.objsubid = s.sub), s.def)) b
         where b.grantee = a.grantee and b.privilege_type = a.privilege_type)
+  union select 'tablespace-create' from pg_tablespace where has_tablespace_privilege(oid, 'create')
+  -- settings that change what the privilege checks mean, whatever their source
+  union select 'unsafe-setting' where current_setting('lo_compat_privileges')::boolean
+    or current_setting('session_replication_role') <> 'origin'
+  -- the role may carry the one setting 02-create-role.sql gives it, in no other value
+  union select 'role-setting' from pg_db_role_setting s join me on s.setrole = me.oid, unnest(s.setconfig) c
+    where c <> 'default_transaction_read_only=on'
   union select 'parameter-privilege' from pg_parameter_acl p, aclexplode(p.paracl) a
     where a.grantee in (0, (select oid from me))
   union select 'schema-create' from ns where has_schema_privilege(oid, 'create')

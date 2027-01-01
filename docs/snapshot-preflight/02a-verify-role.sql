@@ -16,6 +16,9 @@ found(category, detail) as (
   union select 'connection-limit', rolconnlimit::text from me where rolconnlimit not between 2 and 5
   union select 'expiry', coalesce(rolvaliduntil::text, 'none') from me
     where rolvaliduntil is null or rolvaliduntil > now() + interval '24 hours' or rolvaliduntil <= now()
+  union select 'role-setting', coalesce((select datname from pg_database where oid = s.setdatabase), 'all databases') || ': ' || c
+    from pg_db_role_setting s join me on s.setrole = me.oid, unnest(s.setconfig) c
+    where c <> 'default_transaction_read_only=on'
   union select 'membership', m.roleid::regrole::text from pg_auth_members m join me on m.member = me.oid
   -- pg_shdepend is shared: ownership, grants and policies in every database
   union select 'direct-grant-or-ownership',

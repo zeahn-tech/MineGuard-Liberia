@@ -383,6 +383,11 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     ["system-object-privilege", "grant select on pg_authid to public", "revoke select on pg_authid from public", "pg_authid"],
     ["parameter-privilege", "grant set on parameter session_replication_role to public", "revoke set on parameter session_replication_role from public", "session_replication_role"],
   ];
+  PUBLIC_CASES.push(
+    ["tablespace-create", "grant create on tablespace pg_default to public", "revoke create on tablespace pg_default from public", "pg_default"],
+    ["unsafe-setting", "alter database postgres set lo_compat_privileges = on", "alter database postgres reset lo_compat_privileges", "lo_compat_privileges"],
+    ["unsafe-setting", "alter database postgres set session_replication_role = replica", "alter database postgres reset session_replication_role", "session_replication_role"],
+  );
   test.each(PUBLIC_CASES)("script and inventory agree on %s: %s", (category, setup, undo, object) => {
     admin(setup);
     try {
@@ -430,6 +435,32 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
       expect(categories(report("02a-verify-role.sql"))).toEqual([category]);
     } finally {
       admin(undo);
+    }
+  });
+
+  test.each([
+    ["session_replication_role = replica", ["role-setting", "unsafe-setting"]],
+    ["lo_compat_privileges = on", ["role-setting", "unsafe-setting"]],
+    ["default_transaction_read_only = off", ["role-setting"]],
+    ["search_path = public", ["role-setting"]],
+  ])("refuses a per-role setting: %s", (setting, expected) => {
+    const name = setting.split(" ")[0];
+    admin(`alter role mg_preflight set ${setting}`);
+    try {
+      expect(refusals()).toEqual(expected);
+      expect(categories(report("02a-verify-role.sql"))).toEqual(["role-setting"]);
+      if (expected.includes("unsafe-setting")) expect(categories(report("01-inventory.sql", "-v", "subject=mg_preflight"))).toEqual(["unsafe-setting"]);
+    } finally {
+      admin(`alter role mg_preflight reset ${name}; alter role mg_preflight set default_transaction_read_only = on`);
+    }
+  });
+
+  test("an unrelated database setting is not refused", () => {
+    admin("alter database postgres set work_mem = '8MB'");
+    try {
+      expect(run().code).toBe(0);
+    } finally {
+      admin("alter database postgres reset work_mem");
     }
   });
 
