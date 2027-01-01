@@ -36,6 +36,7 @@ matter are the checks before and after creation, a short life and prompt removal
 | `parameter-privilege` | SET or ALTER SYSTEM on a parameter for PUBLIC or the role |
 | `schema-create` | CREATE on any non-system schema |
 | `table-privilege`, `sequence-privilege` | any privilege, incl. column level, in a schema it can use |
+| `table-privilege` (PostgreSQL 17+) | MAINTAIN on any application table, with or without schema USAGE |
 | `security-definer-function` | can execute one in a schema it can use |
 | `foreign-server` | USAGE on a foreign server |
 | `large-object-access` | a large object grants anything to PUBLIC |

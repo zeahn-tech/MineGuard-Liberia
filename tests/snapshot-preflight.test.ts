@@ -377,6 +377,29 @@ describe.skipIf(!runnable)("snapshot preflight script", () => {
     }
   });
 
+  // MAINTAIN (PostgreSQL 17) works without schema USAGE, e.g. a database-wide VACUUM.
+  test.each([
+    ["a table in a usable schema", "", "public.app", "table-privilege"],
+    ["a table in a schema without USAGE", "create schema hidden; create table hidden.t();", "hidden.t", "table-privilege"],
+    ["a pg_net table without USAGE", "create schema net; create table net.t();", "net.t", "pg-net-table"],
+  ])("refuses PUBLIC MAINTAIN on %s", (_name, setup, table, category) => {
+    const grant = `${setup} grant maintain on ${table} to public`;
+    if (Number(admin("select current_setting('server_version_num')::int")) < 170000) {
+      expect(() => admin(grant)).toThrow(); // MAINTAIN cannot be granted before 17; the setup rolls back with it
+      return;
+    }
+    admin(grant);
+    try {
+      // Only MAINTAIN is granted, and the two extra schemas give PUBLIC no USAGE.
+      expect(admin(`select has_table_privilege('public', '${table}', 'select,insert,update,delete')`)).toBe("f");
+      if (table !== "public.app") expect(admin(`select has_schema_privilege('public', '${table.split(".")[0]}', 'usage')`)).toBe("f");
+      expect(refusals()).toEqual([category]);
+      expect(report("01-inventory.sql")).toEqual([`${category}|${table}`, "inventory-complete"]);
+    } finally {
+      admin(setup ? `drop schema ${table.split(".")[0]} cascade` : `revoke maintain on ${table} from public`);
+    }
+  });
+
   test.each([
     ["role-attribute", "alter role mg_preflight createdb", "alter role mg_preflight nocreatedb"],
     ["connection-limit", "alter role mg_preflight connection limit -1", "alter role mg_preflight connection limit 5"],

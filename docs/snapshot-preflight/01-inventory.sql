@@ -27,11 +27,12 @@ found(category, object) as (
     and has_database_privilege(:'subject', oid, 'connect') and has_database_privilege(:'subject', oid, 'temporary')
   union select 'schema-create', nspname::text from ns where has_schema_privilege(:'subject', oid, 'create')
   union select 'table-privilege', name from rel
-    where usage and nspname <> 'net' and case when relkind = 'S' then false else
-      has_table_privilege(:'subject', oid, case when current_setting('server_version_num')::int >= 170000
-        then 'select,insert,update,delete,truncate,references,trigger,maintain'
-        else 'select,insert,update,delete,truncate,references,trigger' end)
-      or has_any_column_privilege(:'subject', oid, 'select,insert,update,references') end
+    where nspname <> 'net' and case when relkind = 'S' then false else
+      (usage and (has_table_privilege(:'subject', oid, 'select,insert,update,delete,truncate,references,trigger')
+        or has_any_column_privilege(:'subject', oid, 'select,insert,update,references')))
+      -- MAINTAIN (17+) needs no schema USAGE: VACUUM and ANALYZE of the whole database reach it
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(:'subject', oid, 'maintain') else false end end
   union select 'sequence-privilege', name from rel
     where usage and nspname <> 'net'
       and case when relkind = 'S' then has_sequence_privilege(:'subject', oid, 'usage,select,update') else false end
@@ -70,7 +71,9 @@ found(category, object) as (
   union select 'pg-net-table', name from rel
     where nspname = 'net' and case when relkind = 'S' then false else
       has_table_privilege(:'subject', oid, 'select,insert,update,delete,truncate,references,trigger')
-      or has_any_column_privilege(:'subject', oid, 'select,insert,update,references') end
+      or has_any_column_privilege(:'subject', oid, 'select,insert,update,references')
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(:'subject', oid, 'maintain') else false end end
   union select 'pg-net-sequence', name from rel
     where nspname = 'net'
       and case when relkind = 'S' then has_sequence_privilege(:'subject', oid, 'usage,select,update') else false end

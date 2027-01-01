@@ -162,11 +162,12 @@ bad(code) as (
     where a.grantee in (0, (select oid from me))
   union select 'schema-create' from ns where has_schema_privilege(oid, 'create')
   union select 'table-privilege' from rel
-    where usage and nspname <> 'net' and case when relkind = 'S' then false else
-      has_table_privilege(oid, case when current_setting('server_version_num')::int >= 170000
-        then 'select,insert,update,delete,truncate,references,trigger,maintain'
-        else 'select,insert,update,delete,truncate,references,trigger' end)
-      or has_any_column_privilege(oid, 'select,insert,update,references') end
+    where nspname <> 'net' and case when relkind = 'S' then false else
+      (usage and (has_table_privilege(oid, 'select,insert,update,delete,truncate,references,trigger')
+        or has_any_column_privilege(oid, 'select,insert,update,references')))
+      -- MAINTAIN (17+) needs no schema USAGE: VACUUM and ANALYZE of the whole database reach it
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(oid, 'maintain') else false end end
   union select 'sequence-privilege' from rel
     where usage and nspname <> 'net'
       and case when relkind = 'S' then has_sequence_privilege(oid, 'usage,select,update') else false end
@@ -181,7 +182,9 @@ bad(code) as (
   union select 'pg-net-table' from rel
     where nspname = 'net' and case when relkind = 'S' then false else
       has_table_privilege(oid, 'select,insert,update,delete,truncate,references,trigger')
-      or has_any_column_privilege(oid, 'select,insert,update,references') end
+      or has_any_column_privilege(oid, 'select,insert,update,references')
+      or case when current_setting('server_version_num')::int >= 170000
+        then has_table_privilege(oid, 'maintain') else false end end
   union select 'pg-net-sequence' from rel
     where nspname = 'net'
       and case when relkind = 'S' then has_sequence_privilege(oid, 'usage,select,update') else false end
